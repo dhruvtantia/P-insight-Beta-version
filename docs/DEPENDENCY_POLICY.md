@@ -115,11 +115,12 @@ The 2026-10-21 baseline report contains 69 advisory records across 13 package
 names and 57 distinct GHSA identifiers. These are package matches, not proof of
 application exploitation. The candidate retains React 18, Tailwind 3, the API
 generator and application code. It updates Next.js/eslint-config-next from
-15.5.14 to the patched maintenance release 15.5.28, plus affected supporting
+15.5.14 to the patched maintenance release 15.5.29, plus affected supporting
 dependencies. See the [upstream security update](https://nextjs.org/blog/nextjs-security-update-october-14-2026).
 
 Reviewed overrides address parents with older/exact dependency constraints:
-PostCSS 8.5.31, sharp 0.35.5, js-yaml 4.3.2 and postcss-selector-parser 7.1.6.
+PostCSS 8.5.31, sharp 0.35.5, js-yaml 4.3.2, postcss-selector-parser 7.1.6,
+cross-spawn 7.1.0 and minimatch 11.0.8.
 The selector parser crosses a major version: actual Tailwind/PostCSS compilation,
 synthetic CSS equality, production build and stored-schema API-generation parity
 must be checked, not assumed from an audit result. The sharp platform-binary smoke
