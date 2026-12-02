@@ -156,7 +156,7 @@ On 2026-10-21, the owner explicitly answered **"Approve the verified-fix rule"**
 This approves the bounded frontend remediation check, not a blanket advisory
 ignore, automatic future renewal, production launch or whole B06 acceptance.
 The [review record](../frontend/security/braces-remediation.json) expires at
-**2026-11-20 00:00 America/Toronto**. The check fails at that instant until a new
+**2026-12-16 00:00 America/Toronto**. The check fails at that instant until a new
 explicit review is recorded or a supported fixed release replaces the backport.
 No recurring automation or automatic renewal is configured.
 

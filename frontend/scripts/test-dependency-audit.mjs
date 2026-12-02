@@ -45,8 +45,16 @@ for (const kind of ['clean', 'advisory', 'registry-error', 'malformed-response']
       child = spawn(process.execPath, [manager,
         'audit', '--json', '--audit-level=low',
         `--registry=http://127.0.0.1:${server.address().port}`,
-        '--fetch-retries=0', '--fetch-timeout=3000',
-      ], { cwd: fixture, env: { ...process.env, CI: 'true' }, timeout: 12000 });
+      ], {
+        cwd: fixture,
+        env: {
+          ...process.env,
+          CI: 'true',
+          PNPM_CONFIG_FETCH_RETRIES: '0',
+          PNPM_CONFIG_FETCH_TIMEOUT: '3000',
+        },
+        timeout: 12000,
+      });
       let output = '';
       child.stdout.on('data', chunk => { output += chunk; });
       child.stderr.on('data', () => {});
