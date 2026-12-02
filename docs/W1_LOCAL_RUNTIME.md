@@ -1,6 +1,13 @@
 # W1 Local Runtime Checkpoint
 
-Status: BUILDING. Baseline: b8c23d672894f88e5014f9b7cf1ebba7e0832ae2.
+Status: BUILDING / verification in progress. Baseline: b8c23d672894f88e5014f9b7cf1ebba7e0832ae2.
+
+The sections below record the original infrastructure-only slice. The W1 candidate
+now includes `compose.w1.yml`, the local runtime launcher, guarded seed/reset,
+and the report-producing gate. Use [LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md)
+for current commands and [tracker #47](https://github.com/dhruvtantia/P-insight-Beta-version/issues/47)
+for acceptance status. Do not interpret the historical missing-item list below
+as the current implementation inventory. Reviewed merge remains pending.
 
 ## Completed slice
 

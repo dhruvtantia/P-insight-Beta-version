@@ -1,5 +1,9 @@
 # W0/W1 Verification
 
+Historical pre-implementation assessment. Subsequent W0/W1 work is tracked in
+[LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md) and
+[issue #47](https://github.com/dhruvtantia/P-insight-Beta-version/issues/47).
+
 Verified at 2026-12-02T23:34:36Z against W1 commit
 `81d9dab5a094640226dedc987673a67a3a6e95ef` and accepted main
 `b8c23d672894f88e5014f9b7cf1ebba7e0832ae2`.

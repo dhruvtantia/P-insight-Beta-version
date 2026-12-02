@@ -1,0 +1,97 @@
+import importlib.util
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
+
+from app import local_runtime
+from app.db.database import Base
+from app.models.user import User
+from app.models.portfolio import Portfolio, Holding
+
+
+def test_seed_is_idempotent_and_preserves_existing_data():
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    with Session(engine) as session, session.begin():
+        local_runtime.seed(session)
+        session.query(Holding).first().quantity = 99
+        local_runtime.seed(session)
+        assert session.query(User).count() == 2
+        assert session.query(Portfolio).count() == 2
+        assert session.query(Holding).count() == 2
+        assert session.query(Holding).first().quantity == 99
+        assert len({p.user_id for p in session.query(Portfolio)}) == 2
+        assert all(h.currency == "INR" and h.current_price is None for h in session.query(Holding))
+    engine.dispose()
+
+
+@pytest.mark.parametrize("bad", [None, "environment", "region", "database", "identity", "optin"])
+def test_local_guard(monkeypatch, bad):
+    config = SimpleNamespace(APP_ENV="test", AUTH_ENABLED=True,
+                             DATABASE_URL="postgresql+psycopg2://p_insight:p_insight@postgres/p_insight",
+                             SUPABASE_URL="http://identity.invalid", SUPABASE_JWT_SECRET="")
+    monkeypatch.setenv("PINSIGHT_SYNTHETIC_ONLY", "true")
+    monkeypatch.setenv("PINSIGHT_DATA_REGION", "local-synthetic")
+    if bad == "environment":
+        config.APP_ENV = "production"
+    elif bad == "region":
+        monkeypatch.setenv("PINSIGHT_DATA_REGION", "singapore")
+    elif bad == "database":
+        config.DATABASE_URL = "postgresql://user:password@remote/real"
+    elif bad == "identity":
+        config.AUTH_ENABLED = False
+    elif bad == "optin":
+        monkeypatch.delenv("PINSIGHT_SYNTHETIC_ONLY")
+    monkeypatch.setattr(local_runtime, "settings", config)
+    if bad:
+        with pytest.raises(RuntimeError):
+            local_runtime.validate_local()
+    else:
+        local_runtime.validate_local()
+
+
+def test_reset_requires_confirmation(monkeypatch):
+    path = Path(__file__).resolve().parents[2] / "scripts/local_runtime.py"
+    spec = importlib.util.spec_from_file_location("runtime_cli", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    calls = []
+    monkeypatch.setattr(module, "run", lambda *args: calls.append(args))
+    monkeypatch.setattr("sys.argv", ["runtime", "reset"])
+    with pytest.raises(SystemExit):
+        module.main()
+    assert calls == []
+
+
+@pytest.mark.parametrize("stage,failed,expected", [("w1", False, 0), ("w1", True, 1), ("core", False, 1)])
+def test_gate_fails_closed_and_redacts_output(monkeypatch, tmp_path, stage, failed, expected):
+    path = Path(__file__).resolve().parents[2] / "scripts/check_workable_core.py"
+    spec = importlib.util.spec_from_file_location("gate_cli", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    monkeypatch.setattr(module, "ROOT", tmp_path)
+    monkeypatch.setattr("sys.argv", ["gate", "--stage", stage])
+    monkeypatch.setattr(module.subprocess, "check_output", lambda *_a, **_kw: "test-sha")
+    monkeypatch.setattr(module.subprocess, "run", lambda *_a, **_kw:
+                        SimpleNamespace(returncode=int(failed), stdout="PRIVATE_INPUT", stderr="PRIVATE_INPUT"))
+    assert module.main() == expected
+    report = next((tmp_path / ".local-reports").glob("*.json")).read_text()
+    assert "PRIVATE_INPUT" not in report
+
+
+def test_w1_artifact_is_explicit_and_runtime_networks_are_scoped():
+    import yaml
+    root = Path(__file__).resolve().parents[2]
+    ci = yaml.safe_load((root / ".github/workflows/ci.yml").read_text())
+    artifact = next(s for s in ci["jobs"]["backend"]["steps"]
+                    if s.get("name") == "Retain sanitized W1 report")
+    assert artifact["with"]["path"].splitlines() == [".local-reports/w1.json", ".local-reports/gate-latest.json"]
+    compose = yaml.safe_load((root / "compose.w1.yml").read_text())
+    assert compose["networks"]["private"]["internal"] is True
+    assert "ports" not in compose["services"]["postgres"]
+    assert "ports" not in compose["services"]["worker"]
+    assert compose["services"]["api"]["ports"] == ["127.0.0.1:58000:8000"]
+    assert compose["services"]["api"]["environment"]["AUTH_ENABLED"] == "true"

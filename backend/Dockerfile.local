@@ -1,0 +1,13 @@
+FROM python:3.12.13-slim
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+WORKDIR /app/backend
+COPY backend/requirements-bootstrap.txt backend/requirements-lock.txt ./
+RUN python -m pip --isolated install --no-cache-dir --require-hashes --no-deps -r requirements-bootstrap.txt \
+    && python -m pip --isolated install --no-cache-dir --require-hashes --no-deps --no-build-isolation -r requirements-lock.txt \
+    && python -m pip check
+COPY backend/app ./app
+COPY backend/alembic ./alembic
+COPY backend/alembic.ini ./
+RUN useradd --uid 10001 --create-home runtime && chown -R runtime:runtime /app
+USER runtime
+CMD ["python", "-m", "app.local_runtime", "api"]

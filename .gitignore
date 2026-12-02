@@ -63,3 +63,5 @@ Thumbs.db
 
 # Local-only audit evidence. Publish reviewed public summaries separately.
 /docs/production-audit-2026-09-29/
+/.local-reports/
+/.venv-w1/

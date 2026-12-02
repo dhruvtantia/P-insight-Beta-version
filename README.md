@@ -4,6 +4,10 @@ P-Insight is a self-hosted portfolio analytics system designed for retail equity
 
 It transforms a simple portfolio upload into a complete analytical stack — covering performance, risk, fundamentals, and (future) AI-driven decision support.
 
+**Local build:** start with [local development](docs/LOCAL_DEVELOPMENT.md) and
+[execution tracker #47](https://github.com/dhruvtantia/P-insight-Beta-version/issues/47).
+W0/W1 are foundation work, not a finished upload-to-dashboard application.
+
 **Development status:** not approved for production launch. Follow the
 [execution plan](docs/EXECUTION_PLAN.md), [checkpoint and work queue](docs/EXECUTION_STATUS.md),
 and [release decisions and acceptance gates](docs/PRODUCTION_READINESS.md).
