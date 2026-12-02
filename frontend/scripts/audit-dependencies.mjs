@@ -25,8 +25,16 @@ try {
     assert.match(regression.stdout, new RegExp(`^# ${summary}$`, 'm'), 'Patch regression coverage changed');
   }
   const audit = spawnSync(process.execPath, [manager, 'audit', '--json', '--audit-level=low',
-    '--registry=https://registry.npmjs.org/', '--fetch-retries=0', '--fetch-timeout=30000'], {
-    cwd: root, encoding: 'utf8', timeout: 45000, maxBuffer: 8 * 1024 * 1024, env,
+    '--registry=https://registry.npmjs.org/'], {
+      cwd: root,
+      encoding: 'utf8',
+      timeout: 45000,
+      maxBuffer: 8 * 1024 * 1024,
+      env: {
+        ...env,
+        PNPM_CONFIG_FETCH_RETRIES: '0',
+        PNPM_CONFIG_FETCH_TIMEOUT: '30000',
+      },
   });
   assert.ifError(audit.error);
   // Keep the original version-based finding visible; never label it a clean scan.

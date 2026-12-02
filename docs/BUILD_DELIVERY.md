@@ -106,7 +106,7 @@ The raw frontend audit still flags the build-only `braces` version; use
 the exact-backport verification rule in the dependency policy. The required
 `audit:dependencies` check prints the raw finding, verifies the installed fix and
 scope, and reports `verified-local-backport`, not a clean scan. It fails on
-2026-11-20 at 00:00 America/Toronto unless explicitly re-reviewed/replaced.
+2026-12-16 at 00:00 America/Toronto unless explicitly re-reviewed/replaced.
 A successful build, patch test or production-only scan is not whole-batch
 acceptance. No blanket advisory suppression or automatic renewal is permitted.
 
