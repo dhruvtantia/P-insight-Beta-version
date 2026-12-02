@@ -1,10 +1,10 @@
 # P-Insight: Executable Plan From Current State To A Workable Product
 
-**Status:** planned, based on repository main `03b113a3d9e2053684998a294067efb95e6ec23b` and the live GitHub state checked on 2026-11-18.
+**Status:** planned, based on repository main `487d60869197fff0490abe0492ed8122dcdb0510` and the live GitHub state checked on 2026-12-02.
 
 **Purpose:** turn the current codebase into a usable local application first, then into a private India-only operated release, and finally into the broader product roadmap. This is an execution plan, not a claim that the unfinished stages are already complete.
 
-**Important open baseline item:** PR #31 (`fix: remove build and dependency security blockers`) is open and not merged. Its head is `f9ab34b4cce98c4448413579632047d6d33ee8d3`. Its reported verification is useful evidence, but it is not part of main until GitHub checks and an authorised merge are complete.
+**Baseline update:** PR #31 (`fix: remove build and dependency security blockers`) was merged after its backend and frontend GitHub checks passed. Its merge commit is now the recorded `main` baseline above.
 
 ## 1. The Short Version
 
@@ -214,7 +214,7 @@ Attachment plan:
 Tasks:
 
 1. Verify local `main`, GitHub `main`, open PRs and untracked files. Preserve the existing untracked artifacts.
-2. Resolve PR #31 through the normal GitHub review/check process before treating the dependency/build baseline as accepted.
+2. Treat the merged PR #31 dependency/build baseline as accepted, while continuing to run the complete local and CI gates for every subsequent change.
 3. Add a single status table to the execution issue with one row per module and one of: `NOT_STARTED`, `BUILDING`, `BLOCKED`, `LOCAL_VERIFIED`, `CI_VERIFIED`, `STAGING_VERIFIED`, `RELEASE_ACCEPTED`.
 4. Create `docs/features/` records for M2-M10 and later roadmap modules. Keep the documents short and link them to one issue each.
 5. Add a `scripts/check_workable_core.sh` or equivalent documented command that runs the complete local gate.
