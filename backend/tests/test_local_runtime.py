@@ -66,6 +66,46 @@ def test_reset_requires_confirmation(monkeypatch):
     assert calls == []
 
 
+def test_up_rebuilds_one_off_migration_and_seed_images(monkeypatch):
+    path = Path(__file__).resolve().parents[2] / "scripts/local_runtime.py"
+    spec = importlib.util.spec_from_file_location("runtime_cli", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    calls = []
+    monkeypatch.setattr(module, "run", lambda *args: calls.append(args))
+    monkeypatch.setattr("sys.argv", ["runtime", "up"])
+    module.main()
+    assert calls == [
+        ("config", "--quiet"),
+        ("build",),
+        ("up", "-d", "--wait", "postgres"),
+        ("run", "--build", "--rm", "migrate"),
+        ("run", "--build", "--rm", "seed"),
+        ("up", "-d", "--wait", "api", "worker"),
+    ]
+
+
+def test_check_verifies_host_api_and_fails_closed(monkeypatch, tmp_path):
+    path = Path(__file__).resolve().parents[2] / "scripts/local_runtime.py"
+    spec = importlib.util.spec_from_file_location("runtime_cli", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    monkeypatch.setattr(module, "ROOT", tmp_path)
+    monkeypatch.setattr(module, "run", lambda *_args: None)
+    monkeypatch.setattr("sys.argv", ["runtime", "check"])
+    calls = []
+
+    def unavailable(url, timeout):
+        calls.append((url, timeout))
+        raise OSError("host API unavailable")
+
+    monkeypatch.setattr(module, "urlopen", unavailable)
+    with pytest.raises(OSError, match="host API unavailable"):
+        module.main()
+    assert calls == [("http://127.0.0.1:58000/readiness", 5)]
+    assert '"passed": false' in (tmp_path / ".local-reports" / "w1.json").read_text()
+
+
 @pytest.mark.parametrize("stage,failed,expected", [("w1", False, 0), ("w1", True, 1), ("core", False, 1)])
 def test_gate_fails_closed_and_redacts_output(monkeypatch, tmp_path, stage, failed, expected):
     path = Path(__file__).resolve().parents[2] / "scripts/check_workable_core.py"

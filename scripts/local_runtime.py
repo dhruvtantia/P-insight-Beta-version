@@ -5,6 +5,7 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 import subprocess
+from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
 COMPOSE = ["docker", "compose", "-p", "pinsight-w1-local", "-f", str(ROOT / "compose.w1.yml")]
@@ -29,8 +30,8 @@ def main():
         run("config", "--quiet")
         run("build")
         run("up", "-d", "--wait", "postgres")
-        run("run", "--rm", "migrate")
-        run("run", "--rm", "seed")
+        run("run", "--build", "--rm", "migrate")
+        run("run", "--build", "--rm", "seed")
         run("up", "-d", "--wait", "api", "worker")
     else:
         started = datetime.now(timezone.utc).isoformat()
@@ -38,8 +39,8 @@ def main():
         try:
             run("exec", "-T", "api", "python", "-m", "app.local_runtime", "check")
             run("exec", "-T", "worker", "python", "-m", "app.local_runtime", "check")
-            run("run", "--rm", "seed")
-            run("run", "--rm", "seed")
+            run("run", "--build", "--rm", "seed")
+            run("run", "--build", "--rm", "seed")
             run("exec", "-T", "api", "python", "-c",
                 "from app.db.database import SessionLocal; "
                 "from app.models.user import User; from app.models.portfolio import Portfolio, Holding; "
@@ -52,6 +53,8 @@ def main():
             run("exec", "-T", "api", "python", "-m", "app.local_runtime", "check")
             run("restart", "worker")
             run("up", "-d", "--wait", "api", "worker")
+            with urlopen("http://127.0.0.1:58000/readiness", timeout=5) as response:
+                assert response.status == 200
             run("exec", "-T", "api", "python", "-c",
                 "import urllib.request; "
                 "assert urllib.request.urlopen('http://localhost:8000/readiness').status==200")
