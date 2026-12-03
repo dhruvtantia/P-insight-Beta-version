@@ -1,8 +1,8 @@
 # Local Foundation: Start Here
 
 Authority: [execution tracker #47](https://github.com/dhruvtantia/P-insight-Beta-version/issues/47)
-and [workable plan](WORKABLE_APP_EXECUTION_PLAN.md). W1 is merged; W2 local
-identity is under construction. This guide describes the W2 candidate branch.
+and [workable plan](WORKABLE_APP_EXECUTION_PLAN.md). W1 is merged; this guide
+describes the W2 local identity candidate, pending CI and merge review.
 
 ## Prerequisites And Runtime Contract
 
@@ -54,6 +54,13 @@ reserved Compose project name to any real-data stack.
   two seeded accounts. These fixed tokens are not secrets or customer login.
   Missing and unknown tokens receive 401. Staging/production reject this mode.
   Do not disable auth to simulate login.
+- Account boundary: authenticated users can request export, deletion or
+  recovery through `/api/v1/account/requests/{kind}` and inspect only their
+  own pending requests. No export, deletion or email delivery happens yet.
+  `/api/v1/account/logout` rejects that exact access token in the backend;
+  a future real-login UI must also sign out the provider refresh session.
+  Synthetic fixture tokens remain rejected after logout until this disposable
+  database is reset. Never use this flow with customer data.
 - Region: `local-synthetic` is required by the launcher. It is NOT an India-residency
   claim; actual customer data still requires India-only infrastructure later.
 - Frontend: existing `frontend/.env.local.example`; when connecting later use

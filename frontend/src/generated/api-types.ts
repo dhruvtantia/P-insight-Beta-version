@@ -1145,7 +1145,8 @@ export interface paths {
          * @description Pull current holdings from the connected broker and replace
          *     the portfolio's holdings (with pre/post snapshots for history).
          *
-         *     Returns HTTP 501 with `scaffolded: true` for unimplemented connectors.
+         *     Unimplemented connectors return success=false and scaffolded=true;
+         *     the connection stays pending and holdings are not replaced.
          *     Returns HTTP 400 if no connection exists or state is not connected.
          */
         post: operations["sync_broker_api_v1_brokers__portfolio_id__sync_post"];
@@ -1377,6 +1378,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/system/diagnostics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Local development diagnostics only */
+        get: operations["get_diagnostics_api_v1_system_diagnostics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/account/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Logout */
+        post: operations["logout_api_v1_account_logout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/account/requests/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Request */
+        post: operations["create_request_api_v1_account_requests__kind__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/account/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Requests */
+        get: operations["get_requests_api_v1_account_requests_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -1389,9 +1458,7 @@ export interface paths {
          * @description Liveness probe — returns 200 if the process is running.
          *     Load balancers and uptime monitors can hit this endpoint.
          *
-         *     Also exposes boolean API-key configuration flags (true = key is set,
-         *     false = key is empty/missing) so the debug panel can show which optional
-         *     features are available without exposing the key values themselves.
+         *     Deliberately exposes no version, environment, provider or key inventory.
          */
         get: operations["health_check_health_get"];
         put?: never;
@@ -1411,8 +1478,8 @@ export interface paths {
         };
         /**
          * Readiness Check
-         * @description Readiness probe — returns 200 only when the app can serve traffic.
-         *     Checks database connectivity before reporting ready.
+         * @description Database-connectivity readiness, not provider or full-product readiness.
+         *     Startup separately verifies the managed migration stamp.
          *     Kubernetes / Render / Railway health checks should use this endpoint.
          */
         get: operations["readiness_check_readiness_get"];
@@ -1485,6 +1552,26 @@ export interface components {
             /** Error Message */
             error_message?: string | null;
             context_summary?: components["schemas"]["ContextSummary"] | null;
+        };
+        /** AccountRequestResponse */
+        AccountRequestResponse: {
+            /** Id */
+            id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "export" | "delete" | "recovery";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "processing" | "complete" | "failed";
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** ActivateResponse */
         ActivateResponse: {
@@ -1581,10 +1668,7 @@ export interface components {
         };
         /** Body_confirm_upload_api_v1_upload_confirm_post */
         Body_confirm_upload_api_v1_upload_confirm_post: {
-            /**
-             * File
-             * Format: binary
-             */
+            /** File */
             file: string;
             /**
              * Column Mapping
@@ -1594,10 +1678,7 @@ export interface components {
         };
         /** Body_confirm_upload_v2_api_v1_upload_v2_confirm_post */
         Body_confirm_upload_v2_api_v1_upload_v2_confirm_post: {
-            /**
-             * File
-             * Format: binary
-             */
+            /** File */
             file: string;
             /**
              * Column Mapping
@@ -1607,18 +1688,12 @@ export interface components {
         };
         /** Body_parse_upload_api_v1_upload_parse_post */
         Body_parse_upload_api_v1_upload_parse_post: {
-            /**
-             * File
-             * Format: binary
-             */
+            /** File */
             file: string;
         };
         /** Body_refresh_portfolio_api_v1_portfolios__portfolio_id__refresh_post */
         Body_refresh_portfolio_api_v1_portfolios__portfolio_id__refresh_post: {
-            /**
-             * File
-             * Format: binary
-             */
+            /** File */
             file: string;
             /**
              * Column Mapping
@@ -1628,10 +1703,7 @@ export interface components {
         };
         /** Body_upload_portfolio_api_v1_portfolio_upload_post */
         Body_upload_portfolio_api_v1_portfolio_upload_post: {
-            /**
-             * File
-             * Format: binary
-             */
+            /** File */
             file: string;
         };
         /**
@@ -1879,6 +1951,24 @@ export interface components {
              */
             content: string;
         };
+        /** CorporateEventResponse */
+        CorporateEventResponse: {
+            /** Ticker */
+            ticker: string;
+            /** Name */
+            name?: string | null;
+            /**
+             * Event Type
+             * @enum {string}
+             */
+            event_type: "earnings" | "dividend" | "agm" | "bonus" | "split";
+            /** Title */
+            title: string;
+            /** Date */
+            date: string;
+            /** Details */
+            details?: string | null;
+        };
         /** CorrelationResult */
         CorrelationResult: {
             /** Tickers */
@@ -1921,6 +2011,28 @@ export interface components {
             broker_name?: string | null;
             /** Message */
             message: string;
+        };
+        /** EventsResponse */
+        EventsResponse: {
+            /** Events */
+            events: components["schemas"]["CorporateEventResponse"][];
+            /** Total */
+            total: number;
+            /** Source */
+            source: string;
+            /**
+             * Events Status
+             * @enum {string}
+             */
+            events_status: "ok" | "empty" | "unavailable";
+            /** Events Reason */
+            events_reason?: string | null;
+            /** Live Unavailable */
+            live_unavailable: boolean;
+            /** News Unavailable */
+            news_unavailable: boolean;
+            /** Scaffolded */
+            scaffolded: boolean;
         };
         /** FeatureDependencyHealth */
         FeatureDependencyHealth: {
@@ -2637,6 +2749,57 @@ export interface components {
             portfolio?: components["schemas"]["PortfolioRiskMetrics"] | null;
             benchmark?: components["schemas"]["BenchmarkMetrics"] | null;
         };
+        /** NewsArticleResponse */
+        NewsArticleResponse: {
+            /** Title */
+            title: string;
+            /** Summary */
+            summary: string;
+            /** Url */
+            url: string;
+            /** Published At */
+            published_at: string;
+            /** Source */
+            source: string;
+            /** Tickers */
+            tickers: string[];
+            /**
+             * Event Type
+             * @enum {string}
+             */
+            event_type: "earnings" | "dividend" | "deal" | "rating" | "company_update" | "market_event" | "regulatory" | "management";
+            /**
+             * Sentiment
+             * @enum {string}
+             */
+            sentiment: "positive" | "negative" | "neutral";
+        };
+        /** NewsResponse */
+        NewsResponse: {
+            /** Articles */
+            articles: components["schemas"]["NewsArticleResponse"][];
+            /** Total */
+            total: number;
+            /** Source */
+            source: string;
+            /** Event Types */
+            event_types: string[];
+            /** News Key Configured */
+            news_key_configured: boolean;
+            /**
+             * News Status
+             * @enum {string}
+             */
+            news_status: "ok" | "empty" | "unavailable";
+            /** News Reason */
+            news_reason?: string | null;
+            /** Live Unavailable */
+            live_unavailable: boolean;
+            /** News Unavailable */
+            news_unavailable: boolean;
+            /** Scaffolded */
+            scaffolded: boolean;
+        };
         /** OptimizationFullResponse */
         OptimizationFullResponse: {
             current: components["schemas"]["PortfolioPointSchema"] | null;
@@ -3223,11 +3386,23 @@ export interface components {
              * @default true
              */
             benchmark_available: boolean;
+            /** Benchmark Error */
+            benchmark_error?: string | null;
             /**
              * Risk Free Rate
              * @default 0.065
              */
             risk_free_rate: number;
+            /**
+             * Methodology
+             * @default daily_simple_returns_geometric_annualized
+             */
+            methodology: string;
+            /**
+             * Weighting Status
+             * @default current_price
+             */
+            weighting_status: string;
             /**
              * Cached
              * @default false
@@ -3775,6 +3950,10 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+            /** Input */
+            input?: unknown;
+            /** Context */
+            ctx?: Record<string, never>;
         };
         /**
          * WarningRow
@@ -3906,7 +4085,9 @@ export interface operations {
     get_market_overview_api_v1_market_overview_get: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -3923,6 +4104,15 @@ export interface operations {
                     };
                 };
             };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
     get_portfolio_full_api_v1_portfolio_full_get: {
@@ -3931,7 +4121,9 @@ export interface operations {
                 /** @description Data source mode */
                 mode?: "uploaded" | "live" | "broker";
             };
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -3963,7 +4155,9 @@ export interface operations {
                 /** @description Data source mode */
                 mode?: "uploaded" | "live" | "broker";
             };
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -3995,7 +4189,9 @@ export interface operations {
                 /** @description Data source mode */
                 mode?: "uploaded" | "live" | "broker";
             };
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -4027,7 +4223,9 @@ export interface operations {
                 /** @description Data source mode */
                 mode?: "uploaded" | "live" | "broker";
             };
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -4056,7 +4254,9 @@ export interface operations {
     upload_portfolio_api_v1_portfolio_upload_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -4092,7 +4292,9 @@ export interface operations {
                 /** @description Data source mode */
                 mode?: "uploaded" | "live" | "broker";
             };
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -4124,7 +4326,9 @@ export interface operations {
                 /** @description Data source mode */
                 mode?: "uploaded" | "live" | "broker";
             };
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -4156,7 +4360,9 @@ export interface operations {
                 /** @description Data source mode */
                 mode?: "uploaded" | "live" | "broker";
             };
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -4185,7 +4391,9 @@ export interface operations {
     get_watchlist_api_v1_watchlist__get: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -4200,12 +4408,23 @@ export interface operations {
                     "application/json": components["schemas"]["WatchlistItemResponse"][];
                 };
             };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
     add_to_watchlist_api_v1_watchlist__post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -4238,7 +4457,9 @@ export interface operations {
     remove_from_watchlist_api_v1_watchlist__ticker__delete: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path: {
                 ticker: string;
             };
@@ -4269,7 +4490,9 @@ export interface operations {
     update_watchlist_item_api_v1_watchlist__ticker__patch: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path: {
                 ticker: string;
             };
@@ -4307,7 +4530,9 @@ export interface operations {
                 /** @description Data source mode */
                 mode?: "uploaded" | "live" | "broker";
             };
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path: {
                 ticker: string;
             };
@@ -4341,11 +4566,13 @@ export interface operations {
                 /** @description Comma-separated ticker list to filter articles (e.g. TCS.NS,INFY.NS). If omitted, all portfolio holdings are used. */
                 tickers?: string | null;
                 /** @description Filter by event type. One of: earnings, dividend, deal, rating, company_update, market_event, regulatory, management */
-                event_type?: string | null;
+                event_type?: ("earnings" | "dividend" | "deal" | "rating" | "company_update" | "market_event" | "regulatory" | "management") | null;
                 /** @description Data source mode */
                 mode?: "uploaded" | "live" | "broker";
             };
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -4357,7 +4584,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["NewsResponse"];
                 };
             };
             /** @description Validation Error */
@@ -4376,12 +4603,14 @@ export interface operations {
             query?: {
                 /** @description Comma-separated ticker list. If omitted, all holdings are used. */
                 tickers?: string | null;
-                /** @description Filter by event type (earnings, dividend, agm, bonus, split). */
-                event_type?: string | null;
+                /** @description Filter by event type. */
+                event_type?: ("earnings" | "dividend" | "deal" | "rating" | "company_update" | "market_event" | "regulatory" | "management" | "agm" | "bonus" | "split") | null;
                 /** @description Data source mode */
                 mode?: "uploaded" | "live" | "broker";
             };
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -4393,7 +4622,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["EventsResponse"];
                 };
             };
             /** @description Validation Error */
@@ -4413,7 +4642,9 @@ export interface operations {
                 /** @description Data source mode */
                 mode?: "uploaded" | "live" | "broker";
             };
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -4442,7 +4673,9 @@ export interface operations {
     chat_api_v1_ai_chat__post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -4475,7 +4708,9 @@ export interface operations {
     get_advisor_status_api_v1_advisor_status_get: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -4490,12 +4725,23 @@ export interface operations {
                     "application/json": components["schemas"]["AdvisorStatusResponse"];
                 };
             };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
     ask_advisor_api_v1_advisor_ask_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -4528,7 +4774,9 @@ export interface operations {
     get_portfolio_context_api_v1_advisor_context__portfolio_id__get: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path: {
                 portfolio_id: number;
             };
@@ -4565,7 +4813,9 @@ export interface operations {
                  */
                 tickers: string;
             };
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -4602,7 +4852,9 @@ export interface operations {
                  */
                 ticker: string;
             };
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -4633,7 +4885,9 @@ export interface operations {
     get_live_indices_api_v1_live_indices_get: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -4650,12 +4904,23 @@ export interface operations {
                     };
                 };
             };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
     get_live_status_api_v1_live_status_get: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -4670,6 +4935,15 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -4682,7 +4956,9 @@ export interface operations {
                 /** @description Data source mode */
                 mode?: "uploaded" | "live" | "broker";
             };
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -4715,7 +4991,9 @@ export interface operations {
                 /** @description Data source mode */
                 mode?: "uploaded" | "live" | "broker";
             };
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -4727,7 +5005,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["QuantMeta"];
                 };
             };
             /** @description Validation Error */
@@ -4755,7 +5033,9 @@ export interface operations {
                 /** @description Data source mode */
                 mode?: "uploaded" | "live" | "broker";
             };
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -4788,7 +5068,9 @@ export interface operations {
                 /** @description Data source mode */
                 mode?: "uploaded" | "live" | "broker";
             };
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -4817,7 +5099,9 @@ export interface operations {
     parse_upload_api_v1_upload_parse_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -4850,7 +5134,9 @@ export interface operations {
     confirm_upload_api_v1_upload_confirm_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -4886,7 +5172,9 @@ export interface operations {
                 /** @description ID of the portfolio to check */
                 portfolio_id: number;
             };
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -4915,7 +5203,9 @@ export interface operations {
     confirm_upload_v2_api_v1_upload_v2_confirm_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -4948,7 +5238,9 @@ export interface operations {
     get_upload_status_v2_api_v1_upload_v2_status__portfolio_id__get: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path: {
                 portfolio_id: number;
             };
@@ -4979,7 +5271,9 @@ export interface operations {
     list_portfolios_api_v1_portfolios__get: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -4994,12 +5288,23 @@ export interface operations {
                     "application/json": components["schemas"]["PortfolioListResponse"];
                 };
             };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
     create_portfolio_api_v1_portfolios__post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -5032,7 +5337,9 @@ export interface operations {
     get_active_portfolio_api_v1_portfolios_active_get: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -5047,12 +5354,23 @@ export interface operations {
                     "application/json": components["schemas"]["PortfolioMeta"];
                 };
             };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
     get_portfolio_api_v1_portfolios__portfolio_id__get: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path: {
                 portfolio_id: number;
             };
@@ -5083,7 +5401,9 @@ export interface operations {
     delete_portfolio_api_v1_portfolios__portfolio_id__delete: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path: {
                 portfolio_id: number;
             };
@@ -5114,7 +5434,9 @@ export interface operations {
     activate_portfolio_api_v1_portfolios__portfolio_id__activate_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path: {
                 portfolio_id: number;
             };
@@ -5145,7 +5467,9 @@ export interface operations {
     refresh_portfolio_api_v1_portfolios__portfolio_id__refresh_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path: {
                 portfolio_id: number;
             };
@@ -5180,7 +5504,9 @@ export interface operations {
     rename_portfolio_api_v1_portfolios__portfolio_id__rename_patch: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path: {
                 portfolio_id: number;
             };
@@ -5215,7 +5541,9 @@ export interface operations {
     create_snapshot_api_v1_portfolios__portfolio_id__snapshot_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path: {
                 portfolio_id: number;
             };
@@ -5250,7 +5578,9 @@ export interface operations {
     list_snapshots_api_v1_portfolios__portfolio_id__snapshots_get: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path: {
                 portfolio_id: number;
             };
@@ -5281,7 +5611,9 @@ export interface operations {
     get_snapshot_api_v1_snapshots__snapshot_id__get: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path: {
                 snapshot_id: number;
             };
@@ -5312,7 +5644,9 @@ export interface operations {
     delete_snapshot_api_v1_snapshots__snapshot_id__delete: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path: {
                 snapshot_id: number;
             };
@@ -5343,7 +5677,9 @@ export interface operations {
     snapshot_delta_api_v1_snapshots__snapshot_a_id__delta__snapshot_b_id__get: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path: {
                 snapshot_a_id: number;
                 snapshot_b_id: number;
@@ -5375,7 +5711,9 @@ export interface operations {
     list_brokers_api_v1_brokers__get: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -5390,12 +5728,23 @@ export interface operations {
                     "application/json": components["schemas"]["BrokerListResponse"];
                 };
             };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
     get_connection_api_v1_brokers__portfolio_id__connection_get: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path: {
                 portfolio_id: number;
             };
@@ -5426,7 +5775,9 @@ export interface operations {
     disconnect_broker_api_v1_brokers__portfolio_id__connection_delete: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path: {
                 portfolio_id: number;
             };
@@ -5457,7 +5808,9 @@ export interface operations {
     connect_broker_api_v1_brokers__portfolio_id__connect_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path: {
                 portfolio_id: number;
             };
@@ -5492,7 +5845,9 @@ export interface operations {
     sync_broker_api_v1_brokers__portfolio_id__sync_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path: {
                 portfolio_id: number;
             };
@@ -5523,7 +5878,9 @@ export interface operations {
     get_portfolio_history_api_v1_portfolios__portfolio_id__history_get: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path: {
                 portfolio_id: number;
             };
@@ -5557,7 +5914,9 @@ export interface operations {
                 /** @description Benchmark ticker (default: ^NSEI / Nifty 50) */
                 ticker?: string;
             };
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path: {
                 portfolio_id: number;
             };
@@ -5588,7 +5947,9 @@ export interface operations {
     get_holdings_status_api_v1_portfolios__portfolio_id__holdings_status_get: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path: {
                 portfolio_id: number;
             };
@@ -5619,7 +5980,9 @@ export interface operations {
     get_history_build_status_endpoint_api_v1_portfolios__portfolio_id__history_build_status_get: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path: {
                 portfolio_id: number;
             };
@@ -5650,7 +6013,9 @@ export interface operations {
     get_canonical_history_status_api_v1_history__portfolio_id__status_get: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path: {
                 portfolio_id: number;
             };
@@ -5681,7 +6046,9 @@ export interface operations {
     get_canonical_history_daily_api_v1_history__portfolio_id__daily_get: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path: {
                 portfolio_id: number;
             };
@@ -5712,7 +6079,9 @@ export interface operations {
     get_holdings_since_purchase_api_v1_portfolios__portfolio_id__holdings_since_purchase_get: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path: {
                 portfolio_id: number;
             };
@@ -5743,7 +6112,9 @@ export interface operations {
     get_features_api_v1_system_features_get: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -5756,6 +6127,139 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FeatureRegistryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_diagnostics_api_v1_system_diagnostics_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    logout_api_v1_account_logout_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_request_api_v1_account_requests__kind__post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                kind: "export" | "delete" | "recovery";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountRequestResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_requests_api_v1_account_requests_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountRequestResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

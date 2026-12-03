@@ -28,6 +28,18 @@ def main():
     assert first_ids.isdisjoint(second_ids)
     assert request(str(next(iter(first_ids))), "local-fixture-2")[0] == 404
     assert request(str(next(iter(second_ids))), "local-fixture-1")[0] == 404
+    account_url = "http://127.0.0.1:58000/api/v1/account/requests/export"
+    headers = {"Authorization": "Bearer local-fixture-1"}
+    with urlopen(Request(account_url, headers=headers, method="POST"), timeout=5) as response:
+        first_request = json.load(response)
+        assert response.status == 202 and first_request["status"] == "pending"
+    with urlopen(Request(account_url, headers=headers, method="POST"), timeout=5) as response:
+        assert json.load(response)["id"] == first_request["id"]
+    with urlopen(Request(
+        "http://127.0.0.1:58000/api/v1/account/requests",
+        headers={"Authorization": "Bearer local-fixture-2"},
+    ), timeout=5) as response:
+        assert first_request["id"] not in {row["id"] for row in json.load(response)}
     print("Synthetic local identity isolation passed")
 
 

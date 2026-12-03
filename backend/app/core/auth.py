@@ -32,6 +32,7 @@ Two signing schemes are supported, selected by the token's own `alg` header:
 from __future__ import annotations
 
 import functools
+from hashlib import sha256
 import logging
 import os
 from json import JSONDecodeError
@@ -45,6 +46,7 @@ from sqlalchemy.exc import IntegrityError
 from app.core.config import settings
 from app.db.database import get_db
 from app.models.user import User
+from app.models.account_lifecycle import RevokedAccessToken
 
 logger = logging.getLogger(__name__)
 
@@ -173,7 +175,9 @@ def _get_or_create_user(db: Session, sub: str, email: Optional[str]) -> User:
             user = db.query(User).filter(User.supabase_user_id == sub).one_or_none()
             if user is None:
                 raise
-    elif email and user.email != email:
+    if user.is_disabled:
+        raise AuthError("Account is unavailable")
+    if email and user.email != email:
         user.email = email
         db.commit()
     return user
@@ -207,7 +211,11 @@ def get_current_user(
 
     token = _extract_bearer_token(authorization)
     claims = _decode_local_identity(token) if settings.LOCAL_IDENTITY_ENABLED else _decode_supabase_jwt(token)
-    return _get_or_create_user(db, claims["sub"], claims.get("email"))
+    digest = sha256(token.encode()).hexdigest()
+    if db.get(RevokedAccessToken, digest) is not None:
+        raise AuthError("Session is no longer active")
+    user = _get_or_create_user(db, claims["sub"], claims.get("email"))
+    return user
 
 
 def get_current_user_id(
