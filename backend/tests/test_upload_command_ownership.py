@@ -198,6 +198,26 @@ def test_upload_commands_reject_invalid_input_without_activation_changes(client,
     assert _database_state() == before
 
 
+@pytest.mark.parametrize("path", [
+    "/api/v1/upload/status?portfolio_id={id}",
+    "/api/v1/upload/v2/status/{id}",
+])
+def test_upload_status_rejects_other_owner_and_unowned_portfolios(client, upload_accounts, path):
+    with SessionLocal() as db:
+        first = db.query(Portfolio).filter_by(user_id=upload_accounts.users["first"]).first().id
+        second = db.query(Portfolio).filter_by(user_id=upload_accounts.users["second"]).first().id
+        unowned = db.query(Portfolio).filter_by(user_id=None).first().id
+
+    assert client.get(path.format(id=first), headers=upload_accounts.headers("first")).status_code == 200
+    assert client.get(path.format(id=second), headers=upload_accounts.headers("second")).status_code == 200
+    for account, foreign in [("first", second), ("second", first)]:
+        for portfolio_id in (foreign, unowned, 999999):
+            response = client.get(path.format(id=portfolio_id), headers=upload_accounts.headers(account))
+            assert response.status_code == 404
+            assert "BASE_" not in response.text
+    assert client.get(path.format(id=first)).status_code == 401
+
+
 @pytest.mark.parametrize("url", COMMAND_URLS)
 def test_upload_commands_preserve_explicit_single_user_local_mode(
     client, upload_accounts, monkeypatch, url

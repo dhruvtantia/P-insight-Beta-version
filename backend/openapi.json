@@ -14,15 +14,43 @@
         "summary": "Live market overview \u2014 indices, gainers, losers",
         "description": "Returns a market overview for the landing page.\n\nEach index entry carries:\n  status:       \"live\" | \"last_close\" | \"unavailable\"\n  last_updated: ISO-8601 UTC timestamp of this fetch\n  data_date:    date of the bar yfinance returned (YYYY-MM-DD)\n  source:       \"yfinance\" | \"none\"\n  reason:       (unavailable only) human-readable failure reason\n\nMarket status:\n  market_status.open: true if NSE is currently within trading hours\n  market_status.next_open: when market next opens (if closed)\n  market_status.checked_at_ist: time the market-hours evaluation was made\n\nCached for 2 minutes. When yfinance is not installed, available=false.",
         "operationId": "get_market_overview_api_v1_market_overview_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Get Market Overview Api V1 Market Overview Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -55,6 +83,22 @@
               "title": "Mode"
             },
             "description": "Data source mode"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
           }
         ],
         "responses": {
@@ -106,6 +150,22 @@
               "title": "Mode"
             },
             "description": "Data source mode"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
           }
         ],
         "responses": {
@@ -161,6 +221,22 @@
               "title": "Mode"
             },
             "description": "Data source mode"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
           }
         ],
         "responses": {
@@ -212,6 +288,22 @@
               "title": "Mode"
             },
             "description": "Data source mode"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
           }
         ],
         "responses": {
@@ -250,15 +342,33 @@
         "summary": "Upload portfolio file",
         "description": "Upload an Excel (.xlsx) or CSV (.csv) portfolio file.\n\nRequired columns: ticker, name, quantity, average_cost\nOptional columns: current_price, sector, asset_class, currency\n\nAfter upload, switch Data Mode to 'uploaded' to use this data.",
         "operationId": "upload_portfolio_api_v1_portfolio_upload_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "multipart/form-data": {
               "schema": {
                 "$ref": "#/components/schemas/Body_upload_portfolio_api_v1_portfolio_upload_post"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -309,6 +419,22 @@
               "title": "Mode"
             },
             "description": "Data source mode"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
           }
         ],
         "responses": {
@@ -360,6 +486,22 @@
               "title": "Mode"
             },
             "description": "Data source mode"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
           }
         ],
         "responses": {
@@ -411,6 +553,22 @@
               "title": "Mode"
             },
             "description": "Data source mode"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
           }
         ],
         "responses": {
@@ -442,17 +600,45 @@
         ],
         "summary": "Get watchlist",
         "operationId": "get_watchlist_api_v1_watchlist__get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
+                  "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/WatchlistItemResponse"
                   },
-                  "type": "array",
                   "title": "Response Get Watchlist Api V1 Watchlist  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -465,15 +651,33 @@
         ],
         "summary": "Add to watchlist",
         "operationId": "add_to_watchlist_api_v1_watchlist__post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/WatchlistItem"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -515,6 +719,22 @@
             "schema": {
               "type": "string",
               "title": "Ticker"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
             }
           }
         ],
@@ -565,6 +785,22 @@
             "schema": {
               "type": "string",
               "title": "Ticker"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
             }
           }
         ],
@@ -624,6 +860,22 @@
               "title": "Mode"
             },
             "description": "Data source mode"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
           }
         ],
         "responses": {
@@ -682,6 +934,16 @@
             "schema": {
               "anyOf": [
                 {
+                  "enum": [
+                    "earnings",
+                    "dividend",
+                    "deal",
+                    "rating",
+                    "company_update",
+                    "market_event",
+                    "regulatory",
+                    "management"
+                  ],
                   "type": "string"
                 },
                 {
@@ -709,6 +971,22 @@
               "title": "Mode"
             },
             "description": "Data source mode"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
           }
         ],
         "responses": {
@@ -716,7 +994,9 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/NewsResponse"
+                }
               }
             }
           },
@@ -767,16 +1047,29 @@
             "schema": {
               "anyOf": [
                 {
+                  "enum": [
+                    "earnings",
+                    "dividend",
+                    "deal",
+                    "rating",
+                    "company_update",
+                    "market_event",
+                    "regulatory",
+                    "management",
+                    "agm",
+                    "bonus",
+                    "split"
+                  ],
                   "type": "string"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Filter by event type (earnings, dividend, agm, bonus, split).",
+              "description": "Filter by event type.",
               "title": "Event Type"
             },
-            "description": "Filter by event type (earnings, dividend, agm, bonus, split)."
+            "description": "Filter by event type."
           },
           {
             "name": "mode",
@@ -794,6 +1087,22 @@
               "title": "Mode"
             },
             "description": "Data source mode"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
           }
         ],
         "responses": {
@@ -801,7 +1110,9 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/EventsResponse"
+                }
               }
             }
           },
@@ -843,6 +1154,22 @@
               "title": "Mode"
             },
             "description": "Data source mode"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
           }
         ],
         "responses": {
@@ -875,15 +1202,33 @@
         "summary": "Send a chat message to AI portfolio advisor",
         "description": "Phase 1: Returns scaffold response indicating feature is not yet active.\nPhase 2:\n  - Inject portfolio summary + risk metrics as system context\n  - Route to Anthropic Claude (claude-3-5-sonnet) or OpenAI GPT-4o\n  - Stream response back to frontend\n\nTo enable in Phase 2:\n  1. Set AI_CHAT_ENABLED=true in .env\n  2. Add ANTHROPIC_API_KEY or OPENAI_API_KEY to .env\n  3. poetry add anthropic  (or openai)\n  4. Replace the scaffold return below with actual API call",
         "operationId": "chat_api_v1_ai_chat__post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ChatMessage"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -917,6 +1262,24 @@
         "summary": "Check AI advisor provider status",
         "description": "Returns which LLM provider is configured and whether AI responses\nare available. Frontend calls this once on mount.",
         "operationId": "get_advisor_status_api_v1_advisor_status_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -924,6 +1287,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AdvisorStatusResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -939,15 +1312,33 @@
         "summary": "Ask the AI Portfolio Copilot a question",
         "description": "Main entry point for AI-powered portfolio advisory.\n\n- Builds structured portfolio context from the database\n- Calls the configured LLM provider (Claude \u2192 OpenAI \u2192 fallback)\n- Returns summary + bullet insights + recommendations + follow-ups\n\nWhen fallback_used=True the frontend should run rule-based routeQuery()\nlocally and display its response instead.",
         "operationId": "ask_advisor_api_v1_advisor_ask_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/AdvisorQueryRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -989,6 +1380,22 @@
             "schema": {
               "type": "integer",
               "title": "Portfolio Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
             }
           }
         ],
@@ -1036,6 +1443,22 @@
             },
             "description": "Comma-separated ticker symbols, e.g. TCS.NS,INFY.NS,RELIANCE.NS",
             "example": "TCS.NS,INFY.NS"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
           }
         ],
         "responses": {
@@ -1084,6 +1507,22 @@
             },
             "description": "Ticker symbol, e.g. TCS.NS",
             "example": "TCS.NS"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
           }
         ],
         "responses": {
@@ -1120,21 +1559,49 @@
         "summary": "[DEPRECATED] Live NIFTY 50 and SENSEX prices with change",
         "description": ".. deprecated::\n    **This endpoint is deprecated and no longer called by any frontend UI path.**\n\n    Root causes that led to deprecation (2026-04-12):\n      - Uses ``LiveAPIProvider`` internally, which opens a SQLite DB session\n        and causes ``OperationalError('unable to open database file')`` under load.\n      - Uses ``yf.download()`` batch fetch, which hits thread-startup failures\n        (``getaddrinfo() thread failed to start``) when the market is closed\n        or data is thin.\n      - Only returned NIFTY 50 + SENSEX (2 indices); the market page needs 3+.\n\n    **Replacement:** ``GET /api/v1/market/overview``\n      - DB-free; uses per-symbol ``yf.Ticker(sym).history()`` with per-symbol\n        timeout guards.\n      - Returns all 11 indices concurrently via a single ``ThreadPoolExecutor``.\n      - Has a 2-minute server-side cache; safe to poll at 120s intervals.\n      - Exposes ``status`` (``live`` | ``last_close`` | ``unavailable``),\n        ``data_date``, and ``last_updated`` per index.\n\n    The code below is retained for reference only. Do not re-enable this route\n    in production UI flows.\n\nReturns the most recent closing price and absolute / percentage change for\nNIFTY 50 (^NSEI) and SENSEX (^BSESN) from Yahoo Finance.",
         "operationId": "get_live_indices_api_v1_live_indices_get",
+        "deprecated": true,
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Get Live Indices Api V1 Live Indices Get"
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
           }
-        },
-        "deprecated": true
+        }
       }
     },
     "/api/v1/live/status": {
@@ -1145,15 +1612,43 @@
         "summary": "Live data provider status and cache health",
         "description": "Returns:\n- Whether the live API feature flag is enabled\n- Whether yfinance is installed and available\n- Current in-process price and fundamentals cache sizes and entries\n- TTL configuration\n\nUse this endpoint in the /debug page to inspect provider health without\ntriggering any new data fetches.",
         "operationId": "get_live_status_api_v1_live_status_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Get Live Status Api V1 Live Status Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -1203,6 +1698,22 @@
               "title": "Mode"
             },
             "description": "Data source mode"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
           }
         ],
         "responses": {
@@ -1269,6 +1780,22 @@
               "title": "Mode"
             },
             "description": "Data source mode"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
           }
         ],
         "responses": {
@@ -1276,7 +1803,9 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/QuantMeta"
+                }
               }
             }
           },
@@ -1368,6 +1897,22 @@
               "title": "Mode"
             },
             "description": "Data source mode"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
           }
         ],
         "responses": {
@@ -1429,6 +1974,22 @@
               "title": "Mode"
             },
             "description": "Data source mode"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
           }
         ],
         "responses": {
@@ -1461,15 +2022,33 @@
         "summary": "Parse and detect columns",
         "description": "Step 1 of the upload wizard.\n\nReads the file, auto-detects column roles, returns a preview.\nNo data is saved at this stage.",
         "operationId": "parse_upload_api_v1_upload_parse_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "multipart/form-data": {
               "schema": {
                 "$ref": "#/components/schemas/Body_parse_upload_api_v1_upload_parse_post"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -1503,15 +2082,33 @@
         "summary": "Import portfolio from upload",
         "description": "Step 2 of the upload wizard.\n\nAccepts the file again plus the confirmed column mapping (possibly edited by the user).\nNormalises all rows, validates them, persists them to the database,\nand saves a canonical CSV for compatibility.\n\nThe column_mapping JSON looks like:\n  {\"ticker\": \"Symbol\", \"name\": \"Company Name\", \"quantity\": \"Qty\", ...}",
         "operationId": "confirm_upload_api_v1_upload_confirm_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "multipart/form-data": {
               "schema": {
                 "$ref": "#/components/schemas/Body_confirm_upload_api_v1_upload_confirm_post"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -1556,6 +2153,22 @@
               "title": "Portfolio Id"
             },
             "description": "ID of the portfolio to check"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
           }
         ],
         "responses": {
@@ -1590,15 +2203,33 @@
         "summary": "[V2] Import portfolio \u2014 fast path with background enrichment",
         "description": "Upload V2 fast-path confirm.\n\nAccepts the same file + column_mapping as the legacy /confirm endpoint.\nReturns in < 2 s (base persist only).  Enrichment runs in the background.\n\nResponse includes:\n  - portfolio_id for status polling\n  - row classification (valid / valid_with_warning / invalid)\n  - rejected_rows and warning_rows details\n  - enrichment_complete: false (poll /v2/status/{portfolio_id} for progress)\n  - portfolio_usable: true (dashboard/holdings/fundamentals work immediately)",
         "operationId": "confirm_upload_v2_api_v1_upload_v2_confirm_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "multipart/form-data": {
               "schema": {
                 "$ref": "#/components/schemas/Body_confirm_upload_v2_api_v1_upload_v2_confirm_post"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -1641,6 +2272,22 @@
               "type": "integer",
               "title": "Portfolio Id"
             }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
           }
         ],
         "responses": {
@@ -1675,6 +2322,24 @@
         "summary": "List all portfolios",
         "description": "Return all saved portfolios and indicate which is currently active.",
         "operationId": "list_portfolios_api_v1_portfolios__get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -1682,6 +2347,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PortfolioListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -1695,15 +2370,33 @@
         "summary": "Create a manual portfolio",
         "description": "Create a new empty portfolio with a given name.",
         "operationId": "create_portfolio_api_v1_portfolios__post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/PortfolioCreateRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -1737,6 +2430,24 @@
         "summary": "Get active portfolio",
         "description": "Return metadata for the currently active portfolio.",
         "operationId": "get_active_portfolio_api_v1_portfolios_active_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -1744,6 +2455,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PortfolioMeta"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -1766,6 +2487,22 @@
             "schema": {
               "type": "integer",
               "title": "Portfolio Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
             }
           }
         ],
@@ -1806,6 +2543,22 @@
             "schema": {
               "type": "integer",
               "title": "Portfolio Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
             }
           }
         ],
@@ -1850,6 +2603,22 @@
               "type": "integer",
               "title": "Portfolio Id"
             }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
           }
         ],
         "responses": {
@@ -1892,6 +2661,22 @@
             "schema": {
               "type": "integer",
               "title": "Portfolio Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
             }
           }
         ],
@@ -1945,6 +2730,22 @@
               "type": "integer",
               "title": "Portfolio Id"
             }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
           }
         ],
         "requestBody": {
@@ -1997,6 +2798,22 @@
             "schema": {
               "type": "integer",
               "title": "Portfolio Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
             }
           }
         ],
@@ -2057,6 +2874,22 @@
               "type": "integer",
               "title": "Portfolio Id"
             }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
           }
         ],
         "responses": {
@@ -2103,6 +2936,22 @@
               "type": "integer",
               "title": "Snapshot Id"
             }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
           }
         ],
         "responses": {
@@ -2142,6 +2991,22 @@
             "schema": {
               "type": "integer",
               "title": "Snapshot Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
             }
           }
         ],
@@ -2193,6 +3058,22 @@
               "type": "integer",
               "title": "Snapshot B Id"
             }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
           }
         ],
         "responses": {
@@ -2227,6 +3108,24 @@
         "summary": "List all available broker connectors",
         "description": "Returns static metadata for all registered broker connectors.\nIncludes both configured (ready to use) and scaffolded (not yet implemented) connectors.\nThe `is_implemented` field tells the UI which connectors are active vs. coming soon.",
         "operationId": "list_brokers_api_v1_brokers__get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -2234,6 +3133,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/BrokerListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -2257,6 +3166,22 @@
             "schema": {
               "type": "integer",
               "title": "Portfolio Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
             }
           }
         ],
@@ -2298,6 +3223,22 @@
             "schema": {
               "type": "integer",
               "title": "Portfolio Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
             }
           }
         ],
@@ -2342,6 +3283,22 @@
               "type": "integer",
               "title": "Portfolio Id"
             }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
           }
         ],
         "requestBody": {
@@ -2384,7 +3341,7 @@
           "Brokers"
         ],
         "summary": "Sync holdings from a broker into a portfolio",
-        "description": "Pull current holdings from the connected broker and replace\nthe portfolio's holdings (with pre/post snapshots for history).\n\nReturns HTTP 501 with `scaffolded: true` for unimplemented connectors.\nReturns HTTP 400 if no connection exists or state is not connected.",
+        "description": "Pull current holdings from the connected broker and replace\nthe portfolio's holdings (with pre/post snapshots for history).\n\nUnimplemented connectors return success=false and scaffolded=true;\nthe connection stays pending and holdings are not replaced.\nReturns HTTP 400 if no connection exists or state is not connected.",
         "operationId": "sync_broker_api_v1_brokers__portfolio_id__sync_post",
         "parameters": [
           {
@@ -2394,6 +3351,22 @@
             "schema": {
               "type": "integer",
               "title": "Portfolio Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
             }
           }
         ],
@@ -2437,6 +3410,22 @@
             "schema": {
               "type": "integer",
               "title": "Portfolio Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
             }
           }
         ],
@@ -2493,6 +3482,22 @@
               "title": "Ticker"
             },
             "description": "Benchmark ticker (default: ^NSEI / Nifty 50)"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
           }
         ],
         "responses": {
@@ -2540,6 +3545,22 @@
               "type": "integer",
               "title": "Portfolio Id"
             }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
           }
         ],
         "responses": {
@@ -2582,6 +3603,22 @@
             "schema": {
               "type": "integer",
               "title": "Portfolio Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
             }
           }
         ],
@@ -2626,6 +3663,22 @@
               "type": "integer",
               "title": "Portfolio Id"
             }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
           }
         ],
         "responses": {
@@ -2668,6 +3721,22 @@
             "schema": {
               "type": "integer",
               "title": "Portfolio Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
             }
           }
         ],
@@ -2712,6 +3781,22 @@
               "type": "integer",
               "title": "Portfolio Id"
             }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
           }
         ],
         "responses": {
@@ -2745,6 +3830,24 @@
         ],
         "summary": "Get modular feature registry and health contract",
         "operationId": "get_features_api_v1_system_features_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -2752,6 +3855,221 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/FeatureRegistryResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/system/diagnostics": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Local development diagnostics only",
+        "operationId": "get_diagnostics_api_v1_system_diagnostics_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/logout": {
+      "post": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Logout",
+        "operationId": "logout_api_v1_account_logout_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/requests/{kind}": {
+      "post": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Create Request",
+        "operationId": "create_request_api_v1_account_requests__kind__post",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "export",
+                "delete",
+                "recovery"
+              ],
+              "type": "string",
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountRequestResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/requests": {
+      "get": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Get Requests",
+        "operationId": "get_requests_api_v1_account_requests_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AccountRequestResponse"
+                  },
+                  "title": "Response Get Requests Api V1 Account Requests Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -2765,7 +4083,7 @@
           "System"
         ],
         "summary": "Health Check",
-        "description": "Liveness probe \u2014 returns 200 if the process is running.\nLoad balancers and uptime monitors can hit this endpoint.\n\nAlso exposes boolean API-key configuration flags (true = key is set,\nfalse = key is empty/missing) so the debug panel can show which optional\nfeatures are available without exposing the key values themselves.",
+        "description": "Liveness probe \u2014 returns 200 if the process is running.\nLoad balancers and uptime monitors can hit this endpoint.\n\nDeliberately exposes no version, environment, provider or key inventory.",
         "operationId": "health_check_health_get",
         "responses": {
           "200": {
@@ -2785,7 +4103,7 @@
           "System"
         ],
         "summary": "Readiness Check",
-        "description": "Readiness probe \u2014 returns 200 only when the app can serve traffic.\nChecks database connectivity before reporting ready.\nKubernetes / Render / Railway health checks should use this endpoint.",
+        "description": "Database-connectivity readiness, not provider or full-product readiness.\nStartup separately verifies the managed migration stamp.\nKubernetes / Render / Railway health checks should use this endpoint.",
         "operationId": "readiness_check_readiness_get",
         "responses": {
           "200": {
@@ -2915,6 +4233,46 @@
         ],
         "title": "AIAdvisorResponse",
         "description": "Response from POST /advisor/ask"
+      },
+      "AccountRequestResponse": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "export",
+              "delete",
+              "recovery"
+            ],
+            "title": "Kind"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "processing",
+              "complete",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "created_at"
+        ],
+        "title": "AccountRequestResponse"
       },
       "ActivateResponse": {
         "properties": {
@@ -3127,7 +4485,7 @@
         "properties": {
           "file": {
             "type": "string",
-            "format": "binary",
+            "contentMediaType": "application/octet-stream",
             "title": "File"
           },
           "column_mapping": {
@@ -3147,7 +4505,7 @@
         "properties": {
           "file": {
             "type": "string",
-            "format": "binary",
+            "contentMediaType": "application/octet-stream",
             "title": "File"
           },
           "column_mapping": {
@@ -3167,7 +4525,7 @@
         "properties": {
           "file": {
             "type": "string",
-            "format": "binary",
+            "contentMediaType": "application/octet-stream",
             "title": "File"
           }
         },
@@ -3181,7 +4539,7 @@
         "properties": {
           "file": {
             "type": "string",
-            "format": "binary",
+            "contentMediaType": "application/octet-stream",
             "title": "File"
           },
           "column_mapping": {
@@ -3201,7 +4559,7 @@
         "properties": {
           "file": {
             "type": "string",
-            "format": "binary",
+            "contentMediaType": "application/octet-stream",
             "title": "File"
           }
         },
@@ -3866,6 +5224,63 @@
         "title": "ConversationTurn",
         "description": "A single turn in the conversation history for multi-turn AI calls."
       },
+      "CorporateEventResponse": {
+        "properties": {
+          "ticker": {
+            "type": "string",
+            "title": "Ticker"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "event_type": {
+            "type": "string",
+            "enum": [
+              "earnings",
+              "dividend",
+              "agm",
+              "bonus",
+              "split"
+            ],
+            "title": "Event Type"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "date": {
+            "type": "string",
+            "title": "Date"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ticker",
+          "event_type",
+          "title",
+          "date"
+        ],
+        "title": "CorporateEventResponse"
+      },
       "CorrelationResult": {
         "properties": {
           "tickers": {
@@ -4010,6 +5425,68 @@
           "message"
         ],
         "title": "DisconnectResponse"
+      },
+      "EventsResponse": {
+        "properties": {
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/CorporateEventResponse"
+            },
+            "type": "array",
+            "title": "Events"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "events_status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "empty",
+              "unavailable"
+            ],
+            "title": "Events Status"
+          },
+          "events_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Events Reason"
+          },
+          "live_unavailable": {
+            "type": "boolean",
+            "title": "Live Unavailable"
+          },
+          "news_unavailable": {
+            "type": "boolean",
+            "title": "News Unavailable"
+          },
+          "scaffolded": {
+            "type": "boolean",
+            "title": "Scaffolded"
+          }
+        },
+        "type": "object",
+        "required": [
+          "events",
+          "total",
+          "source",
+          "events_status",
+          "live_unavailable",
+          "news_unavailable",
+          "scaffolded"
+        ],
+        "title": "EventsResponse"
       },
       "FeatureDependencyHealth": {
         "properties": {
@@ -5848,6 +7325,147 @@
         "type": "object",
         "title": "MetricsBlock"
       },
+      "NewsArticleResponse": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "published_at": {
+            "type": "string",
+            "title": "Published At"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "tickers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tickers"
+          },
+          "event_type": {
+            "type": "string",
+            "enum": [
+              "earnings",
+              "dividend",
+              "deal",
+              "rating",
+              "company_update",
+              "market_event",
+              "regulatory",
+              "management"
+            ],
+            "title": "Event Type"
+          },
+          "sentiment": {
+            "type": "string",
+            "enum": [
+              "positive",
+              "negative",
+              "neutral"
+            ],
+            "title": "Sentiment"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "summary",
+          "url",
+          "published_at",
+          "source",
+          "tickers",
+          "event_type",
+          "sentiment"
+        ],
+        "title": "NewsArticleResponse"
+      },
+      "NewsResponse": {
+        "properties": {
+          "articles": {
+            "items": {
+              "$ref": "#/components/schemas/NewsArticleResponse"
+            },
+            "type": "array",
+            "title": "Articles"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "event_types": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Event Types"
+          },
+          "news_key_configured": {
+            "type": "boolean",
+            "title": "News Key Configured"
+          },
+          "news_status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "empty",
+              "unavailable"
+            ],
+            "title": "News Status"
+          },
+          "news_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "News Reason"
+          },
+          "live_unavailable": {
+            "type": "boolean",
+            "title": "Live Unavailable"
+          },
+          "news_unavailable": {
+            "type": "boolean",
+            "title": "News Unavailable"
+          },
+          "scaffolded": {
+            "type": "boolean",
+            "title": "Scaffolded"
+          }
+        },
+        "type": "object",
+        "required": [
+          "articles",
+          "total",
+          "source",
+          "event_types",
+          "news_key_configured",
+          "news_status",
+          "live_unavailable",
+          "news_unavailable",
+          "scaffolded"
+        ],
+        "title": "NewsResponse"
+      },
       "OptimizationFullResponse": {
         "properties": {
           "current": {
@@ -7241,10 +8859,31 @@
             "title": "Benchmark Available",
             "default": true
           },
+          "benchmark_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Benchmark Error"
+          },
           "risk_free_rate": {
             "type": "number",
             "title": "Risk Free Rate",
             "default": 0.065
+          },
+          "methodology": {
+            "type": "string",
+            "title": "Methodology",
+            "default": "daily_simple_returns_geometric_annualized"
+          },
+          "weighting_status": {
+            "type": "string",
+            "title": "Weighting Status",
+            "default": "current_price"
           },
           "cached": {
             "type": "boolean",
@@ -8677,6 +10316,13 @@
           "type": {
             "type": "string",
             "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
           }
         },
         "type": "object",

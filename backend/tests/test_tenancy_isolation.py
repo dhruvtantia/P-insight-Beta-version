@@ -41,6 +41,51 @@ def test_unauthenticated_request_is_rejected(client):
     assert resp.status_code == 401
 
 
+def test_local_fixture_identities_isolate_real_api_routes(client, monkeypatch):
+    monkeypatch.setattr(settings, "LOCAL_IDENTITY_ENABLED", True)
+    monkeypatch.setenv("PINSIGHT_SYNTHETIC_ONLY", "true")
+    alice = {"Authorization": "Bearer local-fixture-1"}
+    bob = {"Authorization": "Bearer local-fixture-2"}
+    created = client.post("/api/v1/portfolios/", json={"name": "Alice Local"}, headers=alice)
+    assert created.status_code == 200, created.text
+    alice_id = created.json()["id"]
+    assert client.get("/api/v1/portfolios/", headers=bob).json()["portfolios"] == []
+    assert client.get(f"/api/v1/portfolios/{alice_id}", headers=bob).status_code == 404
+    assert client.patch(
+        f"/api/v1/portfolios/{alice_id}/rename", json={"name": "Stolen"}, headers=bob
+    ).status_code == 404
+    assert client.get(f"/api/v1/portfolios/{alice_id}", headers=alice).json()["name"] == "Alice Local"
+    assert client.get("/api/v1/portfolios/", headers={"Authorization": "Bearer local-fixture-3"}).status_code == 401
+
+
+def test_broker_connection_lookup_rejects_foreign_portfolio(client, monkeypatch):
+    monkeypatch.setattr(settings, "FEATURE_BROKER_SYNC", True)
+    monkeypatch.setattr(settings, "BROKER_SYNC_ENABLED", True)
+    alice = _tok("alice")
+    bob = _tok("bob")
+    alice_id = client.post("/api/v1/portfolios/", json={"name": "Alice"}, headers=alice).json()["id"]
+    assert client.get(f"/api/v1/brokers/{alice_id}/connection", headers=alice).status_code == 200
+    assert client.get(f"/api/v1/brokers/{alice_id}/connection", headers=bob).status_code == 404
+    assert client.get("/api/v1/brokers/999999/connection", headers=bob).status_code == 404
+
+
+@pytest.mark.parametrize("path", [
+    "/api/v1/portfolios/{id}/history",
+    "/api/v1/portfolios/{id}/history/benchmark",
+    "/api/v1/portfolios/{id}/holdings/status",
+    "/api/v1/portfolios/{id}/history/build-status",
+    "/api/v1/history/{id}/status",
+    "/api/v1/history/{id}/daily",
+    "/api/v1/portfolios/{id}/holdings/since-purchase",
+    "/api/v1/advisor/context/{id}",
+])
+def test_portfolio_keyed_read_routes_reject_foreign_ids(client, path):
+    alice = _tok("alice")
+    bob = _tok("bob")
+    alice_id = client.post("/api/v1/portfolios/", json={"name": "Alice"}, headers=alice).json()["id"]
+    assert client.get(path.format(id=alice_id), headers=bob).status_code == 404
+
+
 def test_portfolios_are_isolated_between_users(client):
     alice = _tok("alice")
     bob = _tok("bob")

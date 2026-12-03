@@ -110,6 +110,10 @@ jobs:
           python scripts/local_runtime.py up
           python scripts/check_workable_core.py --stage w1
 
+      - name: W2 synthetic identity isolation
+        working-directory: .
+        run: python scripts/check_local_identity.py
+
       - name: Stop W1 runtime
         if: always()
         working-directory: .

@@ -27,6 +27,7 @@ from app.api.v1.endpoints import (
     brokers,
     history,
     system,
+    account,
 )
 
 # Global auth gate: when AUTH_ENABLED, get_current_user requires a valid
@@ -53,3 +54,4 @@ api_router.include_router(snapshots.router)
 api_router.include_router(brokers.router)
 api_router.include_router(history.router)   # portfolio daily history + holdings status
 api_router.include_router(system.router)    # feature registry + system contracts
+api_router.include_router(account.router)

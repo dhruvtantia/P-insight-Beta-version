@@ -100,6 +100,8 @@ class Settings(BaseSettings):
     # Supabase JWT and all portfolio/watchlist/broker data is scoped to the
     # authenticated user. Set True + provide the Supabase values in production.
     AUTH_ENABLED: bool = False
+    # Fixed synthetic identities for the isolated local runtime only.
+    LOCAL_IDENTITY_ENABLED: bool = False
 
     # Supabase project reference — used to build the JWKS/issuer URLs and shown
     # to the frontend as NEXT_PUBLIC_SUPABASE_URL.
@@ -200,6 +202,8 @@ class Settings(BaseSettings):
                 _origin(self.SUPABASE_URL, deployed=deployed)
             except ValueError:
                 errors.append("SUPABASE_URL must be an exact project origin (non-local HTTPS when deployed)")
+        if self.LOCAL_IDENTITY_ENABLED and (deployed or not self.AUTH_ENABLED):
+            errors.append("LOCAL_IDENTITY_ENABLED requires local authenticated mode")
         if deployed:
             if not self.AUTH_ENABLED:
                 errors.append("AUTH_ENABLED must be true")

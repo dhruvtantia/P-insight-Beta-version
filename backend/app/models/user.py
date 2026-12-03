@@ -10,7 +10,7 @@ Rows are created lazily on first authenticated request (get-or-create in
 app.core.auth), so we never need Supabase's service key to provision users.
 """
 
-from sqlalchemy import Column, Integer, String, DateTime
+from sqlalchemy import Boolean, Column, Integer, String, DateTime
 from datetime import datetime, timezone
 
 from app.db.database import Base
@@ -23,6 +23,7 @@ class User(Base):
     # Supabase auth user id (JWT `sub`) — stable external identity.
     supabase_user_id = Column(String(64), nullable=False, unique=True, index=True)
     email = Column(String(255), nullable=True, index=True)
+    is_disabled = Column(Boolean, nullable=False, default=False)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
     def __repr__(self) -> str:
