@@ -104,6 +104,29 @@ jobs:
               assert client.get("/openapi.json").status_code == 404
           PY
 
+      - name: W1 isolated runtime rehearsal
+        working-directory: .
+        run: |
+          python scripts/local_runtime.py up
+          python scripts/check_workable_core.py --stage w1
+
+      - name: Stop W1 runtime
+        if: always()
+        working-directory: .
+        run: python scripts/local_runtime.py stop
+
+      - name: Retain sanitized W1 report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: w1-runtime-report-${{ github.run_attempt }}
+          path: |
+            .local-reports/w1.json
+            .local-reports/gate-latest.json
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: Retain sanitized Python license inventories
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2, node24
         with:

@@ -8,33 +8,32 @@
 # and run migrations:
 #   cd backend && python -m alembic upgrade head
 #
-# Postgres backs the multi-user schema (Phase 1) and Redis backs the shared
-# enrichment/quant cache + durable job queue (Phase 3). Neither is required for
-# the SQLite-based local/test flow.
+# Synthetic local data only. API/frontend/worker are not started by this file yet.
+# Redis is optional infrastructure, not an implemented durable job queue.
+# Start it explicitly with: docker compose -f docker-compose.dev.yml --profile cache up -d
 
 services:
   postgres:
     image: postgres:16
-    container_name: p_insight_postgres
     environment:
       POSTGRES_USER: p_insight
       POSTGRES_PASSWORD: p_insight
       POSTGRES_DB: p_insight
     ports:
-      - "5432:5432"
+      - "127.0.0.1:${P_INSIGHT_POSTGRES_PORT:-5432}:5432"
     volumes:
       - p_insight_pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U p_insight"]
+      test: ["CMD-SHELL", "pg_isready -U p_insight -d p_insight"]
       interval: 10s
       timeout: 5s
       retries: 5
 
   redis:
     image: redis:7
-    container_name: p_insight_redis
+    profiles: ["cache"]
     ports:
-      - "6379:6379"
+      - "127.0.0.1:${P_INSIGHT_REDIS_PORT:-6379}:6379"
     volumes:
       - p_insight_redisdata:/data
     healthcheck:
