@@ -41,6 +41,23 @@ def test_unauthenticated_request_is_rejected(client):
     assert resp.status_code == 401
 
 
+def test_local_fixture_identities_isolate_real_api_routes(client, monkeypatch):
+    monkeypatch.setattr(settings, "LOCAL_IDENTITY_ENABLED", True)
+    monkeypatch.setenv("PINSIGHT_SYNTHETIC_ONLY", "true")
+    alice = {"Authorization": "Bearer local-fixture-1"}
+    bob = {"Authorization": "Bearer local-fixture-2"}
+    created = client.post("/api/v1/portfolios/", json={"name": "Alice Local"}, headers=alice)
+    assert created.status_code == 200, created.text
+    alice_id = created.json()["id"]
+    assert client.get("/api/v1/portfolios/", headers=bob).json()["portfolios"] == []
+    assert client.get(f"/api/v1/portfolios/{alice_id}", headers=bob).status_code == 404
+    assert client.patch(
+        f"/api/v1/portfolios/{alice_id}/rename", json={"name": "Stolen"}, headers=bob
+    ).status_code == 404
+    assert client.get(f"/api/v1/portfolios/{alice_id}", headers=alice).json()["name"] == "Alice Local"
+    assert client.get("/api/v1/portfolios/", headers={"Authorization": "Bearer local-fixture-3"}).status_code == 401
+
+
 def test_portfolios_are_isolated_between_users(client):
     alice = _tok("alice")
     bob = _tok("bob")

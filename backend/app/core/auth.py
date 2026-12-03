@@ -33,18 +33,25 @@ from __future__ import annotations
 
 import functools
 import logging
+import os
 from json import JSONDecodeError
 from typing import Optional
 
 import jwt
 from fastapi import Depends, Header, HTTPException, status
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
 
 from app.core.config import settings
 from app.db.database import get_db
 from app.models.user import User
 
 logger = logging.getLogger(__name__)
+
+_LOCAL_IDENTITIES = {
+    "local-fixture-1": ("00000000-0000-4000-8000-000000000001", "fixture1@example.invalid"),
+    "local-fixture-2": ("00000000-0000-4000-8000-000000000002", "fixture2@example.invalid"),
+}
 
 
 class AuthError(HTTPException):
@@ -157,13 +164,32 @@ def _get_or_create_user(db: Session, sub: str, email: Optional[str]) -> User:
     if user is None:
         user = User(supabase_user_id=sub, email=email)
         db.add(user)
-        db.commit()
-        db.refresh(user)
-        logger.info("Provisioned local user for Supabase sub=%s", sub)
+        try:
+            db.commit()
+            db.refresh(user)
+            logger.info("Provisioned authenticated user")
+        except IntegrityError:
+            db.rollback()
+            user = db.query(User).filter(User.supabase_user_id == sub).one_or_none()
+            if user is None:
+                raise
     elif email and user.email != email:
         user.email = email
         db.commit()
     return user
+
+
+def _decode_local_identity(token: str) -> dict:
+    if (
+        settings.APP_ENV not in {"development", "test"}
+        or not settings.AUTH_ENABLED
+        or os.environ.get("PINSIGHT_SYNTHETIC_ONLY") != "true"
+    ):
+        raise AuthError("Local identity is unavailable")
+    identity = _LOCAL_IDENTITIES.get(token)
+    if identity is None:
+        raise AuthError("Invalid local identity")
+    return {"sub": identity[0], "email": identity[1]}
 
 
 def get_current_user(
@@ -180,7 +206,7 @@ def get_current_user(
         return None
 
     token = _extract_bearer_token(authorization)
-    claims = _decode_supabase_jwt(token)
+    claims = _decode_local_identity(token) if settings.LOCAL_IDENTITY_ENABLED else _decode_supabase_jwt(token)
     return _get_or_create_user(db, claims["sub"], claims.get("email"))
 
 

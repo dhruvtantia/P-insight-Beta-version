@@ -46,6 +46,7 @@ def deployed(**overrides):
     {"ALLOWED_ORIGINS": ["https://127.1"]},
     {"ALLOWED_ORIGINS": ["https://localhost."]},
     {"ALLOWED_ORIGINS": ["https://[::1]"]},
+    {"LOCAL_IDENTITY_ENABLED": True},
 ])
 def test_deployed_configuration_rejects_unsafe_settings(environment, override):
     with pytest.raises(ValidationError):
@@ -57,6 +58,11 @@ def test_asymmetric_deployed_configuration_does_not_require_shared_secret(enviro
     config = deployed(APP_ENV=environment, SUPABASE_JWT_SECRET="")
     assert config.cors_origins() == ["https://app.example.invalid"]
     assert config.LOCAL_DB_BOOTSTRAP is False
+
+
+def test_local_identity_requires_authentication():
+    with pytest.raises(ValidationError, match="LOCAL_IDENTITY_ENABLED"):
+        configured(APP_ENV="test", AUTH_ENABLED=False, LOCAL_IDENTITY_ENABLED=True)
 
 
 @pytest.mark.parametrize("name,value", [

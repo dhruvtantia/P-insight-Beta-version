@@ -7,14 +7,17 @@ Covers both modes:
 """
 
 import time
+from unittest.mock import MagicMock
 
 import jwt
 import pytest
 
 from app.core.auth import AuthError, get_current_user, get_current_user_id
+from app.core.auth import _get_or_create_user
 from app.core.config import settings
 from app.db.database import SessionLocal
 from app.models.user import User
+from sqlalchemy.exc import IntegrityError
 
 # ≥32 bytes to satisfy PyJWT's HS256 minimum-key-length guidance.
 _TEST_SECRET = "unit-test-jwt-secret-000000000000000000"
@@ -131,3 +134,47 @@ def test_misconfigured_secret_rejected(monkeypatch):
             get_current_user(db=db, authorization=f"Bearer {token}")
     finally:
         db.close()
+
+
+def test_local_identity_is_synthetic_only(monkeypatch):
+    monkeypatch.setattr(settings, "AUTH_ENABLED", True)
+    monkeypatch.setattr(settings, "LOCAL_IDENTITY_ENABLED", True)
+    monkeypatch.setenv("PINSIGHT_SYNTHETIC_ONLY", "true")
+    db = SessionLocal()
+    try:
+        first = get_current_user(db=db, authorization="Bearer local-fixture-1")
+        second = get_current_user(db=db, authorization="Bearer local-fixture-2")
+        assert first.id != second.id
+        assert first.supabase_user_id.endswith("000000000001")
+        assert second.supabase_user_id.endswith("000000000002")
+        for header in (None, "Bearer local-fixture-3", "Bearer local-fixture-1-extra"):
+            with pytest.raises(AuthError):
+                get_current_user(db=db, authorization=header)
+        monkeypatch.delenv("PINSIGHT_SYNTHETIC_ONLY")
+        with pytest.raises(AuthError):
+            get_current_user(db=db, authorization="Bearer local-fixture-1")
+        monkeypatch.setenv("PINSIGHT_SYNTHETIC_ONLY", "true")
+        monkeypatch.setattr(settings, "APP_ENV", "production")
+        with pytest.raises(AuthError):
+            get_current_user(db=db, authorization="Bearer local-fixture-1")
+    finally:
+        db.close()
+
+
+def test_concurrent_first_login_reuses_winning_user():
+    db = MagicMock()
+    existing = User(id=42, supabase_user_id="same-sub", email="safe@example.invalid")
+    db.query.return_value.filter.return_value.first.return_value = None
+    db.query.return_value.filter.return_value.one_or_none.return_value = existing
+    db.commit.side_effect = IntegrityError("INSERT users", {}, Exception("unique constraint"))
+    assert _get_or_create_user(db, "same-sub", "safe@example.invalid") is existing
+    db.rollback.assert_called_once_with()
+
+
+def test_unrelated_first_login_integrity_error_is_not_hidden():
+    db = MagicMock()
+    db.query.return_value.filter.return_value.first.return_value = None
+    db.query.return_value.filter.return_value.one_or_none.return_value = None
+    db.commit.side_effect = IntegrityError("INSERT users", {}, Exception("other constraint"))
+    with pytest.raises(IntegrityError):
+        _get_or_create_user(db, "new-sub", "safe@example.invalid")

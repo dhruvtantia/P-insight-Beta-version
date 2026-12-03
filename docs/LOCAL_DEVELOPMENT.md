@@ -1,8 +1,8 @@
 # Local Foundation: Start Here
 
 Authority: [execution tracker #47](https://github.com/dhruvtantia/P-insight-Beta-version/issues/47)
-and [workable plan](WORKABLE_APP_EXECUTION_PLAN.md). Baseline: `b8c23d6`.
-The current task is W0/W1 only; W2 is not started.
+and [workable plan](WORKABLE_APP_EXECUTION_PLAN.md). W1 is merged; W2 local
+identity is under construction. This guide describes the W2 candidate branch.
 
 ## Prerequisites And Runtime Contract
 
@@ -29,7 +29,8 @@ This is a diagnostic endpoint, NOT the web application. No login UI yet.
 Docker Desktop shows the `pinsight-w1-local` project. The database has no host
 port. Only the API binds to localhost. Database and worker use an internal network;
 the API also has a bridge network for host access. This is not a complete egress
-firewall. Auth denies product requests and no provider keys belong here.
+firewall. Auth requires a local synthetic fixture token and no provider keys
+belong here.
 
 To delete ONLY this project's synthetic database, explicitly run:
 
@@ -47,9 +48,12 @@ reserved Compose project name to any real-data stack.
 - Database: development-only user/password/database, internal network and named volume.
 - API: test environment, authentication ON, migration bootstrap OFF, localhost port.
 - Worker: same database/guard settings, independent process and readiness.
-- Local identity: `identity.invalid` is deliberately unreachable. Protected API requests
-  are denied. Seeded identities are database fixtures, not working login accounts.
-  W2 adds and tests the local identity adapter; do not disable auth to simulate it.
+- Local identity: `identity.invalid` is deliberately unreachable. With
+  `LOCAL_IDENTITY_ENABLED=true` in this synthetic-only Compose project, use
+  `Authorization: Bearer local-fixture-1` or `local-fixture-2` to exercise the
+  two seeded accounts. These fixed tokens are not secrets or customer login.
+  Missing and unknown tokens receive 401. Staging/production reject this mode.
+  Do not disable auth to simulate login.
 - Region: `local-synthetic` is required by the launcher. It is NOT an India-residency
   claim; actual customer data still requires India-only infrastructure later.
 - Frontend: existing `frontend/.env.local.example`; when connecting later use

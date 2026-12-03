@@ -8,6 +8,7 @@ x-runtime: &runtime
     DATABASE_URL: postgresql+psycopg2://p_insight:p_insight@postgres:5432/p_insight
     LOCAL_DB_BOOTSTRAP: "false"
     AUTH_ENABLED: "true"
+    LOCAL_IDENTITY_ENABLED: "true"
     SUPABASE_URL: http://identity.invalid
     PINSIGHT_SYNTHETIC_ONLY: "true"
     PINSIGHT_DATA_REGION: local-synthetic
