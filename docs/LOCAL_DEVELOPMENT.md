@@ -1,8 +1,8 @@
 # Local Foundation: Start Here
 
 Authority: [execution tracker #47](https://github.com/dhruvtantia/P-insight-Beta-version/issues/47)
-and [workable plan](WORKABLE_APP_EXECUTION_PLAN.md). W1 is merged; this guide
-describes the W2 local identity candidate, pending CI and merge review.
+and [workable plan](WORKABLE_APP_EXECUTION_PLAN.md). This guide describes the
+synthetic local identity runtime, not a deployed customer application.
 
 ## Prerequisites And Runtime Contract
 
