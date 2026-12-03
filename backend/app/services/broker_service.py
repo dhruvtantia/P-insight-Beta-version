@@ -76,6 +76,8 @@ class BrokerService:
         Return the current BrokerConnection state for a portfolio.
         If no row exists, return a disconnected default.
         """
+        if self.user_id is not None and self._get_portfolio(portfolio_id) is None:
+            raise ValueError(f"Portfolio {portfolio_id} not found")
         row = self._get_row(portfolio_id)
         if row is None:
             return BrokerConnectionMeta(

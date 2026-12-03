@@ -69,7 +69,10 @@ async def get_connection(portfolio_id: int, db: DbSession, user_id: CurrentUserI
     If no connection exists, returns `connection_state: "disconnected"`.
     """
     svc = BrokerService(db, user_id=user_id)
-    return svc.get_connection(portfolio_id)
+    try:
+        return svc.get_connection(portfolio_id)
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Portfolio not found.") from None
 
 
 # ─── Connect ──────────────────────────────────────────────────────────────────
