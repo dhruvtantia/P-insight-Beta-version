@@ -23,6 +23,11 @@ class Portfolio(Base):
     # (legacy rows have no owner). Enforced non-null for new rows when
     # AUTH_ENABLED. See app.core.auth and PortfolioReadService scoping.
     user_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
+    active_revision_id = Column(
+        Integer,
+        ForeignKey("portfolio_revisions.id", name="fk_portfolios_active_revision_id", use_alter=True),
+        nullable=True,
+    )
     name = Column(String(100), nullable=False, default="My Portfolio")
     source = Column(String(20), nullable=False, default="mock")
     # source values: "mock" | "uploaded" | "manual" | "live" | "broker"

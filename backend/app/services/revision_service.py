@@ -1,0 +1,107 @@
+"""Internal W3 acceptance boundary; upload routes are not attached yet."""
+
+import re
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.models.portfolio import Portfolio
+from app.models.revision import HoldingRevision, PortfolioRevision, SourceObject
+from app.schemas.portfolio import HoldingBase
+
+_DIGEST = re.compile(r"[0-9a-f]{64}\Z")
+
+
+class RevisionConflict(ValueError):
+    pass
+
+
+class RevisionService:
+    def __init__(self, db: Session, *, user_id: int):
+        if not isinstance(user_id, int) or user_id <= 0:
+            raise ValueError("Authenticated owner is required")
+        self.db = db
+        self.user_id = user_id
+
+    def get(self, *, portfolio_id: int, revision_id: int) -> PortfolioRevision | None:
+        return self.db.scalar(select(PortfolioRevision).where(
+            PortfolioRevision.id == revision_id,
+            PortfolioRevision.portfolio_id == portfolio_id,
+            PortfolioRevision.user_id == self.user_id,
+        ))
+
+    def get_active(self, *, portfolio_id: int) -> PortfolioRevision | None:
+        portfolio = self.db.scalar(select(Portfolio).where(
+            Portfolio.id == portfolio_id, Portfolio.user_id == self.user_id,
+        ))
+        if portfolio is None or portfolio.active_revision_id is None:
+            return None
+        return self.get(portfolio_id=portfolio_id, revision_id=portfolio.active_revision_id)
+
+    def holdings(self, *, portfolio_id: int, revision_id: int) -> list[HoldingRevision]:
+        if self.get(portfolio_id=portfolio_id, revision_id=revision_id) is None:
+            return []
+        return list(self.db.scalars(select(HoldingRevision).where(
+            HoldingRevision.revision_id == revision_id,
+        ).order_by(HoldingRevision.ordinal)))
+
+    def accept(
+        self, *, portfolio_id: int, source_digest: str, filename: str,
+        media_type: str, byte_size: int, idempotency_key: str,
+        holdings: list[HoldingBase],
+    ) -> PortfolioRevision:
+        if not _DIGEST.fullmatch(source_digest):
+            raise ValueError("Source digest must be lowercase SHA-256")
+        if not idempotency_key or len(idempotency_key) > 128 or idempotency_key.strip() != idempotency_key:
+            raise ValueError("Invalid idempotency key")
+        if not filename or len(filename) > 255 or not media_type or len(media_type) > 100:
+            raise ValueError("Invalid source metadata")
+        if byte_size < 0 or not holdings:
+            raise ValueError("Accepted revision requires a nonempty source")
+
+        if not self.db.in_transaction():
+            raise ValueError("Revision acceptance requires a caller-owned transaction")
+        portfolio = self.db.scalar(select(Portfolio).where(
+            Portfolio.id == portfolio_id, Portfolio.user_id == self.user_id,
+        ).with_for_update())
+        if portfolio is None:
+            raise ValueError("Portfolio not found")
+
+        previous = self.db.scalar(select(PortfolioRevision).where(
+            PortfolioRevision.user_id == self.user_id,
+            PortfolioRevision.idempotency_key == idempotency_key,
+        ))
+        if previous is not None:
+            source = self.db.get(SourceObject, previous.source_object_id)
+            if previous.portfolio_id != portfolio_id or source.sha256_digest != source_digest:
+                raise RevisionConflict("Idempotency key already used for another source")
+            return previous
+
+        source = self.db.scalar(select(SourceObject).where(
+            SourceObject.user_id == self.user_id,
+            SourceObject.sha256_digest == source_digest,
+        ))
+        if source is None:
+            source = SourceObject(
+                user_id=self.user_id, sha256_digest=source_digest,
+                filename=filename, media_type=media_type, byte_size=byte_size,
+            )
+            self.db.add(source)
+            self.db.flush()
+
+        number = 1 + (self.db.scalar(select(func.max(PortfolioRevision.number)).where(
+            PortfolioRevision.portfolio_id == portfolio_id,
+        )) or 0)
+        revision = PortfolioRevision(
+            portfolio_id=portfolio_id, user_id=self.user_id, number=number,
+            source_object_id=source.id, idempotency_key=idempotency_key,
+        )
+        self.db.add(revision)
+        self.db.flush()
+        self.db.add_all([
+            HoldingRevision(revision_id=revision.id, ordinal=index,
+                            payload=holding.model_dump(mode="json"))
+            for index, holding in enumerate(holdings)
+        ])
+        portfolio.active_revision_id = revision.id
+        return revision
