@@ -26,16 +26,37 @@ boundary before it is attached to upload commands. W2 ownership remains required
 Every revision read requires both `user_id` and `portfolio_id`; a guessed ID
 returns no row. The acceptance API is internal, not an upload endpoint. Existing
 upload and refresh routes remain on the legacy path until later W3 work proves
-backfill, active-revision reads, and compatibility against old data. Private
+upload attachment and compatibility against old data. A read-only
+`GET /api/v1/portfolios/{portfolio_id}/revisions/active` route returns the
+accepted revision only to its owner; it does not replace existing portfolio
+screens yet. Private
 computation caches use the persisted revision ID when present and retain the
 timestamp fallback for legacy portfolios. W5 will add
 durable jobs and outbox rows in the same acceptance transaction; this slice does
 not claim background-work durability or usable customer uploads.
+
+## Legacy Backfill
+
+Run `python -m app.commands.backfill_portfolio_revisions` from `backend/` to inspect
+eligible counts. To write, rerun with `--apply --expected-count N`, where `N`
+matches the dry-run result. Each portfolio commits independently; a failed
+portfolio stops the command and can be retried after investigation. Only owned
+portfolios with holdings and no existing revision are eligible. Ownerless rows
+are left untouched for explicit ownership review, and portfolios with revisions
+but no active pointer block application. The source object is explicitly marked
+as a legacy database snapshot with no stored original file bytes; its digest is
+of canonical serialized legacy holdings, not the original upload. Existing
+holdings remain in place for old reads throughout this rollout. Pause legacy
+upload and refresh writes before applying backfill; those writers do not yet
+maintain the revision pointer. A disposable PostgreSQL proof migrated, seeded
+two synthetic portfolios, backfilled both, retained two legacy holdings, and
+reported zero eligible portfolios on a second dry run.
 
 ## Acceptance For This Slice
 
 Two accepted revisions retain different holdings, active pointer selects the
 second, duplicate command is idempotent, cross-user reads fail, and a failed
 acceptance leaves the prior pointer unchanged. Empty-schema and upgrade-from-main
-migrations must pass. W3 is not complete until legacy data is backfilled and the
-actual upload/read paths use the revision identity.
+migrations must pass. W3 is not complete until the backfill is proven on the
+local stack and the actual upload/refresh and main read paths use revision
+identity.

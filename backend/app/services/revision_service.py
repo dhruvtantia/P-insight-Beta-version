@@ -1,11 +1,14 @@
 """Internal W3 acceptance boundary; upload routes are not attached yet."""
 
+from hashlib import sha256
+import json
 import re
 
+from fastapi.encoders import jsonable_encoder
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models.portfolio import Portfolio
+from app.models.portfolio import Holding, Portfolio
 from app.models.revision import HoldingRevision, PortfolioRevision, SourceObject
 from app.schemas.portfolio import HoldingBase
 
@@ -44,6 +47,59 @@ class RevisionService:
         return list(self.db.scalars(select(HoldingRevision).where(
             HoldingRevision.revision_id == revision_id,
         ).order_by(HoldingRevision.ordinal)))
+
+    def backfill(self, *, portfolio_id: int) -> PortfolioRevision | None:
+        """Capture an owned legacy portfolio once; never invent original file bytes."""
+        if not self.db.in_transaction():
+            raise ValueError("Revision backfill requires a caller-owned transaction")
+        portfolio = self.db.scalar(select(Portfolio).where(
+            Portfolio.id == portfolio_id, Portfolio.user_id == self.user_id,
+        ).with_for_update())
+        if portfolio is None:
+            raise ValueError("Portfolio not found")
+        if portfolio.active_revision_id is not None:
+            return self.get(portfolio_id=portfolio_id, revision_id=portfolio.active_revision_id)
+        if self.db.scalar(select(PortfolioRevision.id).where(
+            PortfolioRevision.portfolio_id == portfolio_id,
+        )) is not None:
+            raise RevisionConflict("Portfolio has revisions but no active pointer")
+
+        holdings = list(self.db.scalars(select(Holding).where(
+            Holding.portfolio_id == portfolio_id,
+        ).order_by(Holding.id)))
+        if not holdings:
+            return None
+        payloads = [jsonable_encoder({
+            column.name: getattr(holding, column.name)
+            for column in Holding.__table__.columns
+            if column.name not in {"id", "portfolio_id"}
+        }) for holding in holdings]
+        encoded = json.dumps(payloads, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+        digest = sha256(encoded).hexdigest()
+        source = self.db.scalar(select(SourceObject).where(
+            SourceObject.user_id == self.user_id, SourceObject.sha256_digest == digest,
+        ))
+        if source is None:
+            source = SourceObject(
+                user_id=self.user_id, sha256_digest=digest,
+                filename="legacy-db-snapshot.json",
+                media_type="application/vnd.pinsight.legacy-holdings+json",
+                byte_size=len(encoded),
+            )
+            self.db.add(source)
+            self.db.flush()
+        revision = PortfolioRevision(
+            portfolio_id=portfolio_id, user_id=self.user_id, number=1,
+            source_object_id=source.id, idempotency_key=f"legacy-backfill:{portfolio_id}",
+        )
+        self.db.add(revision)
+        self.db.flush()
+        self.db.add_all([
+            HoldingRevision(revision_id=revision.id, ordinal=ordinal, payload=payload)
+            for ordinal, payload in enumerate(payloads)
+        ])
+        portfolio.active_revision_id = revision.id
+        return revision
 
     def accept(
         self, *, portfolio_id: int, source_digest: str, filename: str,

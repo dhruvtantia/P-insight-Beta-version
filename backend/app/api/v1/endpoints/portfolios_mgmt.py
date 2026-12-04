@@ -31,6 +31,8 @@ from app.schemas.portfolio_mgmt import (
     DeleteResponse,
     RefreshResponse,
 )
+from app.schemas.revision import ActiveRevisionResponse
+from app.services.revision_service import RevisionService
 
 router = APIRouter(
     prefix="/portfolios",
@@ -65,6 +67,31 @@ async def get_portfolio(portfolio_id: int, db: DbSession, user_id: CurrentUserId
     if p is None:
         raise HTTPException(status_code=404, detail=f"Portfolio {portfolio_id} not found")
     return svc._to_meta(p)
+
+
+@router.get(
+    "/{portfolio_id}/revisions/active",
+    response_model=ActiveRevisionResponse,
+    summary="Read the active accepted portfolio revision",
+)
+async def get_active_revision(
+    portfolio_id: int, db: DbSession, user_id: CurrentUserId = None,
+) -> ActiveRevisionResponse:
+    if user_id is None:
+        raise HTTPException(status_code=401, detail="Authenticated owner required")
+    service = RevisionService(db, user_id=user_id)
+    revision = service.get_active(portfolio_id=portfolio_id)
+    if revision is None:
+        raise HTTPException(status_code=404, detail="Active revision not found")
+    return ActiveRevisionResponse(
+        portfolio_id=portfolio_id,
+        revision_id=revision.id,
+        number=revision.number,
+        accepted_at=revision.accepted_at,
+        holdings=[row.payload for row in service.holdings(
+            portfolio_id=portfolio_id, revision_id=revision.id,
+        )],
+    )
 
 
 # ─── Create ───────────────────────────────────────────────────────────────────
