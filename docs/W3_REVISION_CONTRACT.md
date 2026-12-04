@@ -26,7 +26,9 @@ boundary before it is attached to upload commands. W2 ownership remains required
 Every revision read requires both `user_id` and `portfolio_id`; a guessed ID
 returns no row. The acceptance API is internal, not an upload endpoint. Existing
 upload and refresh routes remain on the legacy path until later W3 work proves
-backfill, active-revision reads, and compatibility against old data. W5 will add
+backfill, active-revision reads, and compatibility against old data. Private
+computation caches use the persisted revision ID when present and retain the
+timestamp fallback for legacy portfolios. W5 will add
 durable jobs and outbox rows in the same acceptance transaction; this slice does
 not claim background-work durability or usable customer uploads.
 

@@ -14,6 +14,7 @@ from app.models.revision import HoldingRevision, PortfolioRevision, SourceObject
 from app.models.user import User
 from app.schemas.portfolio import HoldingBase
 from app.services.revision_service import RevisionConflict, RevisionService
+from app.services.computation_cache import PortfolioComputationScope
 
 
 def holding(ticker):
@@ -125,3 +126,15 @@ def test_accept_requires_caller_transaction_and_reuses_source_digest():
         assert second.source_object_id == first_source_id
     with SessionLocal() as db:
         assert len(db.scalars(select(SourceObject)).all()) == 1
+
+
+def test_private_cache_scope_uses_persisted_revision_when_available():
+    user_id, _, portfolio_id, _ = setup_portfolios()
+    with SessionLocal.begin() as db:
+        accept(db, user_id, portfolio_id, 1, "OLD")
+    with SessionLocal() as db:
+        portfolio = db.get(Portfolio, portfolio_id)
+        scope = PortfolioComputationScope.from_portfolio(user_id, portfolio)
+        assert scope.revision == f"revision:{portfolio.active_revision_id}"
+        portfolio.updated_at = None
+        assert PortfolioComputationScope.from_portfolio(user_id, portfolio) == scope
