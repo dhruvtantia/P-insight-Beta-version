@@ -1,7 +1,7 @@
 # W3 Revision Contract
 
 W3 starts from merged main `68f8282`. This document defines the revision
-boundary before it is attached to upload commands. W2 ownership remains required.
+boundary and its staged attachment to upload commands. W2 ownership remains required.
 
 ## State Transitions
 
@@ -16,7 +16,7 @@ boundary before it is attached to upload commands. W2 ownership remains required
 - Repeating the same owner/idempotency key returns the original revision.
   Reusing that key for a different portfolio or digest is a conflict.
 - Failure before commit leaves the previous active revision and legacy holdings
-  unchanged. Revisions are append-only through the repository API.
+  unchanged. Revisions are append-only except when their portfolio is deleted.
 - A concurrent source-digest uniqueness conflict aborts the whole caller
   transaction; the command layer must retry from a fresh session. No nested
   savepoint may commit source metadata independently of revision acceptance.
@@ -24,16 +24,20 @@ boundary before it is attached to upload commands. W2 ownership remains required
 ## Ownership And Attachment
 
 Every revision read requires both `user_id` and `portfolio_id`; a guessed ID
-returns no row. The acceptance API is internal, not an upload endpoint. Existing
-upload and refresh routes remain on the legacy path until later W3 work proves
-upload attachment and compatibility against old data. A read-only
+returns no row. The acceptance API is internal. Authenticated upload routes
+pass the original file bytes into the same transaction as their visible holding
+rows, storing only a digest and metadata. Authenticated uploaded-portfolio
+refresh first snapshots any legacy holdings, then accepts the new revision in
+the same transaction as its replacement holdings. Missing source bytes fail
+closed. A read-only
 `GET /api/v1/portfolios/{portfolio_id}/revisions/active` route returns the
 accepted revision only to its owner; it does not replace existing portfolio
-screens yet. Private
-computation caches use the persisted revision ID when present and retain the
-timestamp fallback for legacy portfolios. W5 will add
-durable jobs and outbox rows in the same acceptance transaction; this slice does
-not claim background-work durability or usable customer uploads.
+screens yet. Private computation caches use the persisted revision ID when
+present and retain the timestamp fallback for legacy portfolios. The current
+HTTP commands generate a new key per request; retry-stable import command IDs
+remain W4 work. Broker sync and older background enrichment still lack revision
+fencing. W5 will add durable jobs and outbox rows in the acceptance transaction;
+this slice does not claim background-work durability or production-ready uploads.
 
 ## Legacy Backfill
 
@@ -46,17 +50,23 @@ are left untouched for explicit ownership review, and portfolios with revisions
 but no active pointer block application. The source object is explicitly marked
 as a legacy database snapshot with no stored original file bytes; its digest is
 of canonical serialized legacy holdings, not the original upload. Existing
-holdings remain in place for old reads throughout this rollout. Pause legacy
-upload and refresh writes before applying backfill; those writers do not yet
-maintain the revision pointer. A disposable PostgreSQL proof migrated, seeded
+holdings remain in place for old reads throughout this rollout. Pause all
+portfolio writes before applying backfill until every writer is revision-aware;
+broker sync and internal compatibility paths can still bypass the revision
+pointer. A disposable PostgreSQL proof migrated, seeded
 two synthetic portfolios, backfilled both, retained two legacy holdings, and
 reported zero eligible portfolios on a second dry run.
+
+A second disposable PostgreSQL proof accepted an authenticated upload,
+refreshed it to revision 2, verified the visible holdings, deleted the
+revisioned portfolio, and confirmed a staged refresh failure preserved its
+prior active revision and holdings. The proof project and volume were removed.
 
 ## Acceptance For This Slice
 
 Two accepted revisions retain different holdings, active pointer selects the
 second, duplicate command is idempotent, cross-user reads fail, and a failed
 acceptance leaves the prior pointer unchanged. Empty-schema and upgrade-from-main
-migrations must pass. W3 is not complete until the backfill is proven on the
-local stack and the actual upload/refresh and main read paths use revision
-identity.
+migrations must pass. W3 is not complete until every writer and the main read
+paths use revision identity, stale background work is fenced, and the backfill
+is proven against the actual eligible local data.

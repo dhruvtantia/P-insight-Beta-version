@@ -19,6 +19,7 @@ from app.models.user import User
 from app.schemas.portfolio import HoldingBase
 from app.services.revision_service import RevisionConflict, RevisionService
 from app.services.computation_cache import PortfolioComputationScope
+from app.services.portfolio_manager import PortfolioManagerService
 from app.commands.backfill_portfolio_revisions import inventory, main as backfill_main
 
 
@@ -296,3 +297,112 @@ def test_backfill_command_dry_run_and_expected_count(monkeypatch, capsys):
     backfill_main()
     with SessionLocal() as db:
         assert RevisionService(db, user_id=user_id).get_active(portfolio_id=portfolio_id).number == 1
+
+
+def test_delete_revisioned_portfolio_keeps_shared_source_until_last_reference():
+    user_id, _, first_portfolio_id, _ = setup_portfolios()
+    with SessionLocal.begin() as db:
+        second = Portfolio(user_id=user_id, name="Second owned", source="uploaded")
+        db.add(second)
+        db.flush()
+        second_portfolio_id = second.id
+        db.add_all([
+            Holding(portfolio_id=first_portfolio_id, ticker="FIRST", name="First", quantity=1, average_cost=1),
+            Holding(portfolio_id=second_portfolio_id, ticker="SECOND", name="Second", quantity=1, average_cost=1),
+        ])
+    with SessionLocal.begin() as db:
+        accept(db, user_id, first_portfolio_id, 1, "FIRST")
+        RevisionService(db, user_id=user_id).accept(
+            portfolio_id=second_portfolio_id, source_digest=f"{1:064x}",
+            filename="same.csv", media_type="text/csv", byte_size=25,
+            idempotency_key="second-import", holdings=[holding("SECOND")],
+        )
+    with SessionLocal() as db:
+        assert PortfolioManagerService(db, user_id=user_id).delete(first_portfolio_id).success
+    with SessionLocal() as db:
+        assert db.get(Portfolio, first_portfolio_id) is None
+        assert len(db.scalars(select(SourceObject)).all()) == 1
+        assert len(db.scalars(select(PortfolioRevision)).all()) == 1
+        assert RevisionService(db, user_id=user_id).get_active(portfolio_id=second_portfolio_id)
+        assert db.scalar(select(Holding).where(Holding.portfolio_id == second_portfolio_id))
+    with SessionLocal() as db:
+        assert PortfolioManagerService(db, user_id=user_id).delete(second_portfolio_id).success
+    with SessionLocal() as db:
+        assert db.scalars(select(PortfolioRevision)).all() == []
+        assert db.scalars(select(HoldingRevision)).all() == []
+        assert db.scalars(select(SourceObject)).all() == []
+
+
+def test_failed_revisioned_refresh_keeps_previous_visible_holdings(monkeypatch):
+    user_id, _, _, _ = setup_portfolios()
+    with SessionLocal() as db:
+        portfolio = PortfolioManagerService(db, user_id=user_id).save_uploaded_portfolio(
+            [holding("OLD")], "old.csv",
+            source_content=b"ticker,quantity,average_cost\nOLD,1,100\n",
+        )
+        portfolio_id = portfolio.id
+        original_revision_id = portfolio.active_revision_id
+
+    original_accept = RevisionService.accept
+
+    def fail_after_staging(self, **kwargs):
+        original_accept(self, **kwargs)
+        raise RuntimeError("simulated failure after revision staging")
+
+    monkeypatch.setattr(RevisionService, "accept", fail_after_staging)
+    with pytest.raises(RuntimeError, match="simulated failure"):
+        with SessionLocal() as db:
+            PortfolioManagerService(db, user_id=user_id).refresh_portfolio(
+                portfolio_id, [holding("NEW")], "new.csv",
+                source_content=b"ticker,quantity,average_cost\nNEW,1,100\n",
+            )
+
+    with SessionLocal() as db:
+        assert db.get(Portfolio, portfolio_id).active_revision_id == original_revision_id
+        assert db.scalars(select(Holding).where(Holding.portfolio_id == portfolio_id)).one().ticker == "OLD"
+        assert db.scalars(select(PortfolioRevision)).one().id == original_revision_id
+        assert len(db.scalars(select(SourceObject)).all()) == 1
+
+
+def test_authenticated_upload_and_refresh_require_source_bytes(monkeypatch):
+    user_id, _, portfolio_id, _ = setup_portfolios()
+    monkeypatch.setattr(settings, "AUTH_ENABLED", True)
+    with SessionLocal.begin() as db:
+        db.add(Holding(
+            portfolio_id=portfolio_id, ticker="OLD", name="Old", quantity=1, average_cost=100,
+        ))
+    with SessionLocal() as db:
+        manager = PortfolioManagerService(db, user_id=user_id)
+        with pytest.raises(ValueError, match="original source bytes"):
+            manager.save_uploaded_portfolio([holding("NEW")], "new.csv")
+        with pytest.raises(ValueError, match="original source bytes"):
+            manager.refresh_portfolio(portfolio_id, [holding("NEW")], "new.csv")
+    with SessionLocal() as db:
+        assert db.get(Portfolio, portfolio_id).active_revision_id is None
+        assert db.scalars(select(Holding).where(Holding.portfolio_id == portfolio_id)).one().ticker == "OLD"
+        assert db.scalars(select(PortfolioRevision)).all() == []
+
+
+def test_failed_new_upload_does_not_deactivate_previous_portfolio(monkeypatch):
+    user_id, _, active_portfolio_id, _ = setup_portfolios()
+    with SessionLocal.begin() as db:
+        db.get(Portfolio, active_portfolio_id).is_active = True
+
+    original_accept = RevisionService.accept
+
+    def fail_after_staging(self, **kwargs):
+        original_accept(self, **kwargs)
+        raise RuntimeError("synthetic upload failure after revision staging")
+
+    monkeypatch.setattr(RevisionService, "accept", fail_after_staging)
+    with pytest.raises(RuntimeError, match="synthetic upload failure"):
+        with SessionLocal() as db:
+            PortfolioManagerService(db, user_id=user_id).save_uploaded_portfolio(
+                [holding("NEW")], "new.csv",
+                source_content=b"ticker,quantity,average_cost\nNEW,1,100\n",
+            )
+    with SessionLocal() as db:
+        assert db.get(Portfolio, active_portfolio_id).is_active is True
+        assert len(db.scalars(select(Portfolio)).all()) == 2
+        assert db.scalars(select(PortfolioRevision)).all() == []
+        assert db.scalars(select(SourceObject)).all() == []

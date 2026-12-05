@@ -2586,6 +2586,64 @@
         }
       }
     },
+    "/api/v1/portfolios/{portfolio_id}/revisions/active": {
+      "get": {
+        "tags": [
+          "Portfolios"
+        ],
+        "summary": "Read the active accepted portfolio revision",
+        "operationId": "get_active_revision_api_v1_portfolios__portfolio_id__revisions_active_get",
+        "parameters": [
+          {
+            "name": "portfolio_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Portfolio Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActiveRevisionResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/portfolios/{portfolio_id}/activate": {
       "post": {
         "tags": [
@@ -4307,6 +4365,44 @@
           "activated_name"
         ],
         "title": "ActivateResponse"
+      },
+      "ActiveRevisionResponse": {
+        "properties": {
+          "portfolio_id": {
+            "type": "integer",
+            "title": "Portfolio Id"
+          },
+          "revision_id": {
+            "type": "integer",
+            "title": "Revision Id"
+          },
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "accepted_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Accepted At"
+          },
+          "holdings": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Holdings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "portfolio_id",
+          "revision_id",
+          "number",
+          "accepted_at",
+          "holdings"
+        ],
+        "title": "ActiveRevisionResponse"
       },
       "AdvisorQueryRequest": {
         "properties": {

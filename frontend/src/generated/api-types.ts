@@ -914,6 +914,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/portfolios/{portfolio_id}/revisions/active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the active accepted portfolio revision */
+        get: operations["get_active_revision_api_v1_portfolios__portfolio_id__revisions_active_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/portfolios/{portfolio_id}/activate": {
         parameters: {
             query?: never;
@@ -1583,6 +1600,24 @@ export interface components {
             activated_name: string;
             /** Previously Active */
             previously_active?: number | null;
+        };
+        /** ActiveRevisionResponse */
+        ActiveRevisionResponse: {
+            /** Portfolio Id */
+            portfolio_id: number;
+            /** Revision Id */
+            revision_id: number;
+            /** Number */
+            number: number;
+            /**
+             * Accepted At
+             * Format: date-time
+             */
+            accepted_at: string;
+            /** Holdings */
+            holdings: {
+                [key: string]: unknown;
+            }[];
         };
         /**
          * AdvisorQueryRequest
@@ -5418,6 +5453,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeleteResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_active_revision_api_v1_portfolios__portfolio_id__revisions_active_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                portfolio_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActiveRevisionResponse"];
                 };
             };
             /** @description Validation Error */

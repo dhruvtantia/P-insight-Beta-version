@@ -25,8 +25,9 @@ Pipeline stages:
 
 Downstream compatibility:
   HoldingBase is the same schema as before.  The same Holding ORM model is
-  written.  No DB migration required.  All existing downstream routes
-  (/portfolio/full, /analytics/ratios, /quant/full) are unaffected.
+  written. Existing downstream routes (/portfolio/full, /analytics/ratios,
+  /quant/full) still read that projection. With authenticated uploads, W3 source
+  metadata and an accepted revision commit alongside it.
 """
 
 from __future__ import annotations
@@ -213,6 +214,7 @@ def persist_base_portfolio(
     db,                   # sqlalchemy Session
     *,
     user_id: Optional[int],
+    source_content: bytes | None = None,
 ) -> int:
     """
     Persist the base portfolio (no enrichment data) as a single transaction.
@@ -226,7 +228,9 @@ def persist_base_portfolio(
     from app.services.snapshot_service import SnapshotService
 
     mgr = PortfolioManagerService(db, user_id=user_id)
-    portfolio = mgr.save_uploaded_portfolio(holdings, filename=filename)
+    portfolio = mgr.save_uploaded_portfolio(
+        holdings, filename=filename, source_content=source_content,
+    )
 
     # Auto-snapshot on upload
     try:
@@ -529,7 +533,9 @@ async def confirm_upload_v2_file(
         )
 
     resolved_filename = upload_filename(filename)
-    portfolio_id = _persist_v2_base_portfolio(accepted, resolved_filename, user_id=user_id)
+    portfolio_id = _persist_v2_base_portfolio(
+        accepted, resolved_filename, user_id=user_id, source_content=content,
+    )
 
     from app.db.database import SessionLocal
     from app.services.post_upload_workflow import PostUploadWorkflow, UploadCompleted
@@ -580,14 +586,17 @@ def _parse_v2_column_mapping(column_mapping: str) -> dict[str, Optional[str]]:
 
 
 def _persist_v2_base_portfolio(
-    accepted: list[HoldingBase], filename: str, *, user_id: Optional[int]
+    accepted: list[HoldingBase], filename: str, *, user_id: Optional[int],
+    source_content: bytes | None = None,
 ) -> int:
     try:
         from app.db.database import SessionLocal
 
         db = SessionLocal()
         try:
-            return persist_base_portfolio(accepted, filename, db, user_id=user_id)
+            return persist_base_portfolio(
+                accepted, filename, db, user_id=user_id, source_content=source_content,
+            )
         finally:
             db.close()
     except Exception as exc:

@@ -3,9 +3,10 @@
 from hashlib import sha256
 import json
 import re
+from uuid import uuid4
 
 from fastapi.encoders import jsonable_encoder
-from sqlalchemy import func, select
+from sqlalchemy import delete, exists, func, select
 from sqlalchemy.orm import Session
 
 from app.models.portfolio import Holding, Portfolio
@@ -47,6 +48,37 @@ class RevisionService:
         return list(self.db.scalars(select(HoldingRevision).where(
             HoldingRevision.revision_id == revision_id,
         ).order_by(HoldingRevision.ordinal)))
+
+    def remove_for_portfolio(self, *, portfolio_id: int) -> None:
+        """Remove a deleted portfolio's revisions without deleting shared sources."""
+        if not self.db.in_transaction():
+            raise ValueError("Revision removal requires a caller-owned transaction")
+        portfolio = self.db.scalar(select(Portfolio).where(
+            Portfolio.id == portfolio_id, Portfolio.user_id == self.user_id,
+        ).with_for_update())
+        if portfolio is None:
+            raise ValueError("Portfolio not found")
+        rows = list(self.db.execute(select(
+            PortfolioRevision.id, PortfolioRevision.source_object_id,
+        ).where(
+            PortfolioRevision.portfolio_id == portfolio_id,
+            PortfolioRevision.user_id == self.user_id,
+        )))
+        if not rows:
+            return
+        revision_ids = [row.id for row in rows]
+        source_ids = {row.source_object_id for row in rows}
+        portfolio.active_revision_id = None
+        self.db.flush()
+        self.db.execute(delete(HoldingRevision).where(HoldingRevision.revision_id.in_(revision_ids)))
+        self.db.execute(delete(PortfolioRevision).where(PortfolioRevision.id.in_(revision_ids)))
+        still_referenced = exists(select(PortfolioRevision.id).where(
+            PortfolioRevision.source_object_id == SourceObject.id,
+        ))
+        self.db.execute(delete(SourceObject).where(
+            SourceObject.id.in_(source_ids), SourceObject.user_id == self.user_id,
+            ~still_referenced,
+        ))
 
     def backfill(self, *, portfolio_id: int) -> PortfolioRevision | None:
         """Capture an owned legacy portfolio once; never invent original file bytes."""
@@ -100,6 +132,23 @@ class RevisionService:
         ])
         portfolio.active_revision_id = revision.id
         return revision
+
+    def accept_upload(
+        self, *, portfolio_id: int, filename: str, content: bytes,
+        holdings: list[HoldingBase],
+    ) -> PortfolioRevision:
+        lower = filename.lower()
+        if lower.endswith(".csv"):
+            media_type = "text/csv"
+        elif lower.endswith(".xlsx"):
+            media_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        else:
+            media_type = "application/octet-stream"
+        return self.accept(
+            portfolio_id=portfolio_id, source_digest=sha256(content).hexdigest(),
+            filename=filename, media_type=media_type, byte_size=len(content),
+            idempotency_key=f"upload:{uuid4().hex}", holdings=holdings,
+        )
 
     def accept(
         self, *, portfolio_id: int, source_digest: str, filename: str,

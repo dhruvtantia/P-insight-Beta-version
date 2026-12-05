@@ -143,7 +143,8 @@ async def refresh_portfolio(
     """
     try:
         col_map = parse_column_mapping(column_mapping)
-        df = load_dataframe_from_upload(file.filename, await file.read())
+        content = await file.read()
+        df = load_dataframe_from_upload(file.filename, content)
     except UploadServiceError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.detail)
 
@@ -159,7 +160,9 @@ async def refresh_portfolio(
     svc = PortfolioManagerService(db, user_id=user_id)
 
     try:
-        p, pre_snap_id, post_snap_id = svc.refresh_portfolio(portfolio_id, holdings, filename)
+        p, pre_snap_id, post_snap_id = svc.refresh_portfolio(
+            portfolio_id, holdings, filename, source_content=content,
+        )
     except ValueError:
         raise HTTPException(status_code=400, detail="Portfolio refresh unavailable. Check the portfolio and file.") from None
 

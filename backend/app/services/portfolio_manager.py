@@ -119,6 +119,10 @@ class PortfolioManagerService:
                 success=False, deleted_id=portfolio_id, message="Portfolio not found"
             )
         was_active = p.is_active
+        if p.user_id is not None:
+            from app.services.revision_service import RevisionService
+
+            RevisionService(self.db, user_id=p.user_id).remove_for_portfolio(portfolio_id=p.id)
         self.db.delete(p)
         self.db.commit()
 
@@ -146,6 +150,8 @@ class PortfolioManagerService:
         holdings: list[HoldingBase],
         filename: str,
         name: Optional[str] = None,
+        *,
+        source_content: bytes | None = None,
     ) -> Portfolio:
         """
         Persist a confirmed upload as a Portfolio + holdings in the DB.
@@ -155,6 +161,8 @@ class PortfolioManagerService:
         """
         if settings.AUTH_ENABLED and self.user_id is None:
             raise ValueError("Authenticated owner context is required for uploads")
+        if settings.AUTH_ENABLED and not source_content:
+            raise ValueError("Authenticated upload requires original source bytes")
 
         now = datetime.now(timezone.utc)
         portfolio_name = name or f"Upload — {filename}"
@@ -216,6 +224,13 @@ class PortfolioManagerService:
             for h in holdings
         ]
         self.db.add_all(db_holdings)
+        if source_content is not None and self.user_id is not None:
+            from app.services.revision_service import RevisionService
+
+            RevisionService(self.db, user_id=self.user_id).accept_upload(
+                portfolio_id=p.id, filename=filename, content=source_content,
+                holdings=holdings,
+            )
         self.db.commit()
         invalidate_private_computations()
         self.db.refresh(p)
@@ -233,6 +248,8 @@ class PortfolioManagerService:
         portfolio_id: int,
         holdings: list[HoldingBase],
         filename: str,
+        *,
+        source_content: bytes | None = None,
     ) -> tuple[Portfolio, Optional[int], Optional[int]]:
         """
         Replace an existing uploaded portfolio's holdings with new data.
@@ -252,6 +269,8 @@ class PortfolioManagerService:
             raise ValueError(f"Portfolio {portfolio_id} not found")
         if p.source not in ("uploaded", "broker"):
             raise ValueError(f"Portfolio '{p.name}' (source={p.source}) is not refreshable")
+        if settings.AUTH_ENABLED and p.source == "uploaded" and not source_content:
+            raise ValueError("Authenticated refresh requires original source bytes")
 
         snap_svc = SnapshotService(self.db)
         now = datetime.now(timezone.utc)
@@ -263,6 +282,14 @@ class PortfolioManagerService:
             pre_snap_id = pre_snap.id
         except Exception as exc:
             logger.warning("Could not create pre-refresh snapshot: %s", exc)
+
+        revision_service = None
+        if source_content is not None and self.user_id is not None:
+            from app.services.revision_service import RevisionService
+
+            revision_service = RevisionService(self.db, user_id=self.user_id)
+            if p.active_revision_id is None:
+                revision_service.backfill(portfolio_id=p.id)
 
         # 2. Replace all holdings
         self.db.query(Holding).filter(Holding.portfolio_id == p.id).delete()
@@ -310,6 +337,11 @@ class PortfolioManagerService:
         p.last_synced_at   = now
         p.source_metadata  = meta
         p.updated_at       = now
+        if revision_service is not None:
+            revision_service.accept_upload(
+                portfolio_id=p.id, filename=filename, content=source_content,
+                holdings=holdings,
+            )
         self.db.commit()
         invalidate_private_computations()
         self.db.refresh(p)

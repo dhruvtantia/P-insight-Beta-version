@@ -75,7 +75,9 @@ async def confirm_legacy_upload(
         )
 
     resolved_filename = upload_filename(filename)
-    portfolio_id = _persist_legacy_base_portfolio(holdings, resolved_filename, user_id=user_id)
+    portfolio_id = _persist_legacy_base_portfolio(
+        holdings, resolved_filename, user_id=user_id, source_content=content,
+    )
 
     holdings, enrich_records, enriched_count, enrichment_note = await asyncio.to_thread(
         enrich_holdings, holdings
@@ -127,7 +129,9 @@ async def confirm_legacy_upload(
     )
 
 
-def _persist_legacy_base_portfolio(holdings, filename: str, *, user_id: Optional[int]) -> int:
+def _persist_legacy_base_portfolio(
+    holdings, filename: str, *, user_id: Optional[int], source_content: bytes | None = None,
+) -> int:
     try:
         from app.db.database import SessionLocal
         from app.services.portfolio_manager import PortfolioManagerService
@@ -136,7 +140,9 @@ def _persist_legacy_base_portfolio(holdings, filename: str, *, user_id: Optional
         db_session = SessionLocal()
         try:
             manager = PortfolioManagerService(db_session, user_id=user_id)
-            portfolio = manager.save_uploaded_portfolio(holdings, filename=filename)
+            portfolio = manager.save_uploaded_portfolio(
+                holdings, filename=filename, source_content=source_content,
+            )
             SnapshotService(db_session).capture(portfolio.id, label=f"Auto — upload ({filename})")
             return portfolio.id
         finally:

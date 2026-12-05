@@ -131,7 +131,9 @@ async def upload_portfolio(db: DbSession, user_id: CurrentUserId, file: UploadFi
 
     try:
         from app.services.portfolio_manager import PortfolioManagerService
-        PortfolioManagerService(db, user_id=user_id).save_uploaded_portfolio(holdings, filename=file.filename or "upload")
+        PortfolioManagerService(db, user_id=user_id).save_uploaded_portfolio(
+            holdings, filename=file.filename or "upload", source_content=save_path.read_bytes(),
+        )
     except Exception:
         raise HTTPException(status_code=500, detail=FailureReason.SAVE_FAILED.value) from None
 

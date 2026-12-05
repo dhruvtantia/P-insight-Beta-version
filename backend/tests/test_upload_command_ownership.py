@@ -4,6 +4,7 @@ import inspect
 import json
 import secrets
 import time
+from hashlib import sha256
 from itertools import product
 from types import SimpleNamespace
 
@@ -14,9 +15,11 @@ from app.core.config import settings
 from app.db.database import SessionLocal
 from app.models.portfolio import Holding, Portfolio
 from app.models.user import User
+from app.models.revision import PortfolioRevision, SourceObject
 from app.schemas.portfolio import HoldingBase
 from app.services import upload_confirm_service, upload_v2_service
 from app.services.portfolio_manager import PortfolioManagerService
+from app.services.revision_service import RevisionService
 from app.services.upload_file_utils import UploadServiceError
 
 
@@ -148,6 +151,18 @@ def test_upload_commands_create_and_activate_only_for_authenticated_owner(
     portfolio_id = _assert_owned_creation(
         before, _database_state(), upload_accounts.users[account], "TESTNEW"
     )
+    with SessionLocal() as db:
+        revision = RevisionService(db, user_id=upload_accounts.users[account]).get_active(
+            portfolio_id=portfolio_id,
+        )
+        assert revision is not None and revision.number == 1
+        source = db.get(SourceObject, revision.source_object_id)
+        expected_csv = (
+            "ticker,name,quantity,average_cost,current_price,sector\n"
+            "TESTNEW,Synthetic holding,3,100,110,Technology\n"
+        ).encode()
+        assert source.sha256_digest == sha256(expected_csv).hexdigest()
+        assert source.storage_key is None
     if url.endswith("/v2/confirm"):
         assert response.json()["portfolio_id"] == portfolio_id
     else:
@@ -172,6 +187,37 @@ def test_mixed_repeated_upload_commands_preserve_owner_boundaries(
         response = _post_upload(client, url, upload_accounts.headers(account), ticker=ticker)
         assert response.status_code == 200
         _assert_owned_creation(before, _database_state(), upload_accounts.users[account], ticker)
+
+
+def test_refresh_backfills_legacy_holdings_then_accepts_new_revision(client, upload_accounts):
+    owner = upload_accounts.users["first"]
+    with SessionLocal() as db:
+        portfolio = db.query(Portfolio).filter_by(user_id=owner, is_active=True).one()
+        portfolio_id = portfolio.id
+    refreshed = _post_upload(
+        client, f"/api/v1/portfolios/{portfolio_id}/refresh",
+        upload_accounts.headers("first"), ticker="REFRESHED",
+    )
+    assert refreshed.status_code == 200
+    with SessionLocal() as db:
+        revisions = db.query(PortfolioRevision).filter_by(portfolio_id=portfolio_id).order_by(
+            PortfolioRevision.number,
+        ).all()
+        assert [row.number for row in revisions] == [1, 2]
+        reader = RevisionService(db, user_id=owner)
+        assert reader.get_active(portfolio_id=portfolio_id).id == revisions[1].id
+        assert reader.holdings(portfolio_id=portfolio_id, revision_id=revisions[0].id)[0].payload[
+            "ticker"
+        ] == "BASE_FIRST_1"
+        assert reader.holdings(portfolio_id=portfolio_id, revision_id=revisions[1].id)[0].payload[
+            "ticker"
+        ] == "REFRESHED"
+        assert db.query(Holding).filter_by(portfolio_id=portfolio_id).one().ticker == "REFRESHED"
+    other = client.get(
+        f"/api/v1/portfolios/{portfolio_id}/revisions/active",
+        headers=upload_accounts.headers("second"),
+    )
+    assert other.status_code == 404
 
 
 @pytest.mark.parametrize("url", COMMAND_URLS)
