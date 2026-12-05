@@ -10,6 +10,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from sqlalchemy import create_engine, inspect, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.auth import get_current_user_id
@@ -120,15 +121,28 @@ def test_upgrade_from_w2_preserves_old_portfolio_without_false_revision(monkeypa
     with engine.begin() as connection:
         connection.exec_driver_sql("INSERT INTO users (supabase_user_id, email) VALUES ('old-owner', 'old@example.invalid')")
         connection.exec_driver_sql("INSERT INTO portfolios (user_id, name, source, is_active) VALUES (1, 'Old', 'uploaded', 1)")
+        connection.exec_driver_sql("INSERT INTO portfolios (user_id, name, source, is_active) VALUES (1, 'Demo', 'mock', 0)")
         connection.exec_driver_sql(
             "INSERT INTO holdings (portfolio_id, ticker, name, quantity, average_cost) "
             "VALUES (1, 'OLD', 'Old Holding', 2, 100)"
         )
     command.upgrade(config, "head")
     assert {"source_objects", "portfolio_revisions", "holding_revisions"} <= set(inspect(engine).get_table_names())
+    assert "data_classification" in {column["name"] for column in inspect(engine).get_columns("portfolios")}
     with engine.connect() as connection:
         row = connection.exec_driver_sql("SELECT name, active_revision_id FROM portfolios WHERE id=1").one()
         assert row == ("Old", None)
+        assert connection.exec_driver_sql(
+            "SELECT data_classification FROM portfolios WHERE id=1"
+        ).scalar_one() == "unknown"
+        assert connection.exec_driver_sql(
+            "SELECT data_classification FROM portfolios WHERE id=2"
+        ).scalar_one() == "synthetic"
+    with pytest.raises(IntegrityError):
+        with engine.begin() as connection:
+            connection.exec_driver_sql(
+                "UPDATE portfolios SET data_classification='real' WHERE id=1"
+            )
     with Session(engine) as db:
         with db.begin():
             revision = RevisionService(db, user_id=1).backfill(portfolio_id=1)
@@ -420,6 +434,7 @@ def test_failed_revisioned_refresh_keeps_previous_visible_holdings(monkeypatch):
             [holding("OLD")], "old.csv",
             source_content=b"ticker,quantity,average_cost\nOLD,1,100\n",
         )
+        assert portfolio.data_classification == "user_supplied"
         portfolio_id = portfolio.id
         original_revision_id = portfolio.active_revision_id
 
@@ -470,6 +485,7 @@ def test_authenticated_broker_sync_records_a_revision_and_source_evidence(monkey
         revision = RevisionService(db, user_id=user_id).get_active(portfolio_id=portfolio_id)
         source = db.get(SourceObject, revision.source_object_id)
         assert portfolio.active_revision_id == revision.id
+        assert portfolio.data_classification == "broker_reported"
         assert revision.number == 2
         old_revision = db.scalar(select(PortfolioRevision).where(
             PortfolioRevision.portfolio_id == portfolio_id,

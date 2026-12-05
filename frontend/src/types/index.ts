@@ -478,6 +478,7 @@ export interface PortfolioBundleMeta {
   mode:                string
   portfolio_id:        number | null
   portfolio_name:      string | null
+  data_classification: DataClassification
   as_of:               string    // ISO-8601 UTC datetime
   enrichment_complete: boolean
   partial_data:        boolean
@@ -1081,7 +1082,8 @@ export interface PortfolioSourceMeta {
 export interface PortfolioMeta {
   id:               number
   name:             string
-  source:           'mock' | 'uploaded' | 'manual' | 'broker'
+  source:           'mock' | 'uploaded' | 'manual' | 'broker' | 'live'
+  data_classification: DataClassification
   is_active:        boolean
   description:      string | null
   upload_filename:  string | null
@@ -1092,6 +1094,8 @@ export interface PortfolioMeta {
   created_at:       string   // ISO datetime
   updated_at:       string   // ISO datetime
 }
+
+export type DataClassification = 'synthetic' | 'user_supplied' | 'broker_reported' | 'unknown'
 
 export interface PortfolioListResponse {
   portfolios: PortfolioMeta[]

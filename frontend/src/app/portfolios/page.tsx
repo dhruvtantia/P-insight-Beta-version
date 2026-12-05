@@ -34,6 +34,7 @@ import { useSnapshots } from '@/hooks/useSnapshots'
 import { SnapshotSummaryCard } from '@/components/portfolio/SnapshotSummaryCard'
 import { SnapshotComparisonPanel } from '@/components/portfolio/SnapshotComparisonPanel'
 import { SourceBadge } from '@/components/portfolio/SourceBadge'
+import { DataClassificationBadge } from '@/components/portfolio/DataClassificationBadge'
 import { PortfolioSourceCard } from '@/components/portfolio/PortfolioSourceCard'
 import { PortfolioRefreshPanel } from '@/components/portfolio/PortfolioRefreshPanel'
 import type { PortfolioMeta } from '@/types'
@@ -152,6 +153,7 @@ function PortfolioRow({
             <p className="text-sm font-semibold text-slate-700 truncate">{portfolio.name}</p>
             <p className="text-[11px] text-slate-400 mt-0.5 flex items-center gap-1.5 flex-wrap">
               <span>{portfolio.num_holdings} holdings</span>
+              <DataClassificationBadge classification={portfolio.data_classification} />
               {syncedLabel && (
                 <>
                   <span className="text-slate-300">·</span>

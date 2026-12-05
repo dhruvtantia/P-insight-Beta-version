@@ -159,11 +159,11 @@ function SearchAndAddPanel({ simTickers, onAddNew }: SearchAddPanelProps) {
   const [query, setQuery] = useState('')
   const [added, setAdded] = useState<string | null>(null)
 
-  function handleSelect(ticker: string, name?: string, sector?: string) {
+  function handleSelect(ticker: string) {
     const upper = ticker.trim().toUpperCase()
     if (!upper) return
     if (simTickers.has(upper)) return   // already in sim
-    onAddNew(upper, name, sector)
+    onAddNew(upper)
     setAdded(upper)
     setQuery('')
     // Brief success flash then close panel

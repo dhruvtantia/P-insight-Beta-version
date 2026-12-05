@@ -1690,7 +1690,7 @@ export interface components {
             max_drawdown?: number | null;
             /**
              * Source
-             * @default mock
+             * @default unknown
              */
             source: string;
         };
@@ -2117,9 +2117,6 @@ export interface components {
          * @description Full fundamentals response for a single holding.
          *     Null fields indicate the metric is not applicable or not available
          *     for that business type (e.g. banks do not have meaningful D/E or operating margin).
-         *
-         *     Phase 1: Populated from mock_data/portfolio.json.
-         *     Phase 2: Fetched from yfinance / Financial Modeling Prep API.
          */
         FinancialRatioResponse: {
             /** Ticker */
@@ -2132,7 +2129,7 @@ export interface components {
             industry?: string | null;
             /**
              * Source
-             * @default mock
+             * @default unknown
              */
             source: string;
             /**
@@ -2972,6 +2969,11 @@ export interface components {
             portfolio_id?: number | null;
             /** Portfolio Name */
             portfolio_name?: string | null;
+            /**
+             * Data Classification
+             * @default unknown
+             */
+            data_classification: string;
             /** As Of */
             as_of: string;
             /**
@@ -3055,10 +3057,10 @@ export interface components {
             name: string;
             /**
              * Source
-             * @description manual | mock
              * @default manual
+             * @constant
              */
-            source: string;
+            source: "manual";
             /** Description */
             description?: string | null;
         };
@@ -3193,6 +3195,11 @@ export interface components {
             name: string;
             /** Source */
             source: string;
+            /**
+             * Data Classification
+             * @enum {string}
+             */
+            data_classification: "synthetic" | "user_supplied" | "broker_reported" | "unknown";
             /** Is Active */
             is_active: boolean;
             /** Description */
@@ -3342,7 +3349,7 @@ export interface components {
             top_sector?: string | null;
             /**
              * Data Source
-             * @default mock
+             * @default unknown
              */
             data_source: string;
         };

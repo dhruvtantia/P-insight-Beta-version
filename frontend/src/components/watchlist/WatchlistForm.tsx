@@ -122,22 +122,16 @@ export function WatchlistForm({ onAdd, submitting = false, error, onClearError }
             <label className="block text-[11px] font-semibold text-slate-500 uppercase tracking-wide mb-1">
               Ticker <span className="text-red-400">*</span>
             </label>
-            {/* StockSearchInput: auto-fills name + sector on selection */}
+            {/* Catalog text is for searching; only the ticker is committed. */}
             <StockSearchInput
               value={form.ticker}
               onChange={(raw) => {
                 onClearError?.()
                 setForm((prev) => ({ ...prev, ticker: raw }))
               }}
-              onSelect={(ticker, name, sector) => {
+              onSelect={(ticker) => {
                 onClearError?.()
-                setForm((prev) => ({
-                  ...prev,
-                  ticker,
-                  // Only auto-fill name/sector if the user hasn't typed one yet
-                  name:   prev.name   || name   || '',
-                  sector: prev.sector || sector || '',
-                }))
+                setForm((prev) => ({ ...prev, ticker }))
               }}
               placeholder="e.g. INFY.NS"
               disabled={submitting}
@@ -146,7 +140,7 @@ export function WatchlistForm({ onAdd, submitting = false, error, onClearError }
 
           <div className="sm:col-span-3">
             <label className="block text-[11px] font-semibold text-slate-500 uppercase tracking-wide mb-1">
-              Company Name <span className="text-slate-300 font-normal normal-case">(optional — auto-filled)</span>
+              Company Name <span className="text-slate-300 font-normal normal-case">(optional)</span>
             </label>
             <input
               value={form.name}

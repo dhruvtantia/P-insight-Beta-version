@@ -106,7 +106,7 @@ class HoldingEnriched(HoldingBase):
 
 class PortfolioBase(BaseModel):
     name: str = Field("My Portfolio", example="My Portfolio")
-    source: str = Field("mock", example="mock")
+    source: str = Field("manual", example="manual")
 
 
 class PortfolioCreate(PortfolioBase):
@@ -132,7 +132,7 @@ class PortfolioSummary(BaseModel):
     total_pnl_pct: float
     num_holdings: int
     top_sector: Optional[str] = None
-    data_source: str = "mock"
+    data_source: str = "unknown"
 
 
 class SectorAllocation(BaseModel):
@@ -236,6 +236,7 @@ class PortfolioBundleMeta(BaseModel):
     mode:               str
     portfolio_id:       Optional[int] = None
     portfolio_name:     Optional[str] = None
+    data_classification: str = "unknown"
     as_of:              str           # ISO-8601 UTC datetime of response
     enrichment_complete: bool         = False   # False while background enrichment is running
     partial_data:       bool          = False   # True when any holding has no current_price
@@ -294,15 +295,12 @@ class FinancialRatioResponse(BaseModel):
     Full fundamentals response for a single holding.
     Null fields indicate the metric is not applicable or not available
     for that business type (e.g. banks do not have meaningful D/E or operating margin).
-
-    Phase 1: Populated from mock_data/portfolio.json.
-    Phase 2: Fetched from yfinance / Financial Modeling Prep API.
     """
     ticker: str
     name: str
     sector: Optional[str] = None
     industry: Optional[str] = None
-    source: str = "mock"
+    source: str = "unknown"
 
     # ── Trust / freshness fields ──────────────────────────────────────────────
     # Set when source='unavailable'; describes why data could not be fetched.

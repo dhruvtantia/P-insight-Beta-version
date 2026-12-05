@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 from pydantic import BaseModel, Field, computed_field
-from typing import Optional, Any
+from typing import Optional, Any, Literal
 from datetime import datetime
 
 # Sources that can be refreshed by the user (re-upload or broker sync)
@@ -21,6 +21,7 @@ class PortfolioMeta(BaseModel):
     id:              int
     name:            str
     source:          str           # "mock" | "uploaded" | "manual" | "broker"
+    data_classification: Literal["synthetic", "user_supplied", "broker_reported", "unknown"]
     is_active:       bool
     description:     Optional[str]      = None
     upload_filename: Optional[str]      = None
@@ -62,7 +63,7 @@ class PortfolioRenameRequest(BaseModel):
 
 class PortfolioCreateRequest(BaseModel):
     name:        str = Field(..., min_length=1, max_length=100)
-    source:      str = Field("manual", description="manual | mock")
+    source:      Literal["manual"] = "manual"
     description: Optional[str] = None
 
 

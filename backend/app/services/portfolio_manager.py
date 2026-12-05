@@ -181,6 +181,7 @@ class PortfolioManagerService:
             user_id=self.user_id,
             name=portfolio_name,
             source="uploaded",
+            data_classification="user_supplied",
             is_active=True,
             upload_filename=filename,
             description=f"Uploaded from {filename}",
@@ -351,6 +352,10 @@ class PortfolioManagerService:
             "import_time":  now.isoformat(),
         })
         p.upload_filename  = filename
+        p.data_classification = (
+            "broker_reported" if source_media_type == "application/vnd.pinsight.broker-holdings+json"
+            else "user_supplied"
+        )
         p.last_synced_at   = now
         p.source_metadata  = meta
         p.updated_at       = now
@@ -460,6 +465,7 @@ class PortfolioManagerService:
             user_id=self.user_id,
             name=name,
             source="manual",
+            data_classification="user_supplied",
             is_active=False,
             description=description,
         )
@@ -481,6 +487,7 @@ class PortfolioManagerService:
             id=p.id,
             name=p.name,
             source=p.source,
+            data_classification=p.data_classification,
             is_active=p.is_active,
             description=p.description,
             upload_filename=p.upload_filename,

@@ -42,14 +42,21 @@ def seed(session):
             user = User(supabase_user_id=subject, email=f"fixture{number}@example.invalid")
             session.add(user)
             session.flush()
-        if not session.query(Portfolio).filter_by(user_id=user.id).first():
+        existing = session.query(Portfolio).filter_by(user_id=user.id).first()
+        fixture = session.query(Portfolio).filter_by(
+            user_id=user.id, description="Synthetic W1 fixture, not market data"
+        ).first()
+        if existing is None:
             portfolio = Portfolio(user_id=user.id, name=f"Synthetic INR {number}",
-                                  source="manual", is_active=True,
+                                  source="mock", data_classification="synthetic", is_active=True,
                                   description="Synthetic W1 fixture, not market data")
             portfolio.holdings = [Holding(ticker="FIXTURE.NS", name="Synthetic equity",
                                          quantity=number, average_cost=100, currency="INR",
                                          current_price=None, price_status="missing")]
             session.add(portfolio)
+        elif fixture is not None:
+            fixture.source = "mock"
+            fixture.data_classification = "synthetic"
     session.flush()
 
 

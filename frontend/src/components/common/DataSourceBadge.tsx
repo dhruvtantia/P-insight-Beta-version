@@ -22,6 +22,7 @@ export type DataSourceVariant =
   | 'uploaded'
   | 'mock'
   | 'unavailable'
+  | 'unknown'
 
 const STYLES: Record<DataSourceVariant, { bg: string; text: string; border: string; label: string }> = {
   live:          { bg: 'bg-emerald-50', text: 'text-emerald-700', border: 'border-emerald-200', label: 'LIVE'        },
@@ -30,6 +31,7 @@ const STYLES: Record<DataSourceVariant, { bg: string; text: string; border: stri
   uploaded:      { bg: 'bg-blue-50',    text: 'text-blue-700',    border: 'border-blue-200',    label: 'UPLOADED'    },
   mock:          { bg: 'bg-slate-100',  text: 'text-slate-500',   border: 'border-slate-200',   label: 'MOCK'        },
   unavailable:   { bg: 'bg-red-50',     text: 'text-red-600',     border: 'border-red-200',     label: 'UNAVAILABLE' },
+  unknown:       { bg: 'bg-slate-100',  text: 'text-slate-600',   border: 'border-slate-200', label: 'UNKNOWN'     },
 }
 
 interface DataSourceBadgeProps {
@@ -54,8 +56,9 @@ export function DataSourceBadge({
     : source === 'db_only'      ? 'db_only'
     : source === 'mock_fallback' ? 'mock_fallback'
     : source === 'uploaded'    ? 'uploaded'
+    : source === 'mock'        ? 'mock'
     : source === 'unavailable' ? 'unavailable'
-    : 'mock'
+    : 'unknown'
 
   const { bg, text, border, label: defaultLabel } = STYLES[variant]
   const displayLabel = label ?? defaultLabel
@@ -68,6 +71,7 @@ export function DataSourceBadge({
       uploaded:      'bg-blue-500',
       mock:          'bg-slate-400',
       unavailable:   'bg-red-500',
+      unknown:       'bg-slate-400',
     }
     return (
       <span

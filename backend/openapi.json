@@ -4548,7 +4548,7 @@
           "source": {
             "type": "string",
             "title": "Source",
-            "default": "mock"
+            "default": "unknown"
           }
         },
         "type": "object",
@@ -5750,7 +5750,7 @@
           "source": {
             "type": "string",
             "title": "Source",
-            "default": "mock"
+            "default": "unknown"
           },
           "error": {
             "anyOf": [
@@ -5949,7 +5949,7 @@
           "name"
         ],
         "title": "FinancialRatioResponse",
-        "description": "Full fundamentals response for a single holding.\nNull fields indicate the metric is not applicable or not available\nfor that business type (e.g. banks do not have meaningful D/E or operating margin).\n\nPhase 1: Populated from mock_data/portfolio.json.\nPhase 2: Fetched from yfinance / Financial Modeling Prep API."
+        "description": "Full fundamentals response for a single holding.\nNull fields indicate the metric is not applicable or not available\nfor that business type (e.g. banks do not have meaningful D/E or operating margin)."
       },
       "FinancialRatiosResponse": {
         "properties": {
@@ -7951,6 +7951,11 @@
             ],
             "title": "Portfolio Name"
           },
+          "data_classification": {
+            "type": "string",
+            "title": "Data Classification",
+            "default": "unknown"
+          },
           "as_of": {
             "type": "string",
             "title": "As Of"
@@ -8147,8 +8152,8 @@
           },
           "source": {
             "type": "string",
+            "const": "manual",
             "title": "Source",
-            "description": "manual | mock",
             "default": "manual"
           },
           "description": {
@@ -8477,6 +8482,16 @@
             "type": "string",
             "title": "Source"
           },
+          "data_classification": {
+            "type": "string",
+            "enum": [
+              "synthetic",
+              "user_supplied",
+              "broker_reported",
+              "unknown"
+            ],
+            "title": "Data Classification"
+          },
           "is_active": {
             "type": "boolean",
             "title": "Is Active"
@@ -8560,6 +8575,7 @@
           "id",
           "name",
           "source",
+          "data_classification",
           "is_active",
           "created_at",
           "updated_at",
@@ -8809,7 +8825,7 @@
           "data_source": {
             "type": "string",
             "title": "Data Source",
-            "default": "mock"
+            "default": "unknown"
           }
         },
         "type": "object",

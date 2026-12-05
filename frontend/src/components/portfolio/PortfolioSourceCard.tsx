@@ -23,6 +23,7 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { SourceBadge, RefreshableIndicator } from './SourceBadge'
+import { DataClassificationBadge } from './DataClassificationBadge'
 import { SourceSyncStatusBadge } from '@/components/broker/SourceSyncStatusBadge'
 import type { PortfolioMeta, BrokerConnection } from '@/types'
 import { parseSourceMeta } from '@/types'
@@ -59,6 +60,7 @@ const SOURCE_ICONS: Record<PortfolioMeta['source'], React.ElementType> = {
   uploaded: Upload,
   manual:   Bot,
   broker:   Database,
+  live:     Wifi,
 }
 
 const SOURCE_DESCRIPTIONS: Record<PortfolioMeta['source'], string> = {
@@ -66,6 +68,7 @@ const SOURCE_DESCRIPTIONS: Record<PortfolioMeta['source'], string> = {
   uploaded: 'Portfolio imported from a CSV or Excel file. You can re-import to update it.',
   manual:   'Portfolio created manually. Edit individual holdings to update.',
   broker:   'Portfolio synced from a broker account. Connect your broker to refresh.',
+  live:     'Portfolio using live market data.',
 }
 
 // ─── Metadata row ─────────────────────────────────────────────────────────────
@@ -224,6 +227,9 @@ export function PortfolioSourceCard({
         )}
 
         <MetaRow icon={Briefcase} label="Holdings" value={`${num_holdings} position${num_holdings !== 1 ? 's' : ''}`} />
+        <MetaRow icon={Info} label="Data origin" value={
+          <DataClassificationBadge classification={portfolio.data_classification} />
+        } />
 
         {upload_filename && (
           <MetaRow icon={Upload} label="File" value={

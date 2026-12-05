@@ -2,6 +2,7 @@
 
 W3 starts from merged main `68f8282`. This document defines the revision
 boundary and its staged attachment to upload commands. W2 ownership remains required.
+Portfolio origin labels are defined separately in [DATA_PROVENANCE_CONTRACT.md](DATA_PROVENANCE_CONTRACT.md).
 
 ## State Transitions
 
