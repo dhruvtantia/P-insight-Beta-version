@@ -31,13 +31,27 @@ refresh first snapshots any legacy holdings, then accepts the new revision in
 the same transaction as its replacement holdings. Missing source bytes fail
 closed. A read-only
 `GET /api/v1/portfolios/{portfolio_id}/revisions/active` route returns the
-accepted revision only to its owner; it does not replace existing portfolio
-screens yet. Private computation caches use the persisted revision ID when
-present and retain the timestamp fallback for legacy portfolios. The current
-HTTP commands generate a new key per request; retry-stable import command IDs
-remain W4 work. Broker sync and older background enrichment still lack revision
-fencing. W5 will add durable jobs and outbox rows in the acceptance transaction;
-this slice does not claim background-work durability or production-ready uploads.
+accepted revision only to its owner. Main uploaded-provider and portfolio-read
+paths still serve the mutable holding projection, but verify its ticker,
+quantity and average cost multiset against the active immutable revision before
+returning it. Enrichment fields may change without changing revision identity.
+An inconsistent projection fails closed; legacy portfolios without a revision
+remain readable. Shared read locks prevent an in-flight refresh from mixing
+two committed versions on PostgreSQL. Private computation caches use the
+persisted revision ID when present and retain the timestamp fallback for legacy
+portfolios. The current HTTP commands generate a new key per request;
+retry-stable import command IDs remain W4 work.
+
+Both upload paths now carry owner and revision identity into enrichment, price,
+pre-warm and history work. Each database mutation checks and locks the portfolio
+row until commit, so old work cannot publish into a newer accepted import.
+History status uses a revision tag to ignore late updates from older tasks.
+Broker sync records a deterministic canonical holdings snapshot digest and
+accepts a revision in the same transaction as its holdings replacement. A slow
+broker response is rejected when the revision changed during fetch, and a
+failed sync rolls back staged holdings before persisting its error state.
+These are local fencing measures, not durable background work. W5 still needs
+jobs, stages, outbox dispatch, retry and restart recovery.
 
 ## Legacy Backfill
 
@@ -51,9 +65,9 @@ but no active pointer block application. The source object is explicitly marked
 as a legacy database snapshot with no stored original file bytes; its digest is
 of canonical serialized legacy holdings, not the original upload. Existing
 holdings remain in place for old reads throughout this rollout. Pause all
-portfolio writes before applying backfill until every writer is revision-aware;
-broker sync and internal compatibility paths can still bypass the revision
-pointer. A disposable PostgreSQL proof migrated, seeded
+portfolio writes before applying backfill; inspect the actual eligible count
+and ownerless rows first. The live-data backfill has not been run. A disposable
+PostgreSQL proof migrated, seeded
 two synthetic portfolios, backfilled both, retained two legacy holdings, and
 reported zero eligible portfolios on a second dry run.
 
@@ -67,6 +81,12 @@ prior active revision and holdings. The proof project and volume were removed.
 Two accepted revisions retain different holdings, active pointer selects the
 second, duplicate command is idempotent, cross-user reads fail, and a failed
 acceptance leaves the prior pointer unchanged. Empty-schema and upgrade-from-main
-migrations must pass. W3 is not complete until every writer and the main read
-paths use revision identity, stale background work is fenced, and the backfill
-is proven against the actual eligible local data.
+migrations must pass. The candidate now tests broker success, broker failure
+rollback, slow-broker supersession, main-read mismatch rejection, legacy upload
+patch supersession, and history supersession. A disposable PostgreSQL proof
+verified that refresh waits for a current-revision row lock and then publishes
+matching revision and visible holdings; its project and volume were removed.
+W3 remains open until actual-data
+backfill is reviewed and performed under a write pause, the job/stage/outbox
+contract is settled, and final exact-head checks and review pass. No merge or
+deployment is implied by passing local tests.

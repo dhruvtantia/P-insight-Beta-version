@@ -1,7 +1,10 @@
 """W3 revision acceptance and migration contracts."""
 
+from hashlib import sha256
+import json
 from pathlib import Path
 import sys
+from types import SimpleNamespace
 
 import pytest
 from alembic import command
@@ -14,12 +17,23 @@ from app.core.config import settings
 from app.db.database import SessionLocal
 from app.main import app
 from app.models.portfolio import Holding, Portfolio
+from app.models.broker_connection import BrokerConnection
+from app.models.history import PortfolioHistory
 from app.models.revision import HoldingRevision, PortfolioRevision, SourceObject
 from app.models.user import User
 from app.schemas.portfolio import HoldingBase
-from app.services.revision_service import RevisionConflict, RevisionService
+from app.services.revision_service import (
+    RevisionConflict, RevisionProjectionMismatch, RevisionService,
+)
+from app.services.broker_service import BrokerService
+from app.connectors.base import SyncResult
 from app.services.computation_cache import PortfolioComputationScope
 from app.services.portfolio_manager import PortfolioManagerService
+from app.services.upload_v2_service import run_background_enrichment
+from app.services.portfolio_service import PortfolioReadService
+from app.data_providers.uploaded_provider import UploadedPortfolioProvider
+from app.services.history_service import build_and_store_portfolio_history
+from app.services import upload_confirm_service
 from app.commands.backfill_portfolio_revisions import inventory, main as backfill_main
 
 
@@ -364,6 +378,226 @@ def test_failed_revisioned_refresh_keeps_previous_visible_holdings(monkeypatch):
         assert len(db.scalars(select(SourceObject)).all()) == 1
 
 
+def test_authenticated_broker_sync_records_a_revision_and_source_evidence(monkeypatch):
+    user_id, _, portfolio_id, _ = setup_portfolios()
+    with SessionLocal.begin() as db:
+        db.get(Portfolio, portfolio_id).source = "broker"
+        db.add(BrokerConnection(
+            user_id=user_id, portfolio_id=portfolio_id,
+            broker_name="zerodha", connection_state="connected",
+        ))
+        db.add(Holding(
+            portfolio_id=portfolio_id, ticker="OLD", name="OLD",
+            quantity=1, average_cost=100,
+        ))
+    monkeypatch.setattr(settings, "AUTH_ENABLED", True)
+    monkeypatch.setattr(
+        "app.services.broker_service.get_connector",
+        lambda _name: SimpleNamespace(sync_holdings=lambda _config: SyncResult(holdings=[holding("NEW")])),
+    )
+
+    with SessionLocal() as db:
+        response = BrokerService(db, user_id=user_id).sync(portfolio_id)
+        assert response.success
+    with SessionLocal() as db:
+        portfolio = db.get(Portfolio, portfolio_id)
+        revision = RevisionService(db, user_id=user_id).get_active(portfolio_id=portfolio_id)
+        source = db.get(SourceObject, revision.source_object_id)
+        assert portfolio.active_revision_id == revision.id
+        assert revision.number == 2
+        old_revision = db.scalar(select(PortfolioRevision).where(
+            PortfolioRevision.portfolio_id == portfolio_id,
+            PortfolioRevision.number == 1,
+        ))
+        assert RevisionService(db, user_id=user_id).holdings(
+            portfolio_id=portfolio_id, revision_id=old_revision.id,
+        )[0].payload["ticker"] == "OLD"
+        assert source.media_type == "application/vnd.pinsight.broker-holdings+json"
+        expected = json.dumps({
+            "broker": "zerodha", "portfolio_id": portfolio_id,
+            "holdings": [holding("NEW").model_dump(mode="json")],
+        }, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+        assert source.sha256_digest == sha256(expected).hexdigest()
+        assert RevisionService(db, user_id=user_id).holdings(
+            portfolio_id=portfolio_id, revision_id=revision.id,
+        )[0].payload["ticker"] == "NEW"
+        assert db.scalars(select(Holding).where(Holding.portfolio_id == portfolio_id)).one().ticker == "NEW"
+
+
+def test_failed_authenticated_broker_sync_rolls_back_holdings_and_revision(monkeypatch):
+    user_id, _, _, _ = setup_portfolios()
+    with SessionLocal() as db:
+        manager = PortfolioManagerService(db, user_id=user_id)
+        portfolio = manager.save_uploaded_portfolio(
+            [holding("OLD")], "old.csv", source_content=b"old-source",
+        )
+        portfolio_id, old_revision_id = portfolio.id, portfolio.active_revision_id
+        portfolio.source = "broker"
+        db.add(BrokerConnection(
+            user_id=user_id, portfolio_id=portfolio_id,
+            broker_name="zerodha", connection_state="connected",
+        ))
+        db.commit()
+    monkeypatch.setattr(settings, "AUTH_ENABLED", True)
+    monkeypatch.setattr(
+        "app.services.broker_service.get_connector",
+        lambda _name: SimpleNamespace(sync_holdings=lambda _config: SyncResult(holdings=[holding("NEW")])),
+    )
+    original_accept = RevisionService.accept
+
+    def fail_after_staging(self, **kwargs):
+        original_accept(self, **kwargs)
+        raise RuntimeError("simulated broker revision failure")
+
+    monkeypatch.setattr(RevisionService, "accept", fail_after_staging)
+    with SessionLocal() as db:
+        with pytest.raises(RuntimeError, match="simulated broker revision failure"):
+            BrokerService(db, user_id=user_id).sync(portfolio_id)
+    with SessionLocal() as db:
+        assert db.get(Portfolio, portfolio_id).active_revision_id == old_revision_id
+        assert db.scalars(select(Holding).where(Holding.portfolio_id == portfolio_id)).one().ticker == "OLD"
+        assert db.scalars(select(PortfolioRevision)).one().id == old_revision_id
+        assert len(db.scalars(select(SourceObject)).all()) == 1
+        assert db.scalar(select(BrokerConnection).where(
+            BrokerConnection.portfolio_id == portfolio_id,
+        )).connection_state == "error"
+
+
+def test_slow_broker_sync_cannot_replace_newer_refresh(monkeypatch):
+    user_id, _, _, _ = setup_portfolios()
+    with SessionLocal() as db:
+        manager = PortfolioManagerService(db, user_id=user_id)
+        portfolio = manager.save_uploaded_portfolio(
+            [holding("OLD")], "old.csv", source_content=b"old-source",
+        )
+        portfolio_id = portfolio.id
+        portfolio.source = "broker"
+        db.add(BrokerConnection(
+            user_id=user_id, portfolio_id=portfolio_id,
+            broker_name="zerodha", connection_state="connected",
+        ))
+        db.commit()
+    monkeypatch.setattr(settings, "AUTH_ENABLED", True)
+
+    def slow_sync(_config):
+        with SessionLocal() as other_db:
+            PortfolioManagerService(other_db, user_id=user_id).refresh_portfolio(
+                portfolio_id, [holding("NEW")], "new.csv",
+                source_content=b"new-source",
+            )
+        return SyncResult(holdings=[holding("STALE")])
+
+    monkeypatch.setattr(
+        "app.services.broker_service.get_connector",
+        lambda _name: SimpleNamespace(sync_holdings=slow_sync),
+    )
+    with SessionLocal() as db:
+        with pytest.raises(RevisionConflict, match="changed during refresh"):
+            BrokerService(db, user_id=user_id).sync(portfolio_id)
+    with SessionLocal() as db:
+        revision = RevisionService(db, user_id=user_id).get_active(portfolio_id=portfolio_id)
+        assert revision.number == 2
+        assert db.scalars(select(Holding).where(Holding.portfolio_id == portfolio_id)).one().ticker == "NEW"
+        assert RevisionService(db, user_id=user_id).holdings(
+            portfolio_id=portfolio_id, revision_id=revision.id,
+        )[0].payload["ticker"] == "NEW"
+
+
+@pytest.mark.asyncio
+async def test_main_reads_verify_active_revision_and_owner():
+    user_id, other_user_id, _, _ = setup_portfolios()
+    with SessionLocal() as db:
+        portfolio = PortfolioManagerService(db, user_id=user_id).save_uploaded_portfolio(
+            [holding("OLD")], "old.csv", source_content=b"old-source",
+        )
+        portfolio_id = portfolio.id
+    with SessionLocal() as db:
+        assert PortfolioReadService(db, user_id=user_id).get_portfolio_holdings(portfolio_id)[0].ticker == "OLD"
+        assert (await UploadedPortfolioProvider(
+            db=db, user_id=user_id, portfolio_id=portfolio_id,
+        ).get_holdings())[0].ticker == "OLD"
+        assert PortfolioReadService(db, user_id=other_user_id).get_portfolio_holdings(portfolio_id) == []
+        assert await UploadedPortfolioProvider(
+            db=db, user_id=other_user_id, portfolio_id=portfolio_id,
+        ).get_holdings() == []
+
+    with SessionLocal.begin() as db:
+        db.scalar(select(Holding).where(Holding.portfolio_id == portfolio_id)).quantity = 99
+    with SessionLocal() as db:
+        with pytest.raises(RevisionProjectionMismatch):
+            PortfolioReadService(db, user_id=user_id).get_portfolio_holdings(portfolio_id)
+        with pytest.raises(RevisionProjectionMismatch):
+            await UploadedPortfolioProvider(
+                db=db, user_id=user_id, portfolio_id=portfolio_id,
+            ).get_holdings()
+
+
+def test_superseded_history_cannot_replace_newer_history(monkeypatch):
+    import pandas as pd
+    import yfinance as yf
+
+    user_id, _, _, _ = setup_portfolios()
+    with SessionLocal() as db:
+        manager = PortfolioManagerService(db, user_id=user_id)
+        portfolio = manager.save_uploaded_portfolio(
+            [holding("OLD")], "old.csv", source_content=b"old-source",
+        )
+        portfolio_id, old_revision_id = portfolio.id, portfolio.active_revision_id
+    with SessionLocal.begin() as db:
+        db.add(PortfolioHistory(portfolio_id=portfolio_id, date="2025-01-01", total_value=1234))
+
+    def download_after_refresh(*_args, **_kwargs):
+        with SessionLocal() as db:
+            PortfolioManagerService(db, user_id=user_id).refresh_portfolio(
+                portfolio_id, [holding("NEW")], "new.csv", source_content=b"new-source",
+            )
+        return pd.DataFrame({"Close": [10]})
+
+    monkeypatch.setattr(yf, "download", download_after_refresh)
+    monkeypatch.setattr(
+        "app.services.history_service._extract_closes",
+        lambda *_args: {"OLD": pd.Series([10], index=pd.to_datetime(["2025-01-01"]))},
+    )
+    result = build_and_store_portfolio_history(
+        portfolio_id, [holding("OLD")], SessionLocal,
+        expected_user_id=user_id, expected_revision_id=old_revision_id,
+    )
+    assert result["error"] == "superseded"
+    with SessionLocal() as db:
+        assert db.scalars(select(PortfolioHistory).where(
+            PortfolioHistory.portfolio_id == portfolio_id,
+        )).one().total_value == 1234
+
+
+def test_legacy_upload_enrichment_and_price_patches_skip_superseded_revision(monkeypatch):
+    user_id, _, _, _ = setup_portfolios()
+    with SessionLocal() as db:
+        manager = PortfolioManagerService(db, user_id=user_id)
+        portfolio = manager.save_uploaded_portfolio(
+            [holding("OLD")], "old.csv", source_content=b"old-source",
+        )
+        portfolio_id, old_revision_id = portfolio.id, portfolio.active_revision_id
+        manager.refresh_portfolio(
+            portfolio_id, [holding("NEW")], "new.csv", source_content=b"new-source",
+        )
+
+    def fail(*_args, **_kwargs):
+        pytest.fail("Superseded work tried to persist")
+
+    monkeypatch.setattr(PortfolioManagerService, "patch_holdings_enrichment", fail)
+    monkeypatch.setattr("app.services.price_enrichment_service.persist_price_outcomes", fail)
+    upload_confirm_service._patch_legacy_enrichment(
+        portfolio_id, [object()], expected_user_id=user_id,
+        expected_revision_id=old_revision_id,
+    )
+    upload_confirm_service._persist_legacy_price_outcomes(
+        portfolio_id, ["OLD"], {"OLD": 999},
+        expected_user_id=user_id, expected_revision_id=old_revision_id,
+    )
+    with SessionLocal() as db:
+        assert db.scalars(select(Holding).where(Holding.portfolio_id == portfolio_id)).one().ticker == "NEW"
+
+
 def test_authenticated_upload_and_refresh_require_source_bytes(monkeypatch):
     user_id, _, portfolio_id, _ = setup_portfolios()
     monkeypatch.setattr(settings, "AUTH_ENABLED", True)
@@ -375,7 +609,7 @@ def test_authenticated_upload_and_refresh_require_source_bytes(monkeypatch):
         manager = PortfolioManagerService(db, user_id=user_id)
         with pytest.raises(ValueError, match="original source bytes"):
             manager.save_uploaded_portfolio([holding("NEW")], "new.csv")
-        with pytest.raises(ValueError, match="original source bytes"):
+        with pytest.raises(ValueError, match="source evidence"):
             manager.refresh_portfolio(portfolio_id, [holding("NEW")], "new.csv")
     with SessionLocal() as db:
         assert db.get(Portfolio, portfolio_id).active_revision_id is None
@@ -406,3 +640,64 @@ def test_failed_new_upload_does_not_deactivate_previous_portfolio(monkeypatch):
         assert len(db.scalars(select(Portfolio)).all()) == 2
         assert db.scalars(select(PortfolioRevision)).all() == []
         assert db.scalars(select(SourceObject)).all() == []
+
+
+@pytest.mark.asyncio
+async def test_superseded_background_task_skips_before_enrichment(monkeypatch):
+    user_id, _, _, _ = setup_portfolios()
+    with SessionLocal() as db:
+        manager = PortfolioManagerService(db, user_id=user_id)
+        portfolio = manager.save_uploaded_portfolio(
+            [holding("OLD")], "old.csv", source_content=b"old-source",
+        )
+        portfolio_id, old_revision_id = portfolio.id, portfolio.active_revision_id
+        manager.refresh_portfolio(
+            portfolio_id, [holding("NEW")], "new.csv", source_content=b"new-source",
+        )
+
+    called = []
+    monkeypatch.setattr(
+        "app.ingestion.sector_enrichment.enrich_holdings",
+        lambda *_args: called.append("enrich"),
+    )
+    await run_background_enrichment(
+        portfolio_id, [holding("OLD")], SessionLocal,
+        expected_user_id=user_id, expected_revision_id=old_revision_id,
+    )
+    assert called == []
+    with SessionLocal() as db:
+        assert db.scalars(select(Holding).where(Holding.portfolio_id == portfolio_id)).one().ticker == "NEW"
+
+
+@pytest.mark.asyncio
+async def test_background_task_stops_when_refresh_happens_during_enrichment(monkeypatch):
+    user_id, _, _, _ = setup_portfolios()
+    with SessionLocal() as db:
+        portfolio = PortfolioManagerService(db, user_id=user_id).save_uploaded_portfolio(
+            [holding("OLD")], "old.csv", source_content=b"old-source",
+        )
+        portfolio_id, old_revision_id = portfolio.id, portfolio.active_revision_id
+
+    def refresh_during_enrichment(rows):
+        with SessionLocal() as db:
+            PortfolioManagerService(db, user_id=user_id).refresh_portfolio(
+                portfolio_id, [holding("NEW")], "new.csv", source_content=b"new-source",
+            )
+        return rows, [SimpleNamespace(ticker="OLD")], 1, None
+
+    patched = []
+    monkeypatch.setattr(
+        "app.ingestion.sector_enrichment.enrich_holdings", refresh_during_enrichment,
+    )
+    monkeypatch.setattr(
+        PortfolioManagerService, "patch_holdings_enrichment",
+        lambda *_args, **_kwargs: patched.append("stale-write"),
+    )
+    await run_background_enrichment(
+        portfolio_id, [holding("OLD")], SessionLocal,
+        expected_user_id=user_id, expected_revision_id=old_revision_id,
+    )
+    assert patched == []
+    with SessionLocal() as db:
+        assert db.scalars(select(Holding).where(Holding.portfolio_id == portfolio_id)).one().ticker == "NEW"
+        assert RevisionService(db, user_id=user_id).get_active(portfolio_id=portfolio_id).number == 2

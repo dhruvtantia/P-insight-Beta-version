@@ -41,7 +41,7 @@ def upload_accounts(monkeypatch, tmp_path):
     async def no_background(*args, **kwargs):
         return None
 
-    async def unchanged_prices(portfolio_id, holdings):
+    async def unchanged_prices(portfolio_id, holdings, **_kwargs):
         return holdings
 
     monkeypatch.setattr(upload_endpoint, "UPLOADS_PATH", tmp_path)
@@ -49,7 +49,7 @@ def upload_accounts(monkeypatch, tmp_path):
     monkeypatch.setattr(upload_endpoint, "run_background_enrichment", no_background)
     monkeypatch.setattr(upload_confirm_service, "enrich_holdings", lambda rows: (rows, [], 0, None))
     monkeypatch.setattr(upload_confirm_service, "_fetch_and_persist_prices", unchanged_prices)
-    monkeypatch.setattr(upload_confirm_service, "_schedule_legacy_background_work", lambda *args: None)
+    monkeypatch.setattr(upload_confirm_service, "_schedule_legacy_background_work", lambda *args, **kwargs: None)
     secret = secrets.token_hex(32)
     monkeypatch.setattr(settings, "AUTH_ENABLED", True)
     monkeypatch.setattr(settings, "SUPABASE_JWT_SECRET", secret)

@@ -15,6 +15,7 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from sqlalchemy.orm import Session
+from sqlalchemy import select
 
 from app.core.config import settings
 from app.core.public_errors import FailureReason, public_reason
@@ -250,6 +251,9 @@ class PortfolioManagerService:
         filename: str,
         *,
         source_content: bytes | None = None,
+        source_media_type: str | None = None,
+        expected_revision_id: int | None = None,
+        check_expected_revision: bool = False,
     ) -> tuple[Portfolio, Optional[int], Optional[int]]:
         """
         Replace an existing uploaded portfolio's holdings with new data.
@@ -269,8 +273,21 @@ class PortfolioManagerService:
             raise ValueError(f"Portfolio {portfolio_id} not found")
         if p.source not in ("uploaded", "broker"):
             raise ValueError(f"Portfolio '{p.name}' (source={p.source}) is not refreshable")
-        if settings.AUTH_ENABLED and p.source == "uploaded" and not source_content:
-            raise ValueError("Authenticated refresh requires original source bytes")
+        if settings.AUTH_ENABLED and not source_content:
+            raise ValueError("Authenticated refresh requires source evidence")
+
+        # Serialize replacement with background writes against the same portfolio.
+        if self.user_id is not None:
+            locked = self.db.scalar(select(Portfolio).where(
+                Portfolio.id == portfolio_id, Portfolio.user_id == self.user_id,
+            ).with_for_update().execution_options(populate_existing=True))
+            if locked is None:
+                raise ValueError(f"Portfolio {portfolio_id} not found")
+            p = locked
+        if check_expected_revision and p.active_revision_id != expected_revision_id:
+            from app.services.revision_service import RevisionConflict
+
+            raise RevisionConflict("Portfolio revision changed during refresh")
 
         snap_svc = SnapshotService(self.db)
         now = datetime.now(timezone.utc)
@@ -340,7 +357,7 @@ class PortfolioManagerService:
         if revision_service is not None:
             revision_service.accept_upload(
                 portfolio_id=p.id, filename=filename, content=source_content,
-                holdings=holdings,
+                holdings=holdings, media_type=source_media_type,
             )
         self.db.commit()
         invalidate_private_computations()

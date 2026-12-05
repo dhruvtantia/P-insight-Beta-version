@@ -1,6 +1,7 @@
-"""Internal W3 acceptance boundary; upload routes are not attached yet."""
+"""W3 revision acceptance, supersession fencing, and read projection checks."""
 
 from hashlib import sha256
+from collections import Counter
 import json
 import re
 from uuid import uuid4
@@ -14,6 +15,52 @@ from app.models.revision import HoldingRevision, PortfolioRevision, SourceObject
 from app.schemas.portfolio import HoldingBase
 
 _DIGEST = re.compile(r"[0-9a-f]{64}\Z")
+
+
+def lock_current_import(
+    db: Session, *, portfolio_id: int, user_id: int | None,
+    revision_id: int | None,
+) -> bool:
+    """Hold the portfolio row lock through the caller's write and commit."""
+    portfolio = db.scalar(select(Portfolio).where(
+        Portfolio.id == portfolio_id,
+    ).with_for_update())
+    return bool(
+        portfolio is not None
+        and portfolio.user_id == user_id
+        and portfolio.active_revision_id == revision_id
+    )
+
+
+class RevisionProjectionMismatch(RuntimeError):
+    """The visible holding rows no longer match the accepted active revision."""
+
+
+def verify_active_projection(
+    db: Session, portfolio: Portfolio, holdings: list[Holding],
+) -> None:
+    """Check immutable position fields; enrichment fields can change later."""
+    if portfolio.active_revision_id is None:
+        return
+    revision = db.scalar(select(PortfolioRevision).where(
+        PortfolioRevision.id == portfolio.active_revision_id,
+        PortfolioRevision.portfolio_id == portfolio.id,
+        PortfolioRevision.user_id == portfolio.user_id,
+    ))
+    if revision is None:
+        raise RevisionProjectionMismatch("Active revision is missing")
+    accepted = list(db.scalars(select(HoldingRevision).where(
+        HoldingRevision.revision_id == revision.id,
+    )))
+    accepted_positions = Counter(
+        (row.payload.get("ticker"), row.payload.get("quantity"), row.payload.get("average_cost"))
+        for row in accepted
+    )
+    visible_positions = Counter(
+        (row.ticker, row.quantity, row.average_cost) for row in holdings
+    )
+    if accepted_positions != visible_positions:
+        raise RevisionProjectionMismatch("Visible holdings differ from active revision")
 
 
 class RevisionConflict(ValueError):
@@ -135,15 +182,16 @@ class RevisionService:
 
     def accept_upload(
         self, *, portfolio_id: int, filename: str, content: bytes,
-        holdings: list[HoldingBase],
+        holdings: list[HoldingBase], media_type: str | None = None,
     ) -> PortfolioRevision:
         lower = filename.lower()
-        if lower.endswith(".csv"):
-            media_type = "text/csv"
-        elif lower.endswith(".xlsx"):
-            media_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-        else:
-            media_type = "application/octet-stream"
+        if media_type is None:
+            if lower.endswith(".csv"):
+                media_type = "text/csv"
+            elif lower.endswith(".xlsx"):
+                media_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            else:
+                media_type = "application/octet-stream"
         return self.accept(
             portfolio_id=portfolio_id, source_digest=sha256(content).hexdigest(),
             filename=filename, media_type=media_type, byte_size=len(content),

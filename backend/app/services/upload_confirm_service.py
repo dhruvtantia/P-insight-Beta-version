@@ -28,6 +28,7 @@ from app.services.upload_file_utils import (
     upload_filename,
 )
 from app.services.upload_v2_service import pre_warm_uploaded_quant_cache
+from app.services.revision_service import lock_current_import
 
 logger = logging.getLogger(__name__)
 
@@ -75,16 +76,25 @@ async def confirm_legacy_upload(
         )
 
     resolved_filename = upload_filename(filename)
-    portfolio_id = _persist_legacy_base_portfolio(
+    portfolio_id, revision_id = _persist_legacy_base_portfolio(
         holdings, resolved_filename, user_id=user_id, source_content=content,
     )
 
     holdings, enrich_records, enriched_count, enrichment_note = await asyncio.to_thread(
         enrich_holdings, holdings
     )
-    _patch_legacy_enrichment(portfolio_id, enrich_records)
-    holdings = await _fetch_and_persist_prices(portfolio_id, holdings)
-    _schedule_legacy_background_work(background_tasks, portfolio_id, holdings)
+    _patch_legacy_enrichment(
+        portfolio_id, enrich_records, expected_user_id=user_id,
+        expected_revision_id=revision_id,
+    )
+    holdings = await _fetch_and_persist_prices(
+        portfolio_id, holdings, expected_user_id=user_id,
+        expected_revision_id=revision_id,
+    )
+    _schedule_legacy_background_work(
+        background_tasks, portfolio_id, holdings, expected_user_id=user_id,
+        expected_revision_id=revision_id,
+    )
     _save_legacy_canonical_csv(uploads_path, holdings)
 
     rows_fully_enriched = sum(1 for record in enrich_records if record.fully_enriched)
@@ -131,7 +141,7 @@ async def confirm_legacy_upload(
 
 def _persist_legacy_base_portfolio(
     holdings, filename: str, *, user_id: Optional[int], source_content: bytes | None = None,
-) -> int:
+) -> tuple[int, int | None]:
     try:
         from app.db.database import SessionLocal
         from app.services.portfolio_manager import PortfolioManagerService
@@ -144,7 +154,7 @@ def _persist_legacy_base_portfolio(
                 holdings, filename=filename, source_content=source_content,
             )
             SnapshotService(db_session).capture(portfolio.id, label=f"Auto — upload ({filename})")
-            return portfolio.id
+            return portfolio.id, portfolio.active_revision_id
         finally:
             db_session.close()
     except Exception as exc:
@@ -152,13 +162,21 @@ def _persist_legacy_base_portfolio(
         raise UploadServiceError(500, FailureReason.SAVE_FAILED.value) from exc
 
 
-def _patch_legacy_enrichment(portfolio_id: int, enrich_records: list) -> None:
+def _patch_legacy_enrichment(
+    portfolio_id: int, enrich_records: list, *, expected_user_id: int | None = None,
+    expected_revision_id: int | None = None,
+) -> None:
     try:
         from app.db.database import SessionLocal
         from app.services.portfolio_manager import PortfolioManagerService
 
         patch_session = SessionLocal()
         try:
+            if expected_revision_id is not None and not lock_current_import(
+                patch_session, portfolio_id=portfolio_id, user_id=expected_user_id,
+                revision_id=expected_revision_id,
+            ):
+                return
             PortfolioManagerService(patch_session).patch_holdings_enrichment(
                 portfolio_id,
                 enrich_records,
@@ -169,7 +187,10 @@ def _patch_legacy_enrichment(portfolio_id: int, enrich_records: list) -> None:
         logger.warning("Could not persist enrichment to DB: %s", exc)
 
 
-async def _fetch_and_persist_prices(portfolio_id: int, holdings: list) -> list:
+async def _fetch_and_persist_prices(
+    portfolio_id: int, holdings: list, *, expected_user_id: int | None = None,
+    expected_revision_id: int | None = None,
+) -> list:
     try:
         from app.data_providers.live_provider import (
             YFINANCE_AVAILABLE as yfinance_available,
@@ -181,6 +202,7 @@ async def _fetch_and_persist_prices(portfolio_id: int, holdings: list) -> list:
             [holding.ticker for holding in holdings],
             {},
             "live price provider is not importable",
+            expected_user_id=expected_user_id, expected_revision_id=expected_revision_id,
         )
         return holdings
 
@@ -190,6 +212,7 @@ async def _fetch_and_persist_prices(portfolio_id: int, holdings: list) -> list:
             [holding.ticker for holding in holdings],
             {},
             "yfinance is not installed",
+            expected_user_id=expected_user_id, expected_revision_id=expected_revision_id,
         )
         return holdings
 
@@ -211,7 +234,10 @@ async def _fetch_and_persist_prices(portfolio_id: int, holdings: list) -> list:
         if holding.ticker in prices else holding
         for holding in holdings
     ]
-    _persist_legacy_price_outcomes(portfolio_id, ticker_list, prices, failure_reason)
+    _persist_legacy_price_outcomes(
+        portfolio_id, ticker_list, prices, failure_reason,
+        expected_user_id=expected_user_id, expected_revision_id=expected_revision_id,
+    )
 
     return updated_holdings
 
@@ -221,6 +247,8 @@ def _persist_legacy_price_outcomes(
     ticker_list: list[str],
     prices: dict[str, float],
     failure_reason: str | None = None,
+    *, expected_user_id: int | None = None,
+    expected_revision_id: int | None = None,
 ) -> None:
     try:
         from app.db.database import SessionLocal
@@ -228,6 +256,11 @@ def _persist_legacy_price_outcomes(
 
         price_session = SessionLocal()
         try:
+            if expected_revision_id is not None and not lock_current_import(
+                price_session, portfolio_id=portfolio_id, user_id=expected_user_id,
+                revision_id=expected_revision_id,
+            ):
+                return
             persist_price_outcomes(
                 db=price_session,
                 portfolio_id=portfolio_id,
@@ -250,6 +283,8 @@ def _schedule_legacy_background_work(
     background_tasks: BackgroundTasks,
     portfolio_id: int,
     holdings: list,
+    *, expected_user_id: int | None = None,
+    expected_revision_id: int | None = None,
 ) -> None:
     try:
         from app.db.database import SessionLocal
@@ -259,6 +294,8 @@ def _schedule_legacy_background_work(
             SessionLocal,
             portfolio_id,
             "1y",
+            expected_user_id=expected_user_id,
+            expected_revision_id=expected_revision_id,
         )
     except Exception as exc:
         logger.warning("Could not schedule quant pre-warm (non-fatal): %s", exc)
@@ -270,12 +307,14 @@ def _schedule_legacy_background_work(
             set_history_build_status,
         )
 
-        set_history_build_status(portfolio_id, "pending")
+        set_history_build_status(portfolio_id, "pending", revision_id=expected_revision_id)
         background_tasks.add_task(
             build_and_store_portfolio_history,
             portfolio_id,
             list(holdings),
             HistorySessionLocal,
+            expected_user_id=expected_user_id,
+            expected_revision_id=expected_revision_id,
         )
         logger.info(
             "Scheduled portfolio history build for portfolio_id=%s (%d tickers)",

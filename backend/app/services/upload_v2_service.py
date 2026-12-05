@@ -57,6 +57,7 @@ from app.services.upload_file_utils import (
     parse_column_mapping,
     upload_filename,
 )
+from app.services.revision_service import lock_current_import
 from app.ingestion.normalizer import (
     _clean_ticker,
     _clean_numeric,
@@ -215,10 +216,10 @@ def persist_base_portfolio(
     *,
     user_id: Optional[int],
     source_content: bytes | None = None,
-) -> int:
+) -> tuple[int, int | None]:
     """
     Persist the base portfolio (no enrichment data) as a single transaction.
-    Returns the new portfolio_id.
+    Returns the new portfolio ID and active revision ID.
 
     Uses PortfolioManagerService.save_uploaded_portfolio() so the logic is
     identical to the existing path — no duplication. `user_id` stamps ownership
@@ -238,7 +239,7 @@ def persist_base_portfolio(
     except Exception as exc:
         logger.warning("Could not create upload snapshot: %s", exc)
 
-    return portfolio.id
+    return portfolio.id, portfolio.active_revision_id
 
 
 # ─── DB-backed quant pre-warm ────────────────────────────────────────────────
@@ -247,6 +248,9 @@ async def pre_warm_uploaded_quant_cache(
     db_factory,
     portfolio_id: int,
     period: str = "1y",
+    *,
+    expected_user_id: int | None = None,
+    expected_revision_id: int | None = None,
 ) -> None:
     """
     Pre-warm quant analytics from durable DB state, not FileDataProvider memory.
@@ -268,6 +272,12 @@ async def pre_warm_uploaded_quant_cache(
         if not portfolio.is_active:
             logger.info("Skipping quant pre-warm; portfolio_id=%s is no longer active", portfolio_id)
             return
+        if (expected_revision_id is not None and (
+            portfolio.user_id != expected_user_id
+            or portfolio.active_revision_id != expected_revision_id
+        )):
+            logger.info("Skipping superseded quant pre-warm for portfolio_id=%s", portfolio_id)
+            return
 
         await pre_warm_cache(
             UploadedPortfolioProvider(db=db, portfolio_id=portfolio_id, user_id=portfolio.user_id),
@@ -285,6 +295,9 @@ async def run_background_enrichment(
     portfolio_id: int,
     holdings: list[HoldingBase],
     db_factory,            # callable → Session (e.g. SessionLocal)
+    *,
+    expected_user_id: int | None = None,
+    expected_revision_id: int | None = None,
 ) -> None:
     """
     Background task: enrich holdings, fetch live prices, update DB,
@@ -302,6 +315,20 @@ async def run_background_enrichment(
         "V2 background enrichment started: portfolio_id=%s, %d holdings",
         portfolio_id, len(holdings),
     )
+
+    def current(db) -> bool:
+        return lock_current_import(
+            db, portfolio_id=portfolio_id, user_id=expected_user_id,
+            revision_id=expected_revision_id,
+        )
+
+    check_db = db_factory()
+    try:
+        if not current(check_db):
+            logger.info("Skipping superseded enrichment for portfolio_id=%s", portfolio_id)
+            return
+    finally:
+        check_db.close()
 
     # ── 1. Sector/name/industry enrichment ────────────────────────────────────
     try:
@@ -323,6 +350,8 @@ async def run_background_enrichment(
         try:
             db = db_factory()
             try:
+                if not current(db):
+                    return
                 from app.services.portfolio_manager import PortfolioManagerService
                 PortfolioManagerService(db).patch_holdings_enrichment(
                     portfolio_id, enrich_records
@@ -376,6 +405,8 @@ async def run_background_enrichment(
 
         db = db_factory()
         try:
+            if not current(db):
+                return
             persist_price_outcomes(
                 db=db,
                 portfolio_id=portfolio_id,
@@ -402,6 +433,8 @@ async def run_background_enrichment(
             from app.models.portfolio import Holding as _DBHolding2
             db = db_factory()
             try:
+                if not current(db):
+                    return
                 db_hs = (
                     db.query(_DBHolding2)
                     .filter(_DBHolding2.portfolio_id == portfolio_id)
@@ -440,6 +473,8 @@ async def run_background_enrichment(
         from datetime import timezone as _tz
         db = db_factory()
         try:
+            if not current(db):
+                return
             stuck = (
                 db.query(_DBHolding3)
                 .filter(
@@ -470,7 +505,11 @@ async def run_background_enrichment(
         )
 
     # ── 7. Quant cache pre-warm ───────────────────────────────────────────────
-    await pre_warm_uploaded_quant_cache(db_factory, portfolio_id, "1y")
+    await pre_warm_uploaded_quant_cache(
+        db_factory, portfolio_id, "1y",
+        expected_user_id=expected_user_id,
+        expected_revision_id=expected_revision_id,
+    )
 
     # ── 8. Portfolio history build ────────────────────────────────────────────
     try:
@@ -478,12 +517,20 @@ async def run_background_enrichment(
             build_and_store_portfolio_history,
             set_history_build_status,
         )
-        set_history_build_status(portfolio_id, "pending")
+        check_db = db_factory()
+        try:
+            if not current(check_db):
+                return
+        finally:
+            check_db.close()
+        set_history_build_status(portfolio_id, "pending", revision_id=expected_revision_id)
         await asyncio.to_thread(
             build_and_store_portfolio_history,
             portfolio_id,
             list(enriched_holdings),
             db_factory,
+            expected_user_id=expected_user_id,
+            expected_revision_id=expected_revision_id,
         )
     except Exception as exc:
         logger.warning(
@@ -533,7 +580,7 @@ async def confirm_upload_v2_file(
         )
 
     resolved_filename = upload_filename(filename)
-    portfolio_id = _persist_v2_base_portfolio(
+    portfolio_id, revision_id = _persist_v2_base_portfolio(
         accepted, resolved_filename, user_id=user_id, source_content=content,
     )
 
@@ -549,6 +596,8 @@ async def confirm_upload_v2_file(
         portfolio_id=portfolio_id,
         holdings=list(accepted),
         filename=resolved_filename,
+        user_id=user_id,
+        revision_id=revision_id,
     ))
 
     result = build_v2_response(
@@ -588,7 +637,7 @@ def _parse_v2_column_mapping(column_mapping: str) -> dict[str, Optional[str]]:
 def _persist_v2_base_portfolio(
     accepted: list[HoldingBase], filename: str, *, user_id: Optional[int],
     source_content: bytes | None = None,
-) -> int:
+) -> tuple[int, int | None]:
     try:
         from app.db.database import SessionLocal
 

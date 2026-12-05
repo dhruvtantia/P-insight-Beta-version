@@ -93,11 +93,24 @@ class PortfolioReadService:
         return self.get_portfolio_holdings(active.id)
 
     def get_portfolio_holdings(self, portfolio_id: int) -> list[HoldingORM]:
-        return (
+        portfolio = (
+            self._scope(self.db.query(PortfolioORM))
+            .filter(PortfolioORM.id == portfolio_id)
+            .with_for_update(read=True)
+            .populate_existing()
+            .first()
+        )
+        if portfolio is None:
+            return []
+        holdings = (
             self.db.query(HoldingORM)
             .filter(HoldingORM.portfolio_id == portfolio_id)
             .all()
         )
+        from app.services.revision_service import verify_active_projection
+
+        verify_active_projection(self.db, portfolio, holdings)
+        return holdings
 
     # ── Canonical portfolio calculations ─────────────────────────────────────
 

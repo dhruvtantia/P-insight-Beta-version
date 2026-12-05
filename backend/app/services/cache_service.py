@@ -83,9 +83,16 @@ class HistoryBuildStatusStore:
         benchmark_rows: int = 0,
         error: Optional[str] = None,
         note: Optional[str] = None,
+        revision_id: int | None = None,
     ) -> None:
         now = datetime.now(timezone.utc).isoformat()
         entry = self._statuses.setdefault(portfolio_id, {})
+        if revision_id is not None:
+            if status == "pending" and entry.get("_revision_id", revision_id) > revision_id:
+                return
+            if status != "pending" and entry.get("_revision_id") not in (None, revision_id):
+                return
+            entry["_revision_id"] = revision_id
         entry["status"] = status
         entry["error"] = error
         entry["note"] = note
@@ -100,7 +107,10 @@ class HistoryBuildStatusStore:
             entry["finished_at"] = now
 
     def get_status(self, portfolio_id: int) -> dict[str, Any]:
-        return dict(self._statuses.get(portfolio_id, self._UNKNOWN_STATUS))
+        return {
+            key: value for key, value in self._statuses.get(portfolio_id, self._UNKNOWN_STATUS).items()
+            if key != "_revision_id"
+        }
 
     def clear(self) -> None:
         self._statuses.clear()

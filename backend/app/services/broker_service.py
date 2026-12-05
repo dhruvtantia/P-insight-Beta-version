@@ -200,6 +200,8 @@ class BrokerService:
                 f"Portfolio {portfolio_id} has no active broker connection. Connect first."
             )
 
+        expected_revision_id = portfolio.active_revision_id
+
         connector   = get_connector(row.broker_name)
         config      = json.loads(row.config_json) if row.config_json else {}
         now         = datetime.now(timezone.utc)
@@ -214,11 +216,20 @@ class BrokerService:
                 raise ConnectorSyncError(FailureReason.BROKER_FAILED.value)
 
             # Persist holdings via refresh_portfolio (pre/post snapshots)
+            snapshot = json.dumps({
+                "broker": row.broker_name,
+                "portfolio_id": portfolio_id,
+                "holdings": [holding.model_dump(mode="json") for holding in sync_result.holdings],
+            }, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
             mgr = PortfolioManagerService(self.db, user_id=self.user_id)
             _p, pre_id, post_id = mgr.refresh_portfolio(
                 portfolio_id = portfolio_id,
                 holdings     = sync_result.holdings,
-                filename     = f"broker_sync_{row.broker_name}_{now.strftime('%Y%m%d_%H%M%S')}",
+                filename     = f"broker_sync_{row.broker_name}_{now.strftime('%Y%m%d_%H%M%S')}.json",
+                source_content = snapshot,
+                source_media_type = "application/vnd.pinsight.broker-holdings+json",
+                expected_revision_id = expected_revision_id,
+                check_expected_revision = True,
             )
 
             row.connection_state = "connected"
@@ -240,6 +251,7 @@ class BrokerService:
             )
 
         except ConnectorNotConfiguredError:
+            self.db.rollback()
             row.connection_state = "pending"
             row.sync_error       = FailureReason.BROKER_NOT_READY.value
             row.updated_at       = now
@@ -249,6 +261,7 @@ class BrokerService:
                 broker_name=row.broker_name, message=FailureReason.BROKER_NOT_READY.value, scaffolded=True,
             )
         except Exception as exc:
+            self.db.rollback()
             row.connection_state = "error"
             row.sync_error       = FailureReason.BROKER_FAILED.value
             row.updated_at       = now
