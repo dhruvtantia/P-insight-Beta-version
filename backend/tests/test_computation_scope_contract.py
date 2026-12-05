@@ -139,9 +139,13 @@ async def test_supported_mutations_advance_private_cache_generation(cache_accoun
         elif mutation == "delete":
             manager.delete(portfolio_id)
         elif mutation == "save":
-            manager.save_uploaded_portfolio(holdings, "synthetic.csv")
+            manager.save_uploaded_portfolio(
+                holdings, "synthetic.csv", source_content=b"synthetic-owned-upload",
+            )
         elif mutation == "refresh":
-            manager.refresh_portfolio(portfolio_id, holdings, "synthetic.csv")
+            manager.refresh_portfolio(
+                portfolio_id, holdings, "synthetic.csv", source_content=b"synthetic-owned-refresh",
+            )
         elif mutation == "manual":
             manager.create_manual("Synthetic empty")
         elif mutation == "enrichment":
@@ -159,7 +163,9 @@ async def test_identical_holdings_refresh_changes_interim_revision_token(cache_a
         provider = UploadedPortfolioProvider(db=db, user_id=owner)
         holdings = await provider.get_holdings()
         before = provider.computation_cache_scope
-        PortfolioManagerService(db, user_id=owner).refresh_portfolio(before.portfolio_id, holdings, "same.csv")
+        PortfolioManagerService(db, user_id=owner).refresh_portfolio(
+            before.portfolio_id, holdings, "same.csv", source_content=b"synthetic-owned-refresh",
+        )
         await provider.get_holdings()
         after = provider.computation_cache_scope
         assert after.portfolio_id == before.portfolio_id

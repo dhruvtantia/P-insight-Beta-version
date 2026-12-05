@@ -7,7 +7,9 @@
  * popular smallcaps, defence PSUs, new-economy, and major US stocks.
  * ~370 entries — up from the original ~130.
  *
- * If a ticker is missing users can still type the full ticker and press Enter.
+ * Reference suggestions only; names/sectors may become stale and are never
+ * committed as verified watchlist or simulation data. A missing ticker can
+ * still be entered manually.
  * Tickers use Yahoo Finance convention: TICKER.NS (NSE), TICKER (US).
  */
 

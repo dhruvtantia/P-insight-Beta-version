@@ -107,41 +107,6 @@ def verify_managed_schema() -> None:
         raise RuntimeError("Database migration required; run the reviewed Alembic upgrade before startup")
 
 
-def _seed_mock_portfolio() -> None:
-    """
-    Ensure a default mock portfolio exists and is marked active.
-    Runs only if no portfolio rows exist at all.
-    Idempotent — safe to call on every startup.
-    """
-    from app.db.database import SessionLocal
-    from app.models.portfolio import Portfolio
-
-    db = SessionLocal()
-    try:
-        count = db.query(Portfolio).count()
-        if count == 0:
-            mock_p = Portfolio(
-                name="Demo Portfolio",
-                source="mock",
-                is_active=True,
-                description="Built-in demo portfolio using mock data",
-            )
-            db.add(mock_p)
-            db.commit()
-            logger.info("Seeded default mock portfolio (id=%s)", mock_p.id)
-        else:
-            # Ensure at least one portfolio is active
-            active = db.query(Portfolio).filter(Portfolio.is_active.is_(True)).first()
-            if active is None:
-                latest = db.query(Portfolio).order_by(Portfolio.updated_at.desc()).first()
-                if latest:
-                    latest.is_active = True
-                    db.commit()
-                    logger.info("Activated portfolio id=%s as default", latest.id)
-    finally:
-        db.close()
-
-
 def init_db() -> None:
     """Verify managed schema, or explicitly bootstrap disposable local SQLite."""
     if not settings.LOCAL_DB_BOOTSTRAP:
@@ -157,11 +122,5 @@ def init_db() -> None:
 
     # 2. Add new columns to existing tables (idempotent ALTER TABLE)
     _run_column_migrations()
-
-    # 3. Mock portfolio seeding intentionally disabled.
-    #    _seed_mock_portfolio() previously created a source="mock" Portfolio row
-    #    on fresh installs, which interfered with the data-mode routing logic
-    #    (GET /portfolio returned 0 holdings while the portfolio selector showed
-    #    a "Demo Portfolio" entry).  The function body is kept for reference.
 
     logger.info("Local database bootstrap complete")

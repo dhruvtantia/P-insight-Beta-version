@@ -147,8 +147,7 @@ async def get_upload_status(
 # These routes replace the slow inline-enrichment pattern with a two-phase
 # approach: base persist (fast, < 2 s) + background enrichment (async).
 #
-# The legacy /parse and /confirm routes above remain completely unchanged for
-# backward compatibility.
+# The legacy /parse and /confirm response contracts remain unchanged.
 #
 # New routes:
 #   POST /upload/v2/confirm          — fast import; enrichment fires in background

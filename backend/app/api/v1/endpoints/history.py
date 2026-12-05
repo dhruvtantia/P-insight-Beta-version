@@ -301,6 +301,7 @@ async def get_benchmark_history(
 async def get_holdings_status(
     portfolio_id: int,
     db: DbSession,
+    user_id: CurrentUserId = None,
 ) -> HoldingsStatusResponse:
     """
     Returns enrichment status for every holding in the portfolio.
@@ -317,18 +318,17 @@ async def get_holdings_status(
       fundamentals_status: fetched | unavailable | pending
       peers_status:        found | none | pending
     """
-    from app.models.portfolio import Portfolio, Holding
+    from app.models.portfolio import Portfolio
+    from app.services.portfolio_service import PortfolioReadService
 
     # Verify portfolio exists
     portfolio = db.query(Portfolio).filter(Portfolio.id == portfolio_id).first()
     if portfolio is None:
         raise HTTPException(status_code=404, detail=f"Portfolio {portfolio_id} not found")
 
-    holdings = (
-        db.query(Holding)
-        .filter(Holding.portfolio_id == portfolio_id)
-        .order_by(Holding.ticker)
-        .all()
+    holdings = sorted(
+        PortfolioReadService(db, user_id=user_id).get_portfolio_holdings(portfolio_id),
+        key=lambda holding: holding.ticker,
     )
 
     holding_statuses: list[HoldingStatus] = []
@@ -597,6 +597,7 @@ async def get_canonical_history_daily(
 async def get_holdings_since_purchase(
     portfolio_id: int,
     db: DbSession,
+    user_id: CurrentUserId = None,
 ) -> SincePurchaseResponse:
     """
     Returns per-holding P&L computed from average_cost × quantity vs
@@ -611,17 +612,16 @@ async def get_holdings_since_purchase(
     This powers the "Since Purchase" panel on the Changes page and answers
     the question: "How am I doing vs what I paid?"
     """
-    from app.models.portfolio import Holding, Portfolio
+    from app.models.portfolio import Portfolio
+    from app.services.portfolio_service import PortfolioReadService
 
     portfolio = db.query(Portfolio).filter(Portfolio.id == portfolio_id).first()
     if portfolio is None:
         raise HTTPException(status_code=404, detail=f"Portfolio {portfolio_id} not found")
 
-    holdings_db = (
-        db.query(Holding)
-        .filter(Holding.portfolio_id == portfolio_id)
-        .order_by(Holding.ticker)
-        .all()
+    holdings_db = sorted(
+        PortfolioReadService(db, user_id=user_id).get_portfolio_holdings(portfolio_id),
+        key=lambda holding: holding.ticker,
     )
 
     result_holdings: list[SincePurchaseHolding] = []

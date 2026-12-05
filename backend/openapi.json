@@ -2586,6 +2586,64 @@
         }
       }
     },
+    "/api/v1/portfolios/{portfolio_id}/revisions/active": {
+      "get": {
+        "tags": [
+          "Portfolios"
+        ],
+        "summary": "Read the active accepted portfolio revision",
+        "operationId": "get_active_revision_api_v1_portfolios__portfolio_id__revisions_active_get",
+        "parameters": [
+          {
+            "name": "portfolio_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Portfolio Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActiveRevisionResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/portfolios/{portfolio_id}/activate": {
       "post": {
         "tags": [
@@ -4308,6 +4366,44 @@
         ],
         "title": "ActivateResponse"
       },
+      "ActiveRevisionResponse": {
+        "properties": {
+          "portfolio_id": {
+            "type": "integer",
+            "title": "Portfolio Id"
+          },
+          "revision_id": {
+            "type": "integer",
+            "title": "Revision Id"
+          },
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "accepted_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Accepted At"
+          },
+          "holdings": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Holdings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "portfolio_id",
+          "revision_id",
+          "number",
+          "accepted_at",
+          "holdings"
+        ],
+        "title": "ActiveRevisionResponse"
+      },
       "AdvisorQueryRequest": {
         "properties": {
           "query": {
@@ -4452,7 +4548,7 @@
           "source": {
             "type": "string",
             "title": "Source",
-            "default": "mock"
+            "default": "unknown"
           }
         },
         "type": "object",
@@ -5654,7 +5750,7 @@
           "source": {
             "type": "string",
             "title": "Source",
-            "default": "mock"
+            "default": "unknown"
           },
           "error": {
             "anyOf": [
@@ -5853,7 +5949,7 @@
           "name"
         ],
         "title": "FinancialRatioResponse",
-        "description": "Full fundamentals response for a single holding.\nNull fields indicate the metric is not applicable or not available\nfor that business type (e.g. banks do not have meaningful D/E or operating margin).\n\nPhase 1: Populated from mock_data/portfolio.json.\nPhase 2: Fetched from yfinance / Financial Modeling Prep API."
+        "description": "Full fundamentals response for a single holding.\nNull fields indicate the metric is not applicable or not available\nfor that business type (e.g. banks do not have meaningful D/E or operating margin)."
       },
       "FinancialRatiosResponse": {
         "properties": {
@@ -7855,6 +7951,11 @@
             ],
             "title": "Portfolio Name"
           },
+          "data_classification": {
+            "type": "string",
+            "title": "Data Classification",
+            "default": "unknown"
+          },
           "as_of": {
             "type": "string",
             "title": "As Of"
@@ -8051,8 +8152,8 @@
           },
           "source": {
             "type": "string",
+            "const": "manual",
             "title": "Source",
-            "description": "manual | mock",
             "default": "manual"
           },
           "description": {
@@ -8381,6 +8482,16 @@
             "type": "string",
             "title": "Source"
           },
+          "data_classification": {
+            "type": "string",
+            "enum": [
+              "synthetic",
+              "user_supplied",
+              "broker_reported",
+              "unknown"
+            ],
+            "title": "Data Classification"
+          },
           "is_active": {
             "type": "boolean",
             "title": "Is Active"
@@ -8464,6 +8575,7 @@
           "id",
           "name",
           "source",
+          "data_classification",
           "is_active",
           "created_at",
           "updated_at",
@@ -8713,7 +8825,7 @@
           "data_source": {
             "type": "string",
             "title": "Data Source",
-            "default": "mock"
+            "default": "unknown"
           }
         },
         "type": "object",

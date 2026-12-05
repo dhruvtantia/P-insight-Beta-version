@@ -914,6 +914,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/portfolios/{portfolio_id}/revisions/active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the active accepted portfolio revision */
+        get: operations["get_active_revision_api_v1_portfolios__portfolio_id__revisions_active_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/portfolios/{portfolio_id}/activate": {
         parameters: {
             query?: never;
@@ -1584,6 +1601,24 @@ export interface components {
             /** Previously Active */
             previously_active?: number | null;
         };
+        /** ActiveRevisionResponse */
+        ActiveRevisionResponse: {
+            /** Portfolio Id */
+            portfolio_id: number;
+            /** Revision Id */
+            revision_id: number;
+            /** Number */
+            number: number;
+            /**
+             * Accepted At
+             * Format: date-time
+             */
+            accepted_at: string;
+            /** Holdings */
+            holdings: {
+                [key: string]: unknown;
+            }[];
+        };
         /**
          * AdvisorQueryRequest
          * @description Body for POST /advisor/ask
@@ -1655,7 +1690,7 @@ export interface components {
             max_drawdown?: number | null;
             /**
              * Source
-             * @default mock
+             * @default unknown
              */
             source: string;
         };
@@ -2082,9 +2117,6 @@ export interface components {
          * @description Full fundamentals response for a single holding.
          *     Null fields indicate the metric is not applicable or not available
          *     for that business type (e.g. banks do not have meaningful D/E or operating margin).
-         *
-         *     Phase 1: Populated from mock_data/portfolio.json.
-         *     Phase 2: Fetched from yfinance / Financial Modeling Prep API.
          */
         FinancialRatioResponse: {
             /** Ticker */
@@ -2097,7 +2129,7 @@ export interface components {
             industry?: string | null;
             /**
              * Source
-             * @default mock
+             * @default unknown
              */
             source: string;
             /**
@@ -2937,6 +2969,11 @@ export interface components {
             portfolio_id?: number | null;
             /** Portfolio Name */
             portfolio_name?: string | null;
+            /**
+             * Data Classification
+             * @default unknown
+             */
+            data_classification: string;
             /** As Of */
             as_of: string;
             /**
@@ -3020,10 +3057,10 @@ export interface components {
             name: string;
             /**
              * Source
-             * @description manual | mock
              * @default manual
+             * @constant
              */
-            source: string;
+            source: "manual";
             /** Description */
             description?: string | null;
         };
@@ -3158,6 +3195,11 @@ export interface components {
             name: string;
             /** Source */
             source: string;
+            /**
+             * Data Classification
+             * @enum {string}
+             */
+            data_classification: "synthetic" | "user_supplied" | "broker_reported" | "unknown";
             /** Is Active */
             is_active: boolean;
             /** Description */
@@ -3307,7 +3349,7 @@ export interface components {
             top_sector?: string | null;
             /**
              * Data Source
-             * @default mock
+             * @default unknown
              */
             data_source: string;
         };
@@ -5418,6 +5460,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeleteResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_active_revision_api_v1_portfolios__portfolio_id__revisions_active_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                portfolio_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActiveRevisionResponse"];
                 };
             };
             /** @description Validation Error */

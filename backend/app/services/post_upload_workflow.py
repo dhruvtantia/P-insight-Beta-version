@@ -31,6 +31,8 @@ class UploadCompleted:
     holdings:     Sequence[HoldingBase]
     filename:     str
     source:       Literal["uploaded"] = "uploaded"
+    user_id:      int | None = None
+    revision_id:  int | None = None
 
 
 class PostUploadWorkflow:
@@ -80,11 +82,16 @@ class PostUploadWorkflow:
 
     def _schedule_background_enrichment(self, event: UploadCompleted) -> None:
         try:
+            revision_context = (
+                {"expected_user_id": event.user_id, "expected_revision_id": event.revision_id}
+                if event.revision_id is not None else {}
+            )
             self.background_tasks.add_task(
                 self.enrichment_task,
                 event.portfolio_id,
                 list(event.holdings),
                 self.db_factory,
+                **revision_context,
             )
             logger.info(
                 "Scheduled post-upload enrichment for portfolio_id=%s (%d holdings)",

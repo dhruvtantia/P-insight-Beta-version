@@ -5,14 +5,14 @@ import type { DataModeConfig } from '@/types'
 export const DATA_MODES: DataModeConfig[] = [
   {
     value: 'uploaded',
-    label: 'Uploaded Portfolio',
-    description: 'Use your uploaded Excel or CSV file',
+    label: 'My Portfolio',
+    description: 'Use the active portfolio in this account',
     enabled: true,
   },
   {
     value: 'live',
-    label: 'Live API Data',
-    description: 'Real-time market data via Yahoo Finance (yfinance)',
+    label: 'Market Data',
+    description: 'Market data from the configured provider',
     enabled: true,
     badge: 'Beta',
   },

@@ -53,18 +53,22 @@ class UploadedPortfolioProvider(BaseDataProvider):
             logger.error("UploadedPortfolioProvider.get_holdings() called without a db session")
             raise RuntimeError("UploadedPortfolioProvider requires a database session")
 
-        from app.models.portfolio import Portfolio
+        from app.models.portfolio import Holding, Portfolio
 
         query = self._db.query(Portfolio)
         if self._user_id is not None:
             query = query.filter(Portfolio.user_id == self._user_id)
         if self._portfolio_id is not None:
-            active = query.filter(Portfolio.id == self._portfolio_id).populate_existing().first()
+            active = query.filter(Portfolio.id == self._portfolio_id).with_for_update(read=True).populate_existing().first()
         else:
-            active = query.filter(Portfolio.is_active.is_(True)).populate_existing().first()
+            active = query.filter(Portfolio.is_active.is_(True)).with_for_update(read=True).populate_existing().first()
         if active is None:
             return []
 
+        from app.services.revision_service import verify_active_projection
+
+        visible_holdings = self._db.query(Holding).filter(Holding.portfolio_id == active.id).all()
+        verify_active_projection(self._db, active, visible_holdings)
         self._computation_scope = PortfolioComputationScope.from_portfolio(self._user_id, active)
 
         return [
@@ -91,7 +95,7 @@ class UploadedPortfolioProvider(BaseDataProvider):
                 fundamentals_status=getattr(h, "fundamentals_status", None),
                 enrichment_status=getattr(h, "enrichment_status", None),
             )
-            for h in active.holdings
+            for h in visible_holdings
         ]
 
     async def get_price_history(

@@ -10,7 +10,7 @@
 'use client'
 
 import React from 'react'
-import { Upload, Database, Briefcase, Bot, RefreshCw } from 'lucide-react'
+import { Upload, Database, Briefcase, Bot, RefreshCw, HelpCircle, Radio } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { PortfolioMeta } from '@/types'
 
@@ -60,9 +60,16 @@ const SOURCE_CONFIG: Record<PortfolioSource, SourceConfig> = {
     border:   'border-emerald-200',
     dotColor: 'bg-emerald-500',
   },
+  live: {
+    label: 'Live', icon: Radio, bg: 'bg-emerald-50', text: 'text-emerald-700',
+    border: 'border-emerald-200', dotColor: 'bg-emerald-500',
+  },
 }
 
-const FALLBACK: SourceConfig = SOURCE_CONFIG.mock
+const FALLBACK: SourceConfig = {
+  label: 'Unknown', icon: HelpCircle, bg: 'bg-slate-100', text: 'text-slate-600',
+  border: 'border-slate-200', dotColor: 'bg-slate-400',
+}
 
 // ─── Component ────────────────────────────────────────────────────────────────
 

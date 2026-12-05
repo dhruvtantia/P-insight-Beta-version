@@ -76,6 +76,7 @@ def set_history_build_status(
     benchmark_rows: int = 0,
     error: Optional[str] = None,
     note: Optional[str] = None,
+    revision_id: int | None = None,
 ) -> None:
     """
     Update the in-memory build status for a portfolio.
@@ -89,6 +90,7 @@ def set_history_build_status(
         benchmark_rows=benchmark_rows,
         error=public_reason(error, FailureReason.HISTORY_FAILED),
         note=note,
+        revision_id=revision_id,
     )
 
 
@@ -121,6 +123,9 @@ def build_and_store_portfolio_history(
     db_factory,                     # callable → Session  (e.g. SessionLocal)
     window: str = "1y",
     benchmark: str = _DEFAULT_BENCHMARK,
+    *,
+    expected_user_id: int | None = None,
+    expected_revision_id: int | None = None,
 ) -> dict:
     """
     Background task: fetch 1-year historical prices, compute daily portfolio value,
@@ -134,22 +139,35 @@ def build_and_store_portfolio_history(
 
     Returns a summary dict {rows_written, benchmark_rows, error, note}.
     """
+    if expected_revision_id is not None:
+        from app.services.revision_service import lock_current_import
+
+        check_db = db_factory()
+        try:
+            if not lock_current_import(
+                check_db, portfolio_id=portfolio_id, user_id=expected_user_id,
+                revision_id=expected_revision_id,
+            ):
+                return {"rows_written": 0, "benchmark_rows": 0,
+                        "error": "superseded", "note": None}
+        finally:
+            check_db.close()
     # Mark as 'building' — replaces the 'pending' set by upload.py
-    set_history_build_status(portfolio_id, "building")
+    set_history_build_status(portfolio_id, "building", revision_id=expected_revision_id)
 
     try:
         import yfinance as yf
         import pandas as pd
     except ImportError:
         logger.warning("yfinance not installed — skipping portfolio history build")
-        set_history_build_status(portfolio_id, "failed", error="yfinance not available")
+        set_history_build_status(portfolio_id, "failed", error="yfinance not available", revision_id=expected_revision_id)
         return {"rows_written": 0, "benchmark_rows": 0, "error": "yfinance not available"}
 
     tickers = [h.ticker for h in holdings]
     quantities: dict[str, float] = {h.ticker: h.quantity for h in holdings}
 
     if not tickers:
-        set_history_build_status(portfolio_id, "failed", error="no tickers")
+        set_history_build_status(portfolio_id, "failed", error="no tickers", revision_id=expected_revision_id)
         return {"rows_written": 0, "benchmark_rows": 0, "error": "no tickers", "note": None}
 
     logger.info(
@@ -171,7 +189,7 @@ def build_and_store_portfolio_history(
 
         if raw is None or (hasattr(raw, 'empty') and raw.empty):
             logger.warning("yfinance returned empty DataFrame (portfolio_id=%s)", portfolio_id)
-            set_history_build_status(portfolio_id, "failed", error="empty yfinance response")
+            set_history_build_status(portfolio_id, "failed", error="empty yfinance response", revision_id=expected_revision_id)
             return {"rows_written": 0, "benchmark_rows": 0, "error": "empty yfinance response", "note": None}
 
         import pandas as pd  # ensure available after try block
@@ -184,7 +202,7 @@ def build_and_store_portfolio_history(
 
         if not closes:
             logger.warning("Could not extract any close prices (portfolio_id=%s)", portfolio_id)
-            set_history_build_status(portfolio_id, "failed", error="no close prices extracted")
+            set_history_build_status(portfolio_id, "failed", error="no close prices extracted", revision_id=expected_revision_id)
             return {"rows_written": 0, "benchmark_rows": 0, "error": "no close prices extracted", "note": None}
 
         # ── 3. Compute daily portfolio value ───────────────────────────────────
@@ -196,7 +214,7 @@ def build_and_store_portfolio_history(
                 "Got closes for: %s. Expected: %s",
                 portfolio_id, list(closes.keys()), tickers,
             )
-            set_history_build_status(portfolio_id, "failed", error="no holding price data")
+            set_history_build_status(portfolio_id, "failed", error="no holding price data", revision_id=expected_revision_id)
             return {"rows_written": 0, "benchmark_rows": 0, "error": "no holding price data", "note": None}
 
         df_closes = pd.DataFrame(holding_closes)
@@ -205,7 +223,7 @@ def build_and_store_portfolio_history(
         qty_series = pd.Series(quantities)
         common = df_closes.columns.intersection(qty_series.index)
         if len(common) == 0:
-            set_history_build_status(portfolio_id, "failed", error="ticker mismatch after download")
+            set_history_build_status(portfolio_id, "failed", error="ticker mismatch after download", revision_id=expected_revision_id)
             return {"rows_written": 0, "benchmark_rows": 0, "error": "ticker mismatch after download", "note": None}
 
         daily_values: pd.Series = (df_closes[common] * qty_series[common]).sum(axis=1)
@@ -218,6 +236,15 @@ def build_and_store_portfolio_history(
         rows_written = 0
         benchmark_rows = 0
         try:
+            if expected_revision_id is not None:
+                from app.services.revision_service import lock_current_import
+
+                if not lock_current_import(
+                    db, portfolio_id=portfolio_id, user_id=expected_user_id,
+                    revision_id=expected_revision_id,
+                ):
+                    return {"rows_written": 0, "benchmark_rows": 0,
+                            "error": "superseded", "note": None}
             # Wipe old data for this portfolio (fresh recompute on re-upload)
             db.query(PortfolioHistory).filter(
                 PortfolioHistory.portfolio_id == portfolio_id
@@ -296,6 +323,7 @@ def build_and_store_portfolio_history(
             rows_written=rows_written,
             benchmark_rows=benchmark_rows,
             note=note,
+            revision_id=expected_revision_id,
         )
         return {
             "rows_written": rows_written,
@@ -309,7 +337,10 @@ def build_and_store_portfolio_history(
             "Failed to build portfolio history (portfolio_id=%s): %s",
             portfolio_id, exc, exc_info=True,
         )
-        set_history_build_status(portfolio_id, "failed", error=FailureReason.HISTORY_FAILED.value)
+        set_history_build_status(
+            portfolio_id, "failed", error=FailureReason.HISTORY_FAILED.value,
+            revision_id=expected_revision_id,
+        )
         return {"rows_written": 0, "benchmark_rows": 0, "error": FailureReason.HISTORY_FAILED.value, "note": None}
 
 
