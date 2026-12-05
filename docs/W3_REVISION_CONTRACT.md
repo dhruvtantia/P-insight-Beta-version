@@ -56,8 +56,15 @@ jobs, stages, outbox dispatch, retry and restart recovery.
 ## Legacy Backfill
 
 Run `python -m app.commands.backfill_portfolio_revisions` from `backend/` to inspect
-eligible counts. To write, rerun with `--apply --expected-count N`, where `N`
-matches the dry-run result. Each portfolio commits independently; a failed
+eligible counts. Add `--audit` for a read-only JSON report containing only
+eligible, ownerless, inconsistent and projection-mismatch portfolio IDs; it
+never prints holdings or owner details. Before writing, pause all portfolio
+writes, run `--audit`, review every ownerless and inconsistent ID, and resolve
+all projection mismatches. To write, rerun with `--apply --expected-count N`,
+where `N` matches the audited eligible count. If ownerless rows were reviewed
+and must remain untouched, add `--ack-ownerless`; without it application stops.
+The command also stops if an existing revision disagrees with visible holdings.
+Each portfolio commits independently; a failed
 portfolio stops the command and can be retried after investigation. Only owned
 portfolios with holdings and no existing revision are eligible. Ownerless rows
 are left untouched for explicit ownership review, and portfolios with revisions
@@ -70,6 +77,12 @@ and ownerless rows first. The live-data backfill has not been run. A disposable
 PostgreSQL proof migrated, seeded
 two synthetic portfolios, backfilled both, retained two legacy holdings, and
 reported zero eligible portfolios on a second dry run.
+
+A separate disposable PostgreSQL rehearsal of the read-only audit found one
+eligible and one ownerless synthetic portfolio. Application without
+`--ack-ownerless` stopped without changing either; application with the flag
+backfilled only the eligible owned portfolio. The project and volume were
+removed. This is not evidence about the actual local portfolio database.
 
 A second disposable PostgreSQL proof accepted an authenticated upload,
 refreshed it to revision 2, verified the visible holdings, deleted the
@@ -86,7 +99,45 @@ rollback, slow-broker supersession, main-read mismatch rejection, legacy upload
 patch supersession, and history supersession. A disposable PostgreSQL proof
 verified that refresh waits for a current-revision row lock and then publishes
 matching revision and visible holdings; its project and volume were removed.
-W3 remains open until actual-data
-backfill is reviewed and performed under a write pause, the job/stage/outbox
-contract is settled, and final exact-head checks and review pass. No merge or
+W3 remains open until actual-data backfill is reviewed and performed under a
+write pause, and final exact-head checks and review pass. No merge or
 deployment is implied by passing local tests.
+
+## W5 Durable-Work Handoff
+
+This section fixes the cross-module contract; it does not claim the W5 schema,
+queue, dispatcher or worker exists. W5 owns implementation and failure tests.
+
+- One import job belongs to exactly one accepted revision and records non-null
+  owner, portfolio and revision IDs. The unique revision ID prevents duplicate
+  jobs when a confirm command is retried. A stage belongs to one job and has a
+  unique `(job_id, stage_name)` identity. An outbox event belongs to one job and
+  has a unique `(job_id, event_type, version)` identity.
+- Stage names are `parse`, `accept`, `enrich`, `price`, `fundamentals`, `peers`,
+  `history` and `quant`. `parse` and `accept` are recorded as succeeded in the
+  acceptance transaction after W4 defines the canonical confirm command;
+  independent later stages start queued. Unsupported optional stages must be
+  explicitly skipped, never silently reported as succeeded.
+- Job states are `queued`, `running`, `succeeded`, `partial`, `failed`,
+  `cancelled` and `superseded`. Stage states add `retrying` and `skipped`.
+  Terminal states cannot return to running. A job is succeeded only when all
+  required stages succeed; partial means at least one required stage failed or
+  produced incomplete data while useful results remain.
+- Revision acceptance, visible holding replacement, job, stage rows and the
+  pending outbox event commit together. Failure before commit leaves all five
+  absent for the new revision. The event payload contains IDs and a schema
+  version, never file bytes, holdings, credentials or provider responses.
+- The dispatcher may deliver an event more than once. Worker claims require an
+  expiring lease token, heartbeat, attempt count, bounded backoff and max
+  attempts. Network calls happen outside a portfolio-row transaction. Before
+  publishing each result, the worker locks the portfolio and verifies owner,
+  active revision, job state and lease token in the same transaction as its
+  write. A newer accepted revision supersedes the older job and blocks old
+  results. Stage output is idempotent by revision, stage and source identity.
+- Owner-scoped status reads return job/revision IDs, stage states, attempt counts,
+  timestamps and sanitized reason codes. Existing upload/history progress
+  endpoints can adapt to this read model; process-local status is not truth.
+  Private data and processing must satisfy the India-only residency boundary.
+- W5 must prove commit-before-dispatch crash replay, worker death during each
+  stage, duplicate delivery, lease expiry, owner isolation, supersession and
+  restart recovery before replacing `BackgroundTasks` or claiming durability.

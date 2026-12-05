@@ -34,7 +34,7 @@ from app.services.portfolio_service import PortfolioReadService
 from app.data_providers.uploaded_provider import UploadedPortfolioProvider
 from app.services.history_service import build_and_store_portfolio_history
 from app.services import upload_confirm_service
-from app.commands.backfill_portfolio_revisions import inventory, main as backfill_main
+from app.commands.backfill_portfolio_revisions import audit, inventory, main as backfill_main
 
 
 def holding(ticker):
@@ -260,6 +260,72 @@ def test_backfill_inventory_excludes_ownerless_and_existing_revisions():
         assert eligible == []
         assert skipped_ownerless == 1
         assert inconsistent == 0
+
+
+def test_backfill_audit_identifies_ownerless_inconsistent_and_projection_drift():
+    user_id, _, portfolio_id, _ = setup_portfolios()
+    with SessionLocal.begin() as db:
+        ownerless = Portfolio(name="Ownerless", source="uploaded")
+        inconsistent = Portfolio(user_id=user_id, name="Inconsistent", source="uploaded")
+        empty_inconsistent = Portfolio(user_id=user_id, name="Empty inconsistent", source="uploaded")
+        db.add_all([ownerless, inconsistent, empty_inconsistent])
+        db.flush()
+        ownerless_id, inconsistent_id = ownerless.id, inconsistent.id
+        empty_inconsistent_id = empty_inconsistent.id
+        for candidate_id in (portfolio_id, ownerless_id, inconsistent_id):
+            db.add(Holding(
+                portfolio_id=candidate_id, ticker="OLD", name="OLD",
+                quantity=1, average_cost=100,
+            ))
+    with SessionLocal.begin() as db:
+        accept(db, user_id, portfolio_id, 1, "OLD")
+        accept(db, user_id, inconsistent_id, 2, "OLD")
+        accept(db, user_id, empty_inconsistent_id, 3, "OLD")
+        db.get(Portfolio, inconsistent_id).active_revision_id = None
+        db.get(Portfolio, empty_inconsistent_id).active_revision_id = None
+        db.scalar(select(Holding).where(Holding.portfolio_id == portfolio_id)).quantity = 2
+    with SessionLocal() as db:
+        report = audit(db)
+        assert report["eligible_ids"] == []
+        assert report["ownerless_ids"] == [ownerless_id]
+        assert report["inconsistent_ids"] == [inconsistent_id, empty_inconsistent_id]
+        assert report["projection_mismatch_ids"] == [portfolio_id]
+
+
+def test_backfill_requires_explicit_review_of_ownerless_rows(monkeypatch, capsys):
+    user_id, _, portfolio_id, _ = setup_portfolios()
+    with SessionLocal.begin() as db:
+        ownerless = Portfolio(name="Ownerless", source="uploaded")
+        db.add(ownerless)
+        db.flush()
+        ownerless_id = ownerless.id
+        for candidate_id in (portfolio_id, ownerless_id):
+            db.add(Holding(
+                portfolio_id=candidate_id, ticker="OLD", name="OLD",
+                quantity=1, average_cost=100,
+            ))
+    monkeypatch.setattr(sys, "argv", ["backfill_portfolio_revisions", "--audit"])
+    backfill_main()
+    assert json.loads(capsys.readouterr().out.splitlines()[-2]) == {
+        "eligible_ids": [portfolio_id], "ownerless_ids": [ownerless_id],
+        "inconsistent_ids": [], "projection_mismatch_ids": [],
+    }
+    monkeypatch.setattr(sys, "argv", [
+        "backfill_portfolio_revisions", "--apply", "--expected-count", "1",
+    ])
+    with pytest.raises(SystemExit):
+        backfill_main()
+    with SessionLocal() as db:
+        assert db.get(Portfolio, portfolio_id).active_revision_id is None
+        assert db.get(Portfolio, ownerless_id).active_revision_id is None
+    monkeypatch.setattr(sys, "argv", [
+        "backfill_portfolio_revisions", "--apply", "--expected-count", "1",
+        "--ack-ownerless",
+    ])
+    backfill_main()
+    with SessionLocal() as db:
+        assert RevisionService(db, user_id=user_id).get_active(portfolio_id=portfolio_id)
+        assert db.get(Portfolio, ownerless_id).active_revision_id is None
 
 
 def test_active_revision_route_is_owner_scoped(client):
