@@ -221,6 +221,10 @@ class BrokerService:
                 "portfolio_id": portfolio_id,
                 "holdings": [holding.model_dump(mode="json") for holding in sync_result.holdings],
             }, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+            row.connection_state = "connected"
+            row.last_sync_at     = now
+            row.sync_error       = None
+            row.updated_at       = now
             mgr = PortfolioManagerService(self.db, user_id=self.user_id)
             _p, pre_id, post_id = mgr.refresh_portfolio(
                 portfolio_id = portfolio_id,
@@ -231,12 +235,6 @@ class BrokerService:
                 expected_revision_id = expected_revision_id,
                 check_expected_revision = True,
             )
-
-            row.connection_state = "connected"
-            row.last_sync_at     = now
-            row.sync_error       = None
-            row.updated_at       = now
-            self.db.commit()
 
             return SyncResponse(
                 success          = True,

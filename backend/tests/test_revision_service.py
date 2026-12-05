@@ -422,6 +422,11 @@ def test_authenticated_broker_sync_records_a_revision_and_source_evidence(monkey
             portfolio_id=portfolio_id, revision_id=revision.id,
         )[0].payload["ticker"] == "NEW"
         assert db.scalars(select(Holding).where(Holding.portfolio_id == portfolio_id)).one().ticker == "NEW"
+        connection = db.scalar(select(BrokerConnection).where(
+            BrokerConnection.portfolio_id == portfolio_id,
+        ))
+        assert connection.connection_state == "connected"
+        assert connection.last_sync_at is not None
 
 
 def test_failed_authenticated_broker_sync_rolls_back_holdings_and_revision(monkeypatch):
