@@ -39,6 +39,7 @@ from pathlib import Path
 from typing import Optional
 
 from fastapi import BackgroundTasks
+from app.core.config import settings
 from app.core.public_errors import FailureReason
 
 from app.data_providers.file_provider import UPLOADS_PATH
@@ -259,6 +260,8 @@ async def pre_warm_uploaded_quant_cache(
     running. To avoid warming the shared "uploaded" quant cache with stale
     holdings, skip the job if this portfolio is no longer active.
     """
+    if not settings.LIVE_API_ENABLED:
+        return
     db = db_factory()
     try:
         from app.analytics.quant_service import pre_warm_cache
@@ -372,7 +375,7 @@ async def run_background_enrichment(
             YFINANCE_AVAILABLE as _YF_OK,
             _fetch_live_prices_batch,
         )
-        if _YF_OK:
+        if settings.LIVE_API_ENABLED and _YF_OK:
             ticker_list = [h.ticker for h in enriched_holdings]
             try:
                 prices = await asyncio.wait_for(
@@ -389,6 +392,8 @@ async def run_background_enrichment(
                     "proceeding without live prices", portfolio_id,
                 )
                 price_failure_reason = "live price fetch timed out after 25s"
+        elif not settings.LIVE_API_ENABLED:
+            price_failure_reason = FailureReason.MARKET_DISABLED.value
         else:
             price_failure_reason = "yfinance is not installed"
     except ImportError:
@@ -413,6 +418,7 @@ async def run_background_enrichment(
                 requested_tickers=[h.ticker for h in enriched_holdings],
                 prices=prices,
                 failure_reason=price_failure_reason,
+                provider_attempted=settings.LIVE_API_ENABLED,
             )
         finally:
             db.close()

@@ -45,6 +45,7 @@ from typing import TYPE_CHECKING, Optional
 
 from sqlalchemy import func
 from app.core.public_errors import FailureReason, public_reason
+from app.core.config import settings
 from sqlalchemy.orm import Session
 from app.services.cache_service import HistoryBuildStatusStore
 
@@ -152,6 +153,13 @@ def build_and_store_portfolio_history(
                         "error": "superseded", "note": None}
         finally:
             check_db.close()
+    if not settings.LIVE_API_ENABLED:
+        set_history_build_status(
+            portfolio_id, "failed", error=FailureReason.MARKET_DISABLED.value,
+            revision_id=expected_revision_id,
+        )
+        return {"rows_written": 0, "benchmark_rows": 0,
+                "error": FailureReason.MARKET_DISABLED.value, "note": None}
     # Mark as 'building' — replaces the 'pending' set by upload.py
     set_history_build_status(portfolio_id, "building", revision_id=expected_revision_id)
 

@@ -30,6 +30,7 @@ import logging
 from dataclasses import dataclass, field
 from typing import Optional
 from app.core.public_errors import FailureReason, public_reason
+from app.core.config import settings
 
 from app.schemas.portfolio import HoldingBase
 
@@ -785,14 +786,17 @@ def enrich_holdings(
     # Holdings that don't need enrichment still get a "from_file" record
     for i, h in enumerate(holdings):
         if (i, h) not in [(ni, nh) for ni, nh in needs_enrichment]:
-            records.append(EnrichmentRecord(
+            rec = EnrichmentRecord(
                 ticker=h.ticker,
                 normalized_ticker=h.ticker,
                 sector_status="from_file" if h.sector else "unknown",
                 name_status="from_file" if (h.name and h.name != h.ticker) else "ticker_fallback",
                 sector_source=h.sector,
                 name_source=h.name,
-            ))
+            )
+            if not settings.LIVE_API_ENABLED:
+                rec.fundamentals_status = "unavailable"
+            records.append(rec)
 
     if not needs_enrichment:
         return holdings, records, 0, None
@@ -806,7 +810,7 @@ def enrich_holdings(
             _fund_from_cache,
             _store_fund,
         )
-        yfinance_ok = YFINANCE_AVAILABLE
+        yfinance_ok = YFINANCE_AVAILABLE and settings.LIVE_API_ENABLED
     except ImportError:
         yfinance_ok = False
         _fetch_fundamentals_single = None  # type: ignore[assignment]
@@ -916,13 +920,18 @@ def enrich_holdings(
 
                     if _store_fund and fund:
                         _store_fund(h.ticker, fund)
+                    if any(fund.get(field) is not None for field in (
+                        "pe_ratio", "forward_pe", "pb_ratio", "ev_ebitda", "peg_ratio",
+                        "market_cap", "dividend_yield", "roe", "roa", "revenue_growth",
+                        "earnings_growth", "operating_margin", "profit_margin", "debt_to_equity",
+                    )):
                         rec.fundamentals_status = "fetched"
 
             except Exception as exc:
                 logger.warning("yfinance enrichment failed for %s: %s", h.ticker, exc)
 
         # ── Step 2: FMP ───────────────────────────────────────────────────────
-        if _fetch_fmp_fundamentals and (needs_sector or needs_name or needs_industry):
+        if settings.LIVE_API_ENABLED and _fetch_fmp_fundamentals and (needs_sector or needs_name or needs_industry):
             rec.attempted_sources.append("fmp")
             try:
                 fmp = _fetch_fmp_fundamentals(h.ticker)
@@ -986,8 +995,10 @@ def enrich_holdings(
             # name = ticker is acceptable as a last resort; the holding still loads
             rec.name_status = "ticker_fallback"
 
-        # Mark fundamentals unavailable if yfinance was tried but didn't fetch
-        if rec.fundamentals_status == "pending" and "yfinance" in rec.attempted_sources:
+        # No provider observation is not a successful fundamentals fetch.
+        if rec.fundamentals_status == "pending" and (
+            "yfinance" in rec.attempted_sources or not settings.LIVE_API_ENABLED
+        ):
             rec.fundamentals_status = "unavailable"
 
         # Stamp enrichment timestamp

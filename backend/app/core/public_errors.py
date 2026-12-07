@@ -18,6 +18,7 @@ class FailureReason(str, Enum):
     PRICE_FAILED = "Live price lookup unavailable. Retry later."
     HISTORY_FAILED = "Portfolio history could not be built. Retry later."
     PROVIDER_FAILED = "Market data provider unavailable. Retry later."
+    MARKET_DISABLED = "Market data is disabled for this environment."
     PEERS_FAILED = "Peer discovery unavailable. Retry later."
     NEWS_FAILED = "News provider unavailable. Retry later."
     EVENTS_FAILED = "Corporate events provider unavailable. Retry later."

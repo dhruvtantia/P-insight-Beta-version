@@ -107,6 +107,7 @@ def persist_price_outcomes(
     requested_tickers: Iterable[str],
     prices: dict[str, float],
     failure_reason: str | None = None,
+    provider_attempted: bool = True,
 ) -> None:
     """
     Persist live-price outcomes for every holding in a portfolio.
@@ -148,9 +149,9 @@ def persist_price_outcomes(
                 holding.price_source = holding.price_source or "uploaded_csv"
             continue
 
-        holding.price_status = "provider_failed" if failure_reason else "missing"
-        holding.price_source = "yfinance"
-        holding.price_timestamp = fetched_at
+        holding.price_status = "provider_failed" if provider_attempted and failure_reason else "missing"
+        holding.price_source = "yfinance" if provider_attempted else None
+        holding.price_timestamp = fetched_at if provider_attempted else None
         holding.price_failure_reason = public_reason(failure_reason, FailureReason.PRICE_FAILED)
 
     db.commit()

@@ -16,6 +16,7 @@ import pandas as pd
 from fastapi import BackgroundTasks
 
 from app.core.public_errors import FailureReason
+from app.core.config import settings
 from app.data_providers.file_provider import UPLOADS_PATH
 from app.ingestion.column_detector import REQUIRED_FIELDS
 from app.ingestion.normalizer import normalize_to_holdings
@@ -191,6 +192,14 @@ async def _fetch_and_persist_prices(
     portfolio_id: int, holdings: list, *, expected_user_id: int | None = None,
     expected_revision_id: int | None = None,
 ) -> list:
+    if not settings.LIVE_API_ENABLED:
+        _persist_legacy_price_outcomes(
+            portfolio_id, [holding.ticker for holding in holdings], {},
+            FailureReason.MARKET_DISABLED.value,
+            provider_attempted=False,
+            expected_user_id=expected_user_id, expected_revision_id=expected_revision_id,
+        )
+        return holdings
     try:
         from app.data_providers.live_provider import (
             YFINANCE_AVAILABLE as yfinance_available,
@@ -247,7 +256,7 @@ def _persist_legacy_price_outcomes(
     ticker_list: list[str],
     prices: dict[str, float],
     failure_reason: str | None = None,
-    *, expected_user_id: int | None = None,
+    *, provider_attempted: bool = True, expected_user_id: int | None = None,
     expected_revision_id: int | None = None,
 ) -> None:
     try:
@@ -267,6 +276,7 @@ def _persist_legacy_price_outcomes(
                 requested_tickers=ticker_list,
                 prices=prices,
                 failure_reason=failure_reason,
+                provider_attempted=provider_attempted,
             )
             logger.info(
                 "Persisted price outcomes to DB: %d live prices (portfolio_id=%s)",

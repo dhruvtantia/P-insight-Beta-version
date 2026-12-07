@@ -3,6 +3,9 @@
 W3 starts from merged main `68f8282`. This document defines the revision
 boundary and its staged attachment to upload commands. W2 ownership remains required.
 Portfolio origin labels are defined separately in [DATA_PROVENANCE_CONTRACT.md](DATA_PROVENANCE_CONTRACT.md).
+With local market access disabled, upload still accepts and serves positions,
+but enrichment/price/history provider calls are skipped and missing observations
+are reported as unavailable. This does not make background work durable.
 
 ## State Transitions
 
