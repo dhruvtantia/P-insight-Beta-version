@@ -57,6 +57,16 @@ unavailable; the app must not fabricate those observations. This makes the
 three paths agree on acceptance, but full exchange/ticker resolution remains
 an open W4 business-data rule.
 
+## Preview-to-Confirm Digest Slice
+
+Preview returns SHA-256 of the original bounded upload bytes. The upload wizard
+sends that digest with V2 confirm, which rejects malformed digests with 422 and
+changed bytes with 409 before persistence. This prevents a file substitution
+between the user's review and confirmation. The digest is evidence, not an
+authentication token or idempotency key. V2 callers that omit it remain
+temporarily compatible; the eventual canonical command must require it and
+still needs a separate retry-stable idempotency key.
+
 The XLSX sheet-dimension preflight relies on workbook metadata and the
 archive's declared expanded sizes. The final dataframe shape check provides
 another guard, but malformed archive and XML edge cases still require
@@ -89,7 +99,8 @@ owner-scoped storage adapter before real-data use.
    adversarial workbook fixtures and ingress resource limits.
 2. Make preview and confirm share one canonical parser and row classifier;
    prove equivalent CSV/XLSX fixtures and bounded row-level diagnostics.
-3. Require a retry-stable confirm command ID with duplicate and conflict tests.
+3. Require the preview digest and a separate retry-stable confirm command ID
+   on the canonical path, with duplicate and conflict tests.
 4. Store original source bytes behind an owner-scoped private storage adapter.
    The obsolete shared canonical CSV write is removed. No external
    storage service is provisioned by this document.

@@ -761,7 +761,7 @@ export interface paths {
          *
          *     Accepts the file again plus the confirmed column mapping (possibly edited by the user).
          *     Normalises all rows, validates them, persists them to the database,
-         *     and saves a canonical CSV for compatibility.
+         *     and schedules enrichment.
          *
          *     The column_mapping JSON looks like:
          *       {"ticker": "Symbol", "name": "Company Name", "quantity": "Qty", ...}
@@ -1720,6 +1720,11 @@ export interface components {
              * @description JSON object: canonical_field → original_column_name
              */
             column_mapping: string;
+            /**
+             * Source Digest
+             * @description SHA-256 digest returned by /upload/parse
+             */
+            source_digest?: string | null;
         };
         /** Body_parse_upload_api_v1_upload_parse_post */
         Body_parse_upload_api_v1_upload_parse_post: {
@@ -2449,12 +2454,12 @@ export interface components {
             data_source?: string | null;
             /**
              * Price Status
-             * @description Price state: live|stale|missing|fallback_average_cost|uploaded_current_price|provider_failed|pending|unknown
+             * @description Price state: live|stale|missing|fallback_average_cost|uploaded_current_price|broker_reported|provider_failed|pending|unknown
              */
             price_status?: string | null;
             /**
              * Price Source
-             * @description Provider/source for the current price: yfinance|uploaded_csv|db_only|average_cost|unknown
+             * @description Provider/source for the current price: yfinance|uploaded_csv|broker_reported|db_only|average_cost|unknown
              */
             price_source?: string | null;
             /**
@@ -2630,12 +2635,12 @@ export interface components {
             data_source?: string | null;
             /**
              * Price Status
-             * @description Price state: live|stale|missing|fallback_average_cost|uploaded_current_price|provider_failed|pending|unknown
+             * @description Price state: live|stale|missing|fallback_average_cost|uploaded_current_price|broker_reported|provider_failed|pending|unknown
              */
             price_status?: string | null;
             /**
              * Price Source
-             * @description Provider/source for the current price: yfinance|uploaded_csv|db_only|average_cost|unknown
+             * @description Provider/source for the current price: yfinance|uploaded_csv|broker_reported|db_only|average_cost|unknown
              */
             price_source?: string | null;
             /**
@@ -2923,6 +2928,8 @@ export interface components {
             }[];
             /** Row Count */
             row_count: number;
+            /** Source Digest */
+            source_digest: string;
             /** Missing Optional */
             missing_optional: string[];
             /** Required Fields */

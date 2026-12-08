@@ -56,6 +56,7 @@ from app.services.upload_file_utils import (
     parse_column_mapping,
     upload_filename,
     validate_column_mapping,
+    verify_preview_digest,
 )
 from app.services.revision_service import lock_current_import
 from app.ingestion.normalizer import (
@@ -554,6 +555,7 @@ async def confirm_upload_v2_file(
     column_mapping: str,
     background_tasks: BackgroundTasks,
     user_id: Optional[int],
+    source_digest: str | None = None,
     enrichment_task=run_background_enrichment,
 ) -> V2ConfirmResponse:
     """
@@ -564,6 +566,7 @@ async def confirm_upload_v2_file(
     """
     col_map = _parse_v2_column_mapping(column_mapping)
     df = load_dataframe_from_upload(filename, content)
+    verify_preview_digest(content, source_digest)
     if df.empty:
         raise UploadServiceError(422, "The uploaded file has no data rows.")
     validate_column_mapping(col_map, list(df.columns))

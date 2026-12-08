@@ -8,7 +8,7 @@ writes and has no side effects.
 from app.ingestion.column_detector import REQUIRED_FIELDS, OPTIONAL_FIELDS, detect_columns
 from app.ingestion.normalizer import missing_optional_columns, preview_rows
 from app.schemas.upload import ParseResponse
-from app.services.upload_file_utils import UploadServiceError, load_dataframe_from_upload
+from app.services.upload_file_utils import UploadServiceError, compute_source_digest, load_dataframe_from_upload
 
 
 async def parse_upload_file(filename: str | None, content: bytes) -> ParseResponse:
@@ -26,6 +26,7 @@ async def parse_upload_file(filename: str | None, content: bytes) -> ParseRespon
         high_confidence=result.confidence,
         preview_rows=preview_rows(df, result.mapping, n=6),
         row_count=len(df),
+        source_digest=compute_source_digest(content),
         missing_optional=missing_optional_columns(result.mapping),
         required_fields=sorted(REQUIRED_FIELDS),
         optional_fields=sorted(OPTIONAL_FIELDS),

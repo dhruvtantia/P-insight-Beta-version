@@ -19,6 +19,7 @@ class ParseResponse(BaseModel):
     high_confidence:  bool
     preview_rows:     list[dict]
     row_count:        int
+    source_digest:    str
     missing_optional: list[str]
     required_fields:  list[str]
     optional_fields:  list[str]

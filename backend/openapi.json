@@ -2080,7 +2080,7 @@
           "Upload"
         ],
         "summary": "Import portfolio from upload",
-        "description": "Step 2 of the upload wizard.\n\nAccepts the file again plus the confirmed column mapping (possibly edited by the user).\nNormalises all rows, validates them, persists them to the database,\nand saves a canonical CSV for compatibility.\n\nThe column_mapping JSON looks like:\n  {\"ticker\": \"Symbol\", \"name\": \"Company Name\", \"quantity\": \"Qty\", ...}",
+        "description": "Step 2 of the upload wizard.\n\nAccepts the file again plus the confirmed column mapping (possibly edited by the user).\nNormalises all rows, validates them, persists them to the database,\nand schedules enrichment.\n\nThe column_mapping JSON looks like:\n  {\"ticker\": \"Symbol\", \"name\": \"Company Name\", \"quantity\": \"Qty\", ...}",
         "operationId": "confirm_upload_api_v1_upload_confirm_post",
         "parameters": [
           {
@@ -4608,6 +4608,18 @@
             "type": "string",
             "title": "Column Mapping",
             "description": "JSON object: canonical_field \u2192 original_column_name"
+          },
+          "source_digest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Digest",
+            "description": "SHA-256 digest returned by /upload/parse"
           }
         },
         "type": "object",
@@ -6507,7 +6519,7 @@
               }
             ],
             "title": "Price Status",
-            "description": "Price state: live|stale|missing|fallback_average_cost|uploaded_current_price|provider_failed|pending|unknown"
+            "description": "Price state: live|stale|missing|fallback_average_cost|uploaded_current_price|broker_reported|provider_failed|pending|unknown"
           },
           "price_source": {
             "anyOf": [
@@ -6519,7 +6531,7 @@
               }
             ],
             "title": "Price Source",
-            "description": "Provider/source for the current price: yfinance|uploaded_csv|db_only|average_cost|unknown"
+            "description": "Provider/source for the current price: yfinance|uploaded_csv|broker_reported|db_only|average_cost|unknown"
           },
           "price_timestamp": {
             "anyOf": [
@@ -6959,7 +6971,7 @@
               }
             ],
             "title": "Price Status",
-            "description": "Price state: live|stale|missing|fallback_average_cost|uploaded_current_price|provider_failed|pending|unknown"
+            "description": "Price state: live|stale|missing|fallback_average_cost|uploaded_current_price|broker_reported|provider_failed|pending|unknown"
           },
           "price_source": {
             "anyOf": [
@@ -6971,7 +6983,7 @@
               }
             ],
             "title": "Price Source",
-            "description": "Provider/source for the current price: yfinance|uploaded_csv|db_only|average_cost|unknown"
+            "description": "Provider/source for the current price: yfinance|uploaded_csv|broker_reported|db_only|average_cost|unknown"
           },
           "price_timestamp": {
             "anyOf": [
@@ -7864,6 +7876,10 @@
             "type": "integer",
             "title": "Row Count"
           },
+          "source_digest": {
+            "type": "string",
+            "title": "Source Digest"
+          },
           "missing_optional": {
             "items": {
               "type": "string"
@@ -7894,6 +7910,7 @@
           "high_confidence",
           "preview_rows",
           "row_count",
+          "source_digest",
           "missing_optional",
           "required_fields",
           "optional_fields"

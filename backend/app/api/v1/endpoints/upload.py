@@ -164,6 +164,7 @@ async def confirm_upload_v2(
     column_mapping: str = Form(
         ..., description="JSON object: canonical_field → original_column_name"
     ),
+    source_digest: str | None = Form(None, description="SHA-256 digest returned by /upload/parse"),
 ) -> V2ConfirmResponse:
     """
     Upload V2 fast-path confirm.
@@ -183,6 +184,7 @@ async def confirm_upload_v2(
             filename=file.filename,
             content=await read_bounded_upload(file),
             column_mapping=column_mapping,
+            source_digest=source_digest,
             background_tasks=background_tasks,
             enrichment_task=run_background_enrichment,
             user_id=user_id,

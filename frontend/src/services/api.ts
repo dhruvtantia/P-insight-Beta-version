@@ -266,10 +266,11 @@ export const uploadApi = {
     return formFetch<T>('/api/v1/upload/parse', form)
   },
 
-  confirmV2: <T = ApiV2ConfirmResponse>(file: File, columnMapping: Record<string, string | null>) => {
+  confirmV2: <T = ApiV2ConfirmResponse>(file: File, columnMapping: Record<string, string | null>, sourceDigest: string) => {
     const form = new FormData()
     form.append('file', file)
     form.append('column_mapping', JSON.stringify(columnMapping))
+    form.append('source_digest', sourceDigest)
     return formFetch<T>('/api/v1/upload/v2/confirm', form)
   },
 

@@ -8,6 +8,8 @@ file handling, or "could not read file" error normalization.
 from __future__ import annotations
 
 import csv
+from hashlib import sha256
+import re
 import tempfile
 from io import BytesIO, StringIO
 from pathlib import Path
@@ -25,6 +27,7 @@ from app.ingestion.normalizer import read_file_as_dataframe
 
 ALLOWED_EXTENSIONS = {".csv", ".xlsx"}
 _COLUMN_MAPPING = TypeAdapter(dict[str, str | None])
+_SOURCE_DIGEST = re.compile(r"[0-9a-f]{64}\Z")
 
 
 class UploadServiceError(Exception):
@@ -62,6 +65,19 @@ def validate_column_mapping(mapping: dict[str, str | None], columns: list[str]) 
     selected_columns = [name for name in mapping.values() if name is not None]
     if len(selected_columns) != len(set(selected_columns)):
         raise UploadServiceError(422, "A file column cannot be mapped to more than one field.")
+
+
+def compute_source_digest(content: bytes) -> str:
+    return sha256(content).hexdigest()
+
+
+def verify_preview_digest(content: bytes, digest: str | None) -> None:
+    if digest is None:
+        return  # Legacy clients remain compatible until the canonical command is required.
+    if not _SOURCE_DIGEST.fullmatch(digest):
+        raise UploadServiceError(422, "Invalid source digest.")
+    if compute_source_digest(content) != digest:
+        raise UploadServiceError(409, "The file changed after preview. Parse it again before confirming.")
 
 
 def upload_filename(filename: str | None) -> str:
