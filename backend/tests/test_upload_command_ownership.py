@@ -35,7 +35,6 @@ MAPPING = json.dumps({field: field for field in [
 
 @pytest.fixture
 def upload_accounts(monkeypatch, tmp_path):
-    import app.api.v1.endpoints.portfolio as portfolio_endpoint
     import app.api.v1.endpoints.upload as upload_endpoint
 
     async def no_background(*args, **kwargs):
@@ -45,7 +44,6 @@ def upload_accounts(monkeypatch, tmp_path):
         return holdings
 
     monkeypatch.setattr(upload_endpoint, "UPLOADS_PATH", tmp_path)
-    monkeypatch.setattr(portfolio_endpoint, "UPLOADS_PATH", tmp_path)
     monkeypatch.setattr(upload_endpoint, "run_background_enrichment", no_background)
     monkeypatch.setattr(upload_confirm_service, "enrich_holdings", lambda rows: (rows, [], 0, None))
     monkeypatch.setattr(upload_confirm_service, "_fetch_and_persist_prices", unchanged_prices)

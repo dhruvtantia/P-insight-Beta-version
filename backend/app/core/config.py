@@ -12,7 +12,7 @@ import json
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
-from pydantic import AnyHttpUrl, TypeAdapter, field_validator, model_validator
+from pydantic import AnyHttpUrl, Field, TypeAdapter, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
@@ -140,6 +140,9 @@ class Settings(BaseSettings):
     FEATURE_AI_CHAT:        bool = False
     FEATURE_SCREENER:       bool = False
     FEATURE_LEGACY_FRONTIER: bool = False
+
+    # Cap multipart upload reads before materializing the whole request body.
+    UPLOAD_MAX_FILE_BYTES: int = Field(default=10 * 1024 * 1024, gt=0)
 
     # ─── External API Keys (all optional) ────────────────────────────────────
     ALPHA_VANTAGE_API_KEY:          str = ""

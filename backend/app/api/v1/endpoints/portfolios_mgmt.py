@@ -21,7 +21,9 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from app.core.dependencies import DbSession, CurrentUserId
 from app.services.portfolio_manager import PortfolioManagerService
 from app.services.feature_registry import feature_dependency
-from app.services.upload_file_utils import UploadServiceError, load_dataframe_from_upload, parse_column_mapping
+from app.services.upload_file_utils import (
+    UploadServiceError, load_dataframe_from_upload, parse_column_mapping, read_bounded_upload,
+)
 from app.schemas.portfolio_mgmt import (
     PortfolioMeta,
     PortfolioListResponse,
@@ -143,7 +145,7 @@ async def refresh_portfolio(
     """
     try:
         col_map = parse_column_mapping(column_mapping)
-        content = await file.read()
+        content = await read_bounded_upload(file)
         df = load_dataframe_from_upload(file.filename, content)
     except UploadServiceError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.detail)

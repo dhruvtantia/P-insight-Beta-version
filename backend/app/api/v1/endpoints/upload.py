@@ -38,7 +38,7 @@ from app.schemas.upload import ConfirmResponse, ParseResponse
 from app.schemas.upload_v2 import V2ConfirmResponse, V2StatusResponse
 from app.services.job_status_service import JobStatusNotFoundError, JobStatusService
 from app.services.upload_confirm_service import confirm_legacy_upload
-from app.services.upload_file_utils import UploadServiceError
+from app.services.upload_file_utils import UploadServiceError, read_bounded_upload
 from app.services.upload_parse_service import parse_upload_file
 from app.services.upload_v2_service import (
     confirm_upload_v2_file,
@@ -68,7 +68,7 @@ async def parse_upload(file: UploadFile = File(...)) -> ParseResponse:
     No data is saved at this stage.
     """
     try:
-        return await parse_upload_file(file.filename, await file.read())
+        return await parse_upload_file(file.filename, await read_bounded_upload(file))
     except UploadServiceError as exc:
         _raise_upload_error(exc)
 
@@ -93,7 +93,7 @@ async def confirm_upload(
     try:
         return await confirm_legacy_upload(
             filename=file.filename,
-            content=await file.read(),
+            content=await read_bounded_upload(file),
             column_mapping=column_mapping,
             background_tasks=background_tasks,
             user_id=user_id,
@@ -183,7 +183,7 @@ async def confirm_upload_v2(
     try:
         return await confirm_upload_v2_file(
             filename=file.filename,
-            content=await file.read(),
+            content=await read_bounded_upload(file),
             column_mapping=column_mapping,
             background_tasks=background_tasks,
             uploads_path=UPLOADS_PATH,

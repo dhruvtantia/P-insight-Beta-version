@@ -11,13 +11,14 @@ import tempfile
 from pathlib import Path
 
 import pandas as pd
+from fastapi import UploadFile
 from pydantic import TypeAdapter, ValidationError
 
+from app.core.config import settings
 from app.core.public_errors import FailureReason
 from app.ingestion.normalizer import read_file_as_dataframe
 
 ALLOWED_EXTENSIONS = {".csv", ".xlsx", ".xls"}
-MAX_FILE_SIZE_MB = 10
 _COLUMN_MAPPING = TypeAdapter(dict[str, str | None])
 
 
@@ -53,12 +54,25 @@ def validate_upload_filename(filename: str | None) -> str:
     return suffix
 
 
+async def read_bounded_upload(file: UploadFile) -> bytes:
+    validate_upload_filename(file.filename)
+    limit = settings.UPLOAD_MAX_FILE_BYTES
+    chunks: list[bytes] = []
+    total = 0
+    while chunk := await file.read(min(1024 * 1024, limit - total + 1)):
+        total += len(chunk)
+        if total > limit:
+            raise UploadServiceError(413, f"File too large. Maximum allowed size is {limit} bytes.")
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
 def load_dataframe_from_upload(filename: str | None, content: bytes) -> pd.DataFrame:
     suffix = validate_upload_filename(filename)
-    if len(content) > MAX_FILE_SIZE_MB * 1024 * 1024:
+    if len(content) > settings.UPLOAD_MAX_FILE_BYTES:
         raise UploadServiceError(
             413,
-            f"File too large. Maximum allowed size is {MAX_FILE_SIZE_MB} MB.",
+            f"File too large. Maximum allowed size is {settings.UPLOAD_MAX_FILE_BYTES} bytes.",
         )
 
     tmp = tempfile.NamedTemporaryFile(delete=False, suffix=suffix)
