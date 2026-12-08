@@ -16,7 +16,7 @@ from fastapi import BackgroundTasks
 from app.core.public_errors import FailureReason
 from app.core.config import settings
 from app.ingestion.column_detector import REQUIRED_FIELDS
-from app.ingestion.normalizer import normalize_to_holdings
+from app.ingestion.normalizer import isin_warning, normalize_to_holdings
 from app.ingestion.sector_enrichment import enrich_holdings
 from app.schemas.upload import ConfirmResponse
 from app.services.upload_file_utils import (
@@ -102,6 +102,7 @@ async def confirm_legacy_upload(
         1 for record in enrich_records if record.fundamentals_status == "unavailable"
     )
     enrichment_details = [record.to_dict() for record in enrich_records]
+    isin_count = sum(1 for holding in holdings if isin_warning(holding.ticker))
 
     logger.info(
         "Upload confirmed: %d holdings, %d skipped, %d enriched "
@@ -133,6 +134,8 @@ async def confirm_legacy_upload(
         message=(
             f"Successfully imported {len(holdings)} holding(s)."
             + (f" {len(skipped)} row(s) skipped." if skipped else " All rows imported.")
+            + (f" {isin_count} ISIN identifier(s) imported; price and fundamentals lookup may be unavailable."
+               if isin_count else "")
         ),
     )
 

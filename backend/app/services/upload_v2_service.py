@@ -62,7 +62,7 @@ from app.ingestion.normalizer import (
     _clean_ticker,
     _clean_numeric,
     _clean_date,
-    _is_isin,
+    isin_warning,
 )
 
 import pandas as pd
@@ -151,12 +151,9 @@ def classify_rows_v2(
         # ── Warning check — valid but flagged ─────────────────────────────────
         warnings: list[str] = []
 
-        if ticker and _is_isin(ticker):
-            warnings.append(
-                f"Ticker '{ticker}' looks like an ISIN code — use the NSE/BSE ticker "
-                f"symbol instead (e.g. INFY not INE009A01021). "
-                f"Row is imported but enrichment (sector/name/price) will likely fail."
-            )
+        identifier_warning = isin_warning(ticker)
+        if identifier_warning:
+            warnings.append(identifier_warning)
 
         if qty is not None and qty > _WARN_LARGE_QTY:
             warnings.append(

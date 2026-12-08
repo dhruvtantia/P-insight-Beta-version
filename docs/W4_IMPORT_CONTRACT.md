@@ -48,6 +48,15 @@ workflow can be added later without changing existing imports.
 CSV input is UTF-8, with an optional UTF-8 BOM. Invalid UTF-8 returns 422.
 Other encodings are not silently guessed.
 
+## Identifier Policy Slice
+
+ISIN-like identifiers are accepted as holdings and marked with a warning in
+preview and V2 confirm. Legacy confirm also accepts them and includes a warning
+count in its message. Exchange-symbol price and fundamentals lookup may be
+unavailable; the app must not fabricate those observations. This makes the
+three paths agree on acceptance, but full exchange/ticker resolution remains
+an open W4 business-data rule.
+
 The XLSX sheet-dimension preflight relies on workbook metadata and the
 archive's declared expanded sizes. The final dataframe shape check provides
 another guard, but malformed archive and XML edge cases still require
@@ -76,9 +85,7 @@ owner-scoped storage adapter before real-data use.
 ## Remaining W4 Gates
 
 1. Define and enforce decimal, date, currency,
-   asset-class, ticker/ISIN, duplicate and error-reporting rules. In particular,
-   preview and legacy confirm currently reject ISINs while V2 confirm accepts
-   them with a warning; resolve that policy before W4 acceptance. Add
+   asset-class, exchange/ticker resolution, duplicate and error-reporting rules. Add
    adversarial workbook fixtures and ingress resource limits.
 2. Make preview and confirm share one canonical parser and row classifier;
    prove equivalent CSV/XLSX fixtures and bounded row-level diagnostics.

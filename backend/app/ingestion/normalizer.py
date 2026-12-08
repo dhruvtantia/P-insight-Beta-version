@@ -70,6 +70,16 @@ def _is_isin(val: str) -> bool:
     )
 
 
+def isin_warning(ticker: str | None) -> str | None:
+    if ticker and _is_isin(ticker):
+        return (
+            f"Ticker '{ticker}' looks like an ISIN. It will be imported, but "
+            "price and fundamentals lookup by exchange symbol may not succeed. "
+            "Use an NSE/BSE ticker when available."
+        )
+    return None
+
+
 def _clean_ticker(val) -> Optional[str]:
     """
     Upper-case, strip, and normalise a raw ticker cell.
@@ -265,13 +275,6 @@ def _map_row(raw: pd.Series, column_mapping: dict[str, Optional[str]]) -> dict:
     errors = []
     if not ticker:
         errors.append("missing ticker")
-    elif _is_isin(ticker):
-        # ISIN codes look valid but yfinance/static-map lookup by ISIN won't work.
-        # Surface this clearly so the user knows enrichment will likely fail.
-        errors.append(
-            f"ticker '{ticker}' looks like an ISIN, not an exchange symbol — "
-            f"use the NSE/BSE ticker instead (e.g. INFY not INE009A01021)"
-        )
     if qty is None or qty <= 0:
         errors.append(f"invalid quantity ({get('quantity')!r})")
     if avg_cost is None or avg_cost <= 0:
@@ -290,4 +293,7 @@ def _map_row(raw: pd.Series, column_mapping: dict[str, Optional[str]]) -> dict:
     }
     if errors:
         row["_error"] = "; ".join(errors)
+    warning = isin_warning(ticker)
+    if warning:
+        row["_warning"] = warning
     return row

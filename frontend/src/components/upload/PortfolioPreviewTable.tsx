@@ -5,7 +5,7 @@
  * looks correct before importing.
  *
  * Each row is a canonical dict from the /parse endpoint's preview_rows array:
- *   { ticker, name, quantity, average_cost, current_price, sector, _error? }
+ *   { ticker, name, quantity, average_cost, current_price, sector, _error?, _warning? }
  *
  * Rows with _error are highlighted in red.
  */
@@ -23,6 +23,7 @@ interface PreviewRow {
   current_price?: number | null
   sector?:        string | null
   _error?:        string
+  _warning?:      string
   [key: string]:  unknown
 }
 
@@ -67,21 +68,27 @@ export function PortfolioPreviewTable({ rows, rowCount }: PortfolioPreviewTableP
           <tbody>
             {rows.map((row, i) => {
               const hasError = !!row._error
+              const hasWarning = !!row._warning
               return (
                 <tr
                   key={i}
                   className={cn(
                     'border-b border-slate-100',
-                    hasError ? 'bg-red-50' : i % 2 === 0 ? 'bg-white' : 'bg-slate-50/30',
+                    hasError ? 'bg-red-50' : hasWarning ? 'bg-amber-50' : i % 2 === 0 ? 'bg-white' : 'bg-slate-50/30',
                   )}
                 >
                   <td className="px-3 py-2">
                     <span className={cn(
                       'font-mono font-bold text-[12px]',
-                      hasError ? 'text-red-600' : 'text-indigo-700',
+                      hasError ? 'text-red-600' : hasWarning ? 'text-amber-800' : 'text-indigo-700',
                     )}>
                       {row.ticker ?? '—'}
                     </span>
+                    {hasWarning && (
+                      <span title={row._warning} aria-label="Identifier warning">
+                        <AlertTriangle className="ml-1 inline h-3.5 w-3.5 text-amber-600" aria-hidden="true" />
+                      </span>
+                    )}
                   </td>
                   <td className="px-3 py-2 text-slate-600 max-w-[180px] truncate">
                     {row.name ?? <span className="text-slate-300 italic">—</span>}
@@ -116,6 +123,11 @@ export function PortfolioPreviewTable({ rows, rowCount }: PortfolioPreviewTableP
             </p>
           </div>
         </div>
+      )}
+      {rows.some((r) => r._warning) && (
+        <p className="text-xs text-amber-800">
+          ISIN identifiers will import, but price and fundamentals lookup may be unavailable. Use an NSE/BSE ticker when available.
+        </p>
       )}
     </div>
   )
