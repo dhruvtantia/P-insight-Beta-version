@@ -130,6 +130,18 @@ def test_csv_empty_header_does_not_hide_row_limit(monkeypatch):
     assert exc.value.status_code == 413
 
 
+def test_utf8_bom_csv_is_accepted():
+    dataframe = load_dataframe_from_upload("portfolio.csv", b"\xef\xbb\xbf" + CSV)
+    assert list(dataframe.columns) == ["ticker", "name", "quantity", "average_cost"]
+    assert len(dataframe) == 1
+
+
+def test_invalid_utf8_csv_is_rejected_as_unreadable():
+    with pytest.raises(UploadServiceError) as exc:
+        load_dataframe_from_upload("portfolio.csv", b"ticker,quantity\nTCS,\xff\n")
+    assert exc.value.status_code == 422
+
+
 def test_xlsx_exact_row_limit_is_accepted(monkeypatch):
     monkeypatch.setattr(settings, "UPLOAD_MAX_ROWS", 1)
     assert len(load_dataframe_from_upload("portfolio.xlsx", _workbook_bytes(rows=1))) == 1

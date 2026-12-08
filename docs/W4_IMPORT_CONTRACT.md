@@ -45,6 +45,9 @@ Only one worksheet is accepted. A multi-sheet workbook returns 422 rather than
 silently importing its first sheet and discarding the rest. A sheet-selection
 workflow can be added later without changing existing imports.
 
+CSV input is UTF-8, with an optional UTF-8 BOM. Invalid UTF-8 returns 422.
+Other encodings are not silently guessed.
+
 The XLSX sheet-dimension preflight relies on workbook metadata and the
 archive's declared expanded sizes. The final dataframe shape check provides
 another guard, but malformed archive and XML edge cases still require
@@ -72,8 +75,10 @@ owner-scoped storage adapter before real-data use.
 
 ## Remaining W4 Gates
 
-1. Define and enforce CSV/XLSX encoding, decimal, date, currency,
-   asset-class, ticker/ISIN, duplicate and error-reporting rules. Add
+1. Define and enforce decimal, date, currency,
+   asset-class, ticker/ISIN, duplicate and error-reporting rules. In particular,
+   preview and legacy confirm currently reject ISINs while V2 confirm accepts
+   them with a warning; resolve that policy before W4 acceptance. Add
    adversarial workbook fixtures and ingress resource limits.
 2. Make preview and confirm share one canonical parser and row classifier;
    prove equivalent CSV/XLSX fixtures and bounded row-level diagnostics.
