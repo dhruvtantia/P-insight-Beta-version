@@ -57,6 +57,7 @@ from app.services.upload_file_utils import (
     load_dataframe_from_upload,
     parse_column_mapping,
     upload_filename,
+    validate_column_mapping,
 )
 from app.services.revision_service import lock_current_import
 from app.ingestion.normalizer import (
@@ -571,6 +572,7 @@ async def confirm_upload_v2_file(
     df = load_dataframe_from_upload(filename, content)
     if df.empty:
         raise UploadServiceError(422, "The uploaded file has no data rows.")
+    validate_column_mapping(col_map, list(df.columns))
 
     total_rows = len(df)
     accepted, rejected, warning_rows = classify_rows_v2(df, col_map)

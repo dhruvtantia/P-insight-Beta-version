@@ -27,6 +27,7 @@ from app.services.upload_file_utils import (
     load_dataframe_from_upload,
     parse_column_mapping,
     upload_filename,
+    validate_column_mapping,
 )
 from app.services.upload_v2_service import pre_warm_uploaded_quant_cache
 from app.services.revision_service import lock_current_import
@@ -65,6 +66,7 @@ async def confirm_legacy_upload(
     df = load_dataframe_from_upload(filename, content)
     if df.empty:
         raise UploadServiceError(422, "The uploaded file has no data rows.")
+    validate_column_mapping(col_map, list(df.columns))
 
     holdings, skipped = normalize_to_holdings(df, col_map)
     if not holdings:

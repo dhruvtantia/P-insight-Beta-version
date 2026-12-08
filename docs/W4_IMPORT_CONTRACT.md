@@ -46,12 +46,22 @@ archive's declared expanded sizes. The final dataframe shape check provides
 another guard, but malformed archive and XML edge cases still require
 adversarial testing and deployment-level body/time/memory limits.
 
+## Third Slice: Mapping Integrity
+
+Legacy confirm, V2 confirm and portfolio refresh now check the supplied
+canonical-to-file mapping against the parsed table before writing anything.
+Required fields must be mapped, source columns must exist, canonical field
+names must be known, and a source column cannot be assigned twice. Invalid
+mappings return 422. This closes a silent-ignore path, but preview and confirm
+still use different row-classification implementations; canonical parsing and
+business-field rules remain W4 acceptance work.
+
 ## Remaining W4 Gates
 
 1. Define and enforce CSV/XLSX encoding, decimal, date, currency,
    asset-class, ticker/ISIN, duplicate and error-reporting rules. Add
    adversarial workbook fixtures and ingress resource limits.
-2. Make preview and confirm share one canonical parser and mapping validator;
+2. Make preview and confirm share one canonical parser and row classifier;
    prove equivalent CSV/XLSX fixtures and bounded row-level diagnostics.
 3. Require a retry-stable confirm command ID with duplicate and conflict tests.
 4. Store original source bytes behind an owner-scoped private storage adapter

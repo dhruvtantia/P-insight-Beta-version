@@ -20,6 +20,7 @@ from pydantic import TypeAdapter, ValidationError
 
 from app.core.config import settings
 from app.core.public_errors import FailureReason
+from app.ingestion.column_detector import OPTIONAL_FIELDS, REQUIRED_FIELDS
 from app.ingestion.normalizer import read_file_as_dataframe
 
 ALLOWED_EXTENSIONS = {".csv", ".xlsx"}
@@ -42,6 +43,25 @@ def parse_column_mapping(value: str) -> dict[str, str | None]:
         raise UploadServiceError(
             422, "Invalid column_mapping JSON: expected an object mapping fields to column names or null."
         ) from None
+
+
+def validate_column_mapping(mapping: dict[str, str | None], columns: list[str]) -> None:
+    allowed_fields = REQUIRED_FIELDS | OPTIONAL_FIELDS
+    unknown_fields = sorted(mapping.keys() - allowed_fields)
+    if unknown_fields:
+        raise UploadServiceError(422, f"Unknown mapped fields: {unknown_fields}.")
+
+    missing_required = sorted(field for field in REQUIRED_FIELDS if not mapping.get(field))
+    if missing_required:
+        raise UploadServiceError(422, f"Required columns are not mapped: {missing_required}.")
+
+    unknown_columns = sorted({name for name in mapping.values() if name is not None} - set(columns))
+    if unknown_columns:
+        raise UploadServiceError(422, f"Mapped columns are not in the file: {unknown_columns}.")
+
+    selected_columns = [name for name in mapping.values() if name is not None]
+    if len(selected_columns) != len(set(selected_columns)):
+        raise UploadServiceError(422, "A file column cannot be mapped to more than one field.")
 
 
 def upload_filename(filename: str | None) -> str:
