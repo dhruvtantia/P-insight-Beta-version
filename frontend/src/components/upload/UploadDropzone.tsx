@@ -21,13 +21,13 @@ interface UploadDropzoneProps {
   error?:    string | null
 }
 
-const ACCEPTED = '.csv, .xlsx, .xls'
-const ACCEPTED_TYPES = new Set(['text/csv', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.ms-excel'])
-const ACCEPTED_EXTS  = new Set(['.csv', '.xlsx', '.xls'])
+const ACCEPTED = '.csv,.xlsx'
+const ACCEPTED_EXTS = new Set(['.csv', '.xlsx'])
+const MAX_FILE_BYTES = 10 * 1024 * 1024
 
 function isValidFile(file: File) {
   const ext = '.' + (file.name.split('.').pop() ?? '').toLowerCase()
-  return ACCEPTED_EXTS.has(ext) || ACCEPTED_TYPES.has(file.type)
+  return ACCEPTED_EXTS.has(ext)
 }
 
 export function UploadDropzone({ onFile, disabled = false, error = null }: UploadDropzoneProps) {
@@ -37,7 +37,11 @@ export function UploadDropzone({ onFile, disabled = false, error = null }: Uploa
   const handleFile = useCallback((file: File) => {
     setLocalError(null)
     if (!isValidFile(file)) {
-      setLocalError(`"${file.name}" is not a supported format. Please upload a CSV or Excel file.`)
+      setLocalError(`"${file.name}" is not a supported format. Please upload a CSV or XLSX file.`)
+      return
+    }
+    if (file.size > MAX_FILE_BYTES) {
+      setLocalError(`"${file.name}" is too large. Maximum size is 10 MiB.`)
       return
     }
     onFile(file)
@@ -107,9 +111,9 @@ export function UploadDropzone({ onFile, disabled = false, error = null }: Uploa
           </p>
           <p className="mt-1 text-xs text-slate-400">
             or <span className="text-indigo-500 font-medium">click to browse</span>
-            {' '}· CSV or Excel (.xlsx, .xls)
+            {' '}· CSV or Excel (.xlsx)
           </p>
-          <p className="mt-2 text-[11px] text-slate-300">Max 10 MB</p>
+          <p className="mt-2 text-[11px] text-slate-300">Max 10 MiB</p>
         </div>
 
         {/* Drag overlay icon */}

@@ -13,13 +13,13 @@ All five routes use the same file-extension and dataframe loader. The
 compatibility route now detects columns and normalizes holdings through the
 same ingestion modules instead of writing an untrusted filename into the
 shared uploads directory. A rejected oversized request does not create or
-replace a portfolio. CSV, XLSX and legacy XLS extensions remain accepted by
-the existing loader; this slice does not certify their full data contract.
+replace a portfolio. Only CSV and XLSX extensions are accepted; legacy XLS is
+not part of this bounded import contract. The frontend picker uses the same
+extension rule and 10 MiB file cap.
 
 The ASGI multipart parser may spool a request before the endpoint reads it.
 Deployment still needs a matching ingress/request-body limit to protect
-temporary disk space. The byte cap does not bound expanded XLSX content,
-workbook sheets, rows, columns or cells.
+temporary disk space.
 
 Local verification covered the five HTTP routes' 413 response with no
 portfolio/holding mutation, the direct loader's independent limit, an exact
@@ -30,10 +30,27 @@ and the compatibility route, created an owner-only accepted revision, returned
 10 MiB-plus-one-byte HTTP upload returned 413 without creating another
 portfolio or revision. The proof project and volume were removed.
 
+## Second Slice: Table and Workbook Boundaries
+
+Before dataframe parsing, the shared loader checks CSV rows, columns and
+cells, and XLSX archive member count, total declared expanded bytes, sheet
+count and first-sheet dimensions. Defaults are 10,000 data rows, 64 columns,
+250,000 cells, five sheets, 40 MiB declared expanded bytes and 256 archive
+members. The resulting dataframe is checked again. Exceeding a limit returns
+413. Unsupported or unreadable files return 422. These are resource ceilings,
+not validation of business fields or a guarantee of safe request-body
+handling before FastAPI creates an UploadFile.
+
+The XLSX sheet-dimension preflight relies on workbook metadata and the
+archive's declared expanded sizes. The final dataframe shape check provides
+another guard, but malformed archive and XML edge cases still require
+adversarial testing and deployment-level body/time/memory limits.
+
 ## Remaining W4 Gates
 
-1. Define and enforce CSV/XLSX encoding, workbook, row, cell, decimal, date,
-   currency, asset-class, ticker/ISIN, duplicate and error-reporting rules.
+1. Define and enforce CSV/XLSX encoding, decimal, date, currency,
+   asset-class, ticker/ISIN, duplicate and error-reporting rules. Add
+   adversarial workbook fixtures and ingress resource limits.
 2. Make preview and confirm share one canonical parser and mapping validator;
    prove equivalent CSV/XLSX fixtures and bounded row-level diagnostics.
 3. Require a retry-stable confirm command ID with duplicate and conflict tests.

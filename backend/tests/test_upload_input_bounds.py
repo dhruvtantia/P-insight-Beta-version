@@ -1,8 +1,10 @@
 """Shared byte limits and compatibility upload boundaries."""
 
 import json
+from io import BytesIO
 
 import pytest
+from openpyxl import Workbook
 
 from app.core.config import settings
 from app.db.database import SessionLocal
@@ -13,6 +15,7 @@ from app.services.upload_file_utils import (
 
 
 CSV = b"ticker,name,quantity,average_cost\nTCS,Test holding,1,100\n"
+TWO_ROWS_CSV = CSV + b"INFY,Second holding,2,200\n"
 MAPPING = json.dumps({
     "ticker": "ticker", "name": "name", "quantity": "quantity",
     "average_cost": "average_cost",
@@ -55,6 +58,97 @@ def test_direct_loader_cannot_bypass_byte_limit(monkeypatch):
     with pytest.raises(UploadServiceError) as exc:
         load_dataframe_from_upload("portfolio.csv", CSV)
     assert exc.value.status_code == 413
+
+
+def _workbook_bytes(*, rows=1, sheets=1):
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.append(["ticker", "quantity", "average_cost"])
+    for number in range(rows):
+        sheet.append([f"TEST{number}", 1, 100])
+    for number in range(sheets - 1):
+        workbook.create_sheet(f"Extra {number}")
+    output = BytesIO()
+    workbook.save(output)
+    return output.getvalue()
+
+
+@pytest.mark.parametrize("path", [
+    "/api/v1/upload/parse",
+    "/api/v1/upload/confirm",
+    "/api/v1/upload/v2/confirm",
+])
+def test_csv_row_cap_applies_to_preview_and_confirm(client, monkeypatch, path):
+    monkeypatch.setattr(settings, "UPLOAD_MAX_ROWS", 1)
+    response = client.post(
+        path,
+        files={"file": ("portfolio.csv", TWO_ROWS_CSV, "text/csv")},
+        data={"column_mapping": MAPPING},
+    )
+    assert response.status_code == 413
+
+
+@pytest.mark.parametrize("setting,limit", [
+    ("UPLOAD_MAX_COLUMNS", 3),
+    ("UPLOAD_MAX_CELLS", 3),
+])
+def test_csv_columns_and_cells_are_bounded(monkeypatch, setting, limit):
+    monkeypatch.setattr(settings, setting, limit)
+    with pytest.raises(UploadServiceError) as exc:
+        load_dataframe_from_upload("portfolio.csv", CSV)
+    assert exc.value.status_code == 413
+
+
+@pytest.mark.parametrize("setting,limit,content", [
+    ("UPLOAD_MAX_ROWS", 1, _workbook_bytes(rows=2)),
+    ("UPLOAD_MAX_SHEETS", 1, _workbook_bytes(sheets=2)),
+    ("UPLOAD_MAX_EXPANDED_BYTES", 1, _workbook_bytes()),
+    ("UPLOAD_MAX_ARCHIVE_MEMBERS", 1, _workbook_bytes()),
+])
+def test_xlsx_workbook_limits_reject_before_dataframe_parse(monkeypatch, setting, limit, content):
+    monkeypatch.setattr(settings, setting, limit)
+    with pytest.raises(UploadServiceError) as exc:
+        load_dataframe_from_upload("portfolio.xlsx", content)
+    assert exc.value.status_code == 413
+
+
+def test_legacy_xls_is_not_in_supported_upload_contract():
+    with pytest.raises(UploadServiceError) as exc:
+        load_dataframe_from_upload("portfolio.xls", b"legacy")
+    assert exc.value.status_code == 422
+
+
+def test_csv_empty_header_does_not_hide_row_limit(monkeypatch):
+    monkeypatch.setattr(settings, "UPLOAD_MAX_ROWS", 1)
+    with pytest.raises(UploadServiceError) as exc:
+        load_dataframe_from_upload("portfolio.csv", b"\nTCS,1\nINFY,2\n")
+    assert exc.value.status_code == 413
+
+
+def test_xlsx_exact_row_limit_is_accepted(monkeypatch):
+    monkeypatch.setattr(settings, "UPLOAD_MAX_ROWS", 1)
+    assert len(load_dataframe_from_upload("portfolio.xlsx", _workbook_bytes(rows=1))) == 1
+
+
+@pytest.mark.parametrize("path", [
+    "/api/v1/upload/parse",
+    "/api/v1/upload/confirm",
+    "/api/v1/upload/v2/confirm",
+    "/api/v1/portfolio/upload",
+    "/api/v1/portfolios/999999/refresh",
+])
+def test_xlsx_row_cap_applies_to_every_route_without_persisting(client, monkeypatch, path):
+    monkeypatch.setattr(settings, "UPLOAD_MAX_ROWS", 1)
+    with SessionLocal() as db:
+        before = db.query(Portfolio).count(), db.query(Holding).count()
+    response = client.post(
+        path,
+        files={"file": ("portfolio.xlsx", _workbook_bytes(rows=2), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")},
+        data={"column_mapping": MAPPING},
+    )
+    assert response.status_code == 413
+    with SessionLocal() as db:
+        assert (db.query(Portfolio).count(), db.query(Holding).count()) == before
 
 
 @pytest.mark.asyncio

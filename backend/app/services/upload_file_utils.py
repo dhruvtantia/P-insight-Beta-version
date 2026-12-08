@@ -7,18 +7,22 @@ file handling, or "could not read file" error normalization.
 
 from __future__ import annotations
 
+import csv
 import tempfile
+from io import BytesIO, StringIO
 from pathlib import Path
+from zipfile import BadZipFile, ZipFile
 
 import pandas as pd
 from fastapi import UploadFile
+from openpyxl import load_workbook
 from pydantic import TypeAdapter, ValidationError
 
 from app.core.config import settings
 from app.core.public_errors import FailureReason
 from app.ingestion.normalizer import read_file_as_dataframe
 
-ALLOWED_EXTENSIONS = {".csv", ".xlsx", ".xls"}
+ALLOWED_EXTENSIONS = {".csv", ".xlsx"}
 _COLUMN_MAPPING = TypeAdapter(dict[str, str | None])
 
 
@@ -67,6 +71,64 @@ async def read_bounded_upload(file: UploadFile) -> bytes:
     return b"".join(chunks)
 
 
+def _check_table_size(rows: int, columns: int, cells: int) -> None:
+    if rows > settings.UPLOAD_MAX_ROWS:
+        raise UploadServiceError(413, "Upload exceeds the row limit.")
+    if columns > settings.UPLOAD_MAX_COLUMNS:
+        raise UploadServiceError(413, "Upload exceeds the column limit.")
+    if cells > settings.UPLOAD_MAX_CELLS:
+        raise UploadServiceError(413, "Upload exceeds the cell limit.")
+
+
+def _check_csv_size(content: bytes) -> None:
+    try:
+        reader = csv.reader(StringIO(content.decode("utf-8-sig"), newline=""), strict=True)
+        header_seen = False
+        columns = 0
+        rows = 0
+        cells = 0
+        for row in reader:
+            if not header_seen:
+                columns = len(row)
+                header_seen = True
+            else:
+                rows += 1
+            cells += len(row)
+            _check_table_size(rows, max(columns, len(row)), cells)
+    except (UnicodeDecodeError, csv.Error) as exc:
+        raise UploadServiceError(422, FailureReason.FILE_READ.value) from exc
+
+
+def _check_xlsx_size(content: bytes) -> None:
+    try:
+        with ZipFile(BytesIO(content)) as archive:
+            members = archive.infolist()
+            if len(members) > settings.UPLOAD_MAX_ARCHIVE_MEMBERS:
+                raise UploadServiceError(413, "Upload exceeds the workbook member limit.")
+            if sum(member.file_size for member in members) > settings.UPLOAD_MAX_EXPANDED_BYTES:
+                raise UploadServiceError(413, "Upload exceeds the expanded workbook limit.")
+    except BadZipFile as exc:
+        raise UploadServiceError(422, FailureReason.FILE_READ.value) from exc
+
+    try:
+        workbook = load_workbook(BytesIO(content), read_only=True, data_only=True)
+    except Exception as exc:
+        raise UploadServiceError(422, FailureReason.FILE_READ.value) from exc
+    try:
+        if len(workbook.sheetnames) > settings.UPLOAD_MAX_SHEETS:
+            raise UploadServiceError(413, "Upload exceeds the sheet limit.")
+        if not workbook.worksheets:
+            raise UploadServiceError(422, FailureReason.FILE_READ.value)
+        sheet = workbook.worksheets[0]
+        sheet_rows = sheet.max_row
+        sheet_columns = sheet.max_column
+        if sheet_rows is None or sheet_columns is None:
+            raise UploadServiceError(422, FailureReason.FILE_READ.value)
+        _check_table_size(max(sheet_rows - 1, 0), sheet_columns, sheet_rows * sheet_columns)
+    finally:
+        workbook.close()
+
+
 def load_dataframe_from_upload(filename: str | None, content: bytes) -> pd.DataFrame:
     suffix = validate_upload_filename(filename)
     if len(content) > settings.UPLOAD_MAX_FILE_BYTES:
@@ -74,6 +136,10 @@ def load_dataframe_from_upload(filename: str | None, content: bytes) -> pd.DataF
             413,
             f"File too large. Maximum allowed size is {settings.UPLOAD_MAX_FILE_BYTES} bytes.",
         )
+    if suffix == ".csv":
+        _check_csv_size(content)
+    else:
+        _check_xlsx_size(content)
 
     tmp = tempfile.NamedTemporaryFile(delete=False, suffix=suffix)
     try:
@@ -84,7 +150,12 @@ def load_dataframe_from_upload(filename: str | None, content: bytes) -> pd.DataF
         tmp.close()
 
     try:
-        return read_file_as_dataframe(tmp_path)
+        dataframe = read_file_as_dataframe(tmp_path)
+        rows, columns = dataframe.shape
+        _check_table_size(rows, columns, (rows + 1) * columns)
+        return dataframe
+    except UploadServiceError:
+        raise
     except Exception as exc:
         raise UploadServiceError(422, FailureReason.FILE_READ.value) from exc
     finally:

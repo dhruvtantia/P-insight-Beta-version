@@ -143,6 +143,12 @@ class Settings(BaseSettings):
 
     # Cap multipart upload reads before materializing the whole request body.
     UPLOAD_MAX_FILE_BYTES: int = Field(default=10 * 1024 * 1024, gt=0)
+    UPLOAD_MAX_ROWS: int = Field(default=10_000, gt=0)
+    UPLOAD_MAX_COLUMNS: int = Field(default=64, gt=0)
+    UPLOAD_MAX_CELLS: int = Field(default=250_000, gt=0)
+    UPLOAD_MAX_SHEETS: int = Field(default=5, gt=0)
+    UPLOAD_MAX_EXPANDED_BYTES: int = Field(default=40 * 1024 * 1024, gt=0)
+    UPLOAD_MAX_ARCHIVE_MEMBERS: int = Field(default=256, gt=0)
 
     # ─── External API Keys (all optional) ────────────────────────────────────
     ALPHA_VANTAGE_API_KEY:          str = ""
