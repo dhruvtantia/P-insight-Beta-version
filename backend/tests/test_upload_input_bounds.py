@@ -101,7 +101,6 @@ def test_csv_columns_and_cells_are_bounded(monkeypatch, setting, limit):
 
 @pytest.mark.parametrize("setting,limit,content", [
     ("UPLOAD_MAX_ROWS", 1, _workbook_bytes(rows=2)),
-    ("UPLOAD_MAX_SHEETS", 1, _workbook_bytes(sheets=2)),
     ("UPLOAD_MAX_EXPANDED_BYTES", 1, _workbook_bytes()),
     ("UPLOAD_MAX_ARCHIVE_MEMBERS", 1, _workbook_bytes()),
 ])
@@ -115,6 +114,12 @@ def test_xlsx_workbook_limits_reject_before_dataframe_parse(monkeypatch, setting
 def test_legacy_xls_is_not_in_supported_upload_contract():
     with pytest.raises(UploadServiceError) as exc:
         load_dataframe_from_upload("portfolio.xls", b"legacy")
+    assert exc.value.status_code == 422
+
+
+def test_multiple_worksheets_are_rejected_instead_of_ignoring_data():
+    with pytest.raises(UploadServiceError) as exc:
+        load_dataframe_from_upload("portfolio.xlsx", _workbook_bytes(sheets=2))
     assert exc.value.status_code == 422
 
 

@@ -135,10 +135,8 @@ def _check_xlsx_size(content: bytes) -> None:
     except Exception as exc:
         raise UploadServiceError(422, FailureReason.FILE_READ.value) from exc
     try:
-        if len(workbook.sheetnames) > settings.UPLOAD_MAX_SHEETS:
-            raise UploadServiceError(413, "Upload exceeds the sheet limit.")
-        if not workbook.worksheets:
-            raise UploadServiceError(422, FailureReason.FILE_READ.value)
+        if len(workbook.sheetnames) != 1 or len(workbook.worksheets) != 1:
+            raise UploadServiceError(422, "Upload one worksheet at a time.")
         sheet = workbook.worksheets[0]
         sheet_rows = sheet.max_row
         sheet_columns = sheet.max_column

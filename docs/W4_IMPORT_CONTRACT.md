@@ -33,13 +33,17 @@ portfolio or revision. The proof project and volume were removed.
 ## Second Slice: Table and Workbook Boundaries
 
 Before dataframe parsing, the shared loader checks CSV rows, columns and
-cells, and XLSX archive member count, total declared expanded bytes, sheet
-count and first-sheet dimensions. Defaults are 10,000 data rows, 64 columns,
-250,000 cells, five sheets, 40 MiB declared expanded bytes and 256 archive
+cells, and XLSX archive member count, total declared expanded bytes and
+worksheet dimensions. Defaults are 10,000 data rows, 64 columns,
+250,000 cells, 40 MiB declared expanded bytes and 256 archive
 members. The resulting dataframe is checked again. Exceeding a limit returns
 413. Unsupported or unreadable files return 422. These are resource ceilings,
 not validation of business fields or a guarantee of safe request-body
 handling before FastAPI creates an UploadFile.
+
+Only one worksheet is accepted. A multi-sheet workbook returns 422 rather than
+silently importing its first sheet and discarding the rest. A sheet-selection
+workflow can be added later without changing existing imports.
 
 The XLSX sheet-dimension preflight relies on workbook metadata and the
 archive's declared expanded sizes. The final dataframe shape check provides

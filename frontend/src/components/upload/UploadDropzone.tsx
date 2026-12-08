@@ -111,7 +111,7 @@ export function UploadDropzone({ onFile, disabled = false, error = null }: Uploa
           </p>
           <p className="mt-1 text-xs text-slate-400">
             or <span className="text-indigo-500 font-medium">click to browse</span>
-            {' '}· CSV or Excel (.xlsx)
+            {' '}· CSV or single-sheet Excel (.xlsx)
           </p>
           <p className="mt-2 text-[11px] text-slate-300">Max 10 MiB</p>
         </div>
