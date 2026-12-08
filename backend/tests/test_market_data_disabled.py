@@ -92,15 +92,13 @@ def test_disabled_history_does_not_override_superseding_revision(monkeypatch):
 
 
 def test_disabled_market_data_upload_is_usable_without_false_provider_labels(
-    client, monkeypatch, tmp_path,
+    client, monkeypatch,
 ):
-    from app.api.v1.endpoints import upload as upload_endpoint
     from app.db.database import SessionLocal
     from app.models.history import BenchmarkHistory
     from app.models.portfolio import Holding
 
     monkeypatch.setattr(settings, "LIVE_API_ENABLED", False)
-    monkeypatch.setattr(upload_endpoint, "UPLOADS_PATH", tmp_path)
     response = client.post(
         "/api/v1/upload/v2/confirm",
         files={"file": ("synthetic.csv", b"ticker,quantity,average_cost\nFIXTURE.NS,2,100\n", "text/csv")},
@@ -127,14 +125,12 @@ def test_disabled_market_data_upload_is_usable_without_false_provider_labels(
 
 
 def test_disabled_market_data_legacy_upload_does_not_fetch_prices(
-    client, monkeypatch, tmp_path,
+    client, monkeypatch,
 ):
-    from app.api.v1.endpoints import upload as upload_endpoint
     from app.db.database import SessionLocal
     from app.models.portfolio import Holding, Portfolio
 
     monkeypatch.setattr(settings, "LIVE_API_ENABLED", False)
-    monkeypatch.setattr(upload_endpoint, "UPLOADS_PATH", tmp_path)
     response = client.post(
         "/api/v1/upload/confirm",
         files={"file": ("synthetic.csv", b"ticker,quantity,average_cost\nFIXTURE.NS,2,100\n", "text/csv")},

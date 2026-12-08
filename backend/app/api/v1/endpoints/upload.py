@@ -13,7 +13,7 @@ Two-step upload flow:
   POST /upload/confirm
     Accept CSV or Excel file + column_mapping JSON form field.
     Normalize all rows, persist the portfolio to the database,
-    save a canonical CSV to uploads/, and return summary.
+    and return a summary.
 
 Both endpoints accept multipart/form-data.
 """
@@ -33,7 +33,6 @@ from fastapi import (
 
 from app.core.dependencies import DbSession, CurrentUserId
 from app.core.errors import PublicServiceError
-from app.data_providers.file_provider import UPLOADS_PATH
 from app.schemas.upload import ConfirmResponse, ParseResponse
 from app.schemas.upload_v2 import V2ConfirmResponse, V2StatusResponse
 from app.services.job_status_service import JobStatusNotFoundError, JobStatusService
@@ -85,7 +84,7 @@ async def confirm_upload(
 
     Accepts the file again plus the confirmed column mapping (possibly edited by the user).
     Normalises all rows, validates them, persists them to the database,
-    and saves a canonical CSV for compatibility.
+    and schedules enrichment.
 
     The column_mapping JSON looks like:
       {"ticker": "Symbol", "name": "Company Name", "quantity": "Qty", ...}
@@ -97,7 +96,6 @@ async def confirm_upload(
             column_mapping=column_mapping,
             background_tasks=background_tasks,
             user_id=user_id,
-            uploads_path=UPLOADS_PATH,
         )
     except UploadServiceError as exc:
         _raise_upload_error(exc)
@@ -186,7 +184,6 @@ async def confirm_upload_v2(
             content=await read_bounded_upload(file),
             column_mapping=column_mapping,
             background_tasks=background_tasks,
-            uploads_path=UPLOADS_PATH,
             enrichment_task=run_background_enrichment,
             user_id=user_id,
         )

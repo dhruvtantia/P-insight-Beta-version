@@ -35,14 +35,12 @@ from __future__ import annotations
 import asyncio
 import logging
 from datetime import datetime, timezone
-from pathlib import Path
 from typing import Optional
 
 from fastapi import BackgroundTasks
 from app.core.config import settings
 from app.core.public_errors import FailureReason
 
-from app.data_providers.file_provider import UPLOADS_PATH
 from app.ingestion.column_detector import REQUIRED_FIELDS
 from app.schemas.portfolio import HoldingBase
 from app.schemas.upload_v2 import (
@@ -559,7 +557,6 @@ async def confirm_upload_v2_file(
     column_mapping: str,
     background_tasks: BackgroundTasks,
     user_id: Optional[int],
-    uploads_path: Path = UPLOADS_PATH,
     enrichment_task=run_background_enrichment,
 ) -> V2ConfirmResponse:
     """
@@ -598,7 +595,6 @@ async def confirm_upload_v2_file(
     PostUploadWorkflow(
         background_tasks=background_tasks,
         db_factory=SessionLocal,
-        uploads_path=uploads_path,
         enrichment_task=enrichment_task,
     ).run(UploadCompleted(
         portfolio_id=portfolio_id,

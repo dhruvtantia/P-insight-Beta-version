@@ -172,14 +172,16 @@ async def test_bounded_reader_never_requests_the_whole_oversized_file(monkeypatc
     assert upload.read_sizes == [9]
 
 
-def test_legacy_upload_does_not_write_a_shared_raw_file(client, monkeypatch, tmp_path):
-    import app.api.v1.endpoints.portfolio as portfolio_endpoint
+def test_legacy_upload_does_not_write_a_shared_raw_file(client, monkeypatch):
+    import pandas as pd
 
-    monkeypatch.setattr(portfolio_endpoint, "UPLOADS_PATH", tmp_path, raising=False)
+    def reject_shared_csv(*_args, **_kwargs):
+        raise AssertionError("Upload must not write a shared CSV")
+
+    monkeypatch.setattr(pd.DataFrame, "to_csv", reject_shared_csv)
     response = client.post(
         "/api/v1/portfolio/upload",
         files={"file": ("portfolio.csv", CSV, "text/csv")},
     )
     assert response.status_code == 200
     assert response.json()["holdings_parsed"] == 1
-    assert list(tmp_path.iterdir()) == []

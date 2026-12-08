@@ -34,8 +34,9 @@ MAPPING = json.dumps({field: field for field in [
 
 
 @pytest.fixture
-def upload_accounts(monkeypatch, tmp_path):
+def upload_accounts(monkeypatch):
     import app.api.v1.endpoints.upload as upload_endpoint
+    import pandas as pd
 
     async def no_background(*args, **kwargs):
         return None
@@ -43,7 +44,10 @@ def upload_accounts(monkeypatch, tmp_path):
     async def unchanged_prices(portfolio_id, holdings, **_kwargs):
         return holdings
 
-    monkeypatch.setattr(upload_endpoint, "UPLOADS_PATH", tmp_path)
+    def reject_shared_csv(*_args, **_kwargs):
+        raise AssertionError("Upload must not write a shared CSV")
+
+    monkeypatch.setattr(pd.DataFrame, "to_csv", reject_shared_csv)
     monkeypatch.setattr(upload_endpoint, "run_background_enrichment", no_background)
     monkeypatch.setattr(upload_confirm_service, "enrich_holdings", lambda rows: (rows, [], 0, None))
     monkeypatch.setattr(upload_confirm_service, "_fetch_and_persist_prices", unchanged_prices)
@@ -84,7 +88,7 @@ def upload_accounts(monkeypatch, tmp_path):
         )
         return {"Authorization": f"Bearer {token}"}
 
-    return SimpleNamespace(users=users, headers=headers, files=tmp_path)
+    return SimpleNamespace(users=users, headers=headers)
 
 
 def _database_state():
@@ -230,7 +234,6 @@ def test_upload_commands_reject_unauthenticated_requests_without_mutation(
     assert response.status_code == 401
     assert response.headers["www-authenticate"] == "Bearer"
     assert _database_state() == before
-    assert list(upload_accounts.files.iterdir()) == []
 
 
 @pytest.mark.parametrize("url", COMMAND_URLS)

@@ -9,15 +9,12 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from pathlib import Path
 from typing import Optional
 
-import pandas as pd
 from fastapi import BackgroundTasks
 
 from app.core.public_errors import FailureReason
 from app.core.config import settings
-from app.data_providers.file_provider import UPLOADS_PATH
 from app.ingestion.column_detector import REQUIRED_FIELDS
 from app.ingestion.normalizer import normalize_to_holdings
 from app.ingestion.sector_enrichment import enrich_holdings
@@ -60,7 +57,6 @@ async def confirm_legacy_upload(
     column_mapping: str,
     background_tasks: BackgroundTasks,
     user_id: Optional[int],
-    uploads_path: Path = UPLOADS_PATH,
 ) -> ConfirmResponse:
     col_map = _parse_legacy_column_mapping(column_mapping)
     df = load_dataframe_from_upload(filename, content)
@@ -98,7 +94,6 @@ async def confirm_legacy_upload(
         background_tasks, portfolio_id, holdings, expected_user_id=user_id,
         expected_revision_id=revision_id,
     )
-    _save_legacy_canonical_csv(uploads_path, holdings)
 
     rows_fully_enriched = sum(1 for record in enrich_records if record.fully_enriched)
     rows_partially_enriched = sum(1 for record in enrich_records if record.partially_enriched)
@@ -335,25 +330,3 @@ def _schedule_legacy_background_work(
         )
     except Exception as exc:
         logger.warning("Could not schedule portfolio history build (non-fatal): %s", exc)
-
-
-def _save_legacy_canonical_csv(uploads_path: Path, holdings: list) -> None:
-    uploads_path.mkdir(parents=True, exist_ok=True)
-    rows_data = [
-        {
-            "ticker":        holding.ticker,
-            "name":          holding.name,
-            "quantity":      holding.quantity,
-            "average_cost":  holding.average_cost,
-            "current_price": holding.current_price,
-            "price_status":  getattr(holding, "price_status", None) or (
-                "uploaded_current_price" if holding.current_price is not None else "pending"
-            ),
-            "price_source":  getattr(holding, "price_source", None),
-            "sector":        holding.sector or "Unknown",
-            "asset_class":   holding.asset_class or "Equity",
-            "currency":      holding.currency or "INR",
-        }
-        for holding in holdings
-    ]
-    pd.DataFrame(rows_data).to_csv(uploads_path / "portfolio_uploaded.csv", index=False)

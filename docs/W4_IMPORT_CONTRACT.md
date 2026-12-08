@@ -56,6 +56,16 @@ mappings return 422. This closes a silent-ignore path, but preview and confirm
 still use different row-classification implementations; canonical parsing and
 business-field rules remain W4 acceptance work.
 
+## Fourth Slice: Shared CSV Removal
+
+Neither confirm path now writes the fixed-name `portfolio_uploaded.csv` into a
+shared uploads directory. The application has no reader for that file; accepted
+holdings and revision metadata are already read from owner-scoped database
+records. Upload tests fail if a shared dataframe CSV write is reintroduced.
+This is not private source-byte storage: W3 records a digest and metadata, but
+the original uploaded bytes are not durably retained. W4 still needs an
+owner-scoped storage adapter before real-data use.
+
 ## Remaining W4 Gates
 
 1. Define and enforce CSV/XLSX encoding, decimal, date, currency,
@@ -64,8 +74,8 @@ business-field rules remain W4 acceptance work.
 2. Make preview and confirm share one canonical parser and row classifier;
    prove equivalent CSV/XLSX fixtures and bounded row-level diagnostics.
 3. Require a retry-stable confirm command ID with duplicate and conflict tests.
-4. Store original source bytes behind an owner-scoped private storage adapter
-   and remove the shared canonical CSV compatibility write. No external
+4. Store original source bytes behind an owner-scoped private storage adapter.
+   The obsolete shared canonical CSV write is removed. No external
    storage service is provisioned by this document.
 5. Keep legacy routes as thin compatibility wrappers around the canonical
    command, then prove restart, ownership, failure and concurrent retry paths.

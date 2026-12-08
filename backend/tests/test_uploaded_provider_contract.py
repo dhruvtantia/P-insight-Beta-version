@@ -141,7 +141,7 @@ async def test_uploaded_provider_can_read_specific_portfolio_without_active_cach
     assert [holding.ticker for holding in holdings] == ["TCS", "INFY"]
 
 
-def test_post_upload_workflow_leaves_memory_cache_untouched(tmp_path):
+def test_post_upload_workflow_leaves_memory_cache_untouched():
     import app.data_providers.file_provider as file_provider
 
     async def noop_enrichment(*_args, **_kwargs):
@@ -152,7 +152,6 @@ def test_post_upload_workflow_leaves_memory_cache_untouched(tmp_path):
     workflow = PostUploadWorkflow(
         background_tasks=tasks,
         db_factory=lambda: None,
-        uploads_path=tmp_path,
         enrichment_task=noop_enrichment,
     )
 
@@ -162,12 +161,11 @@ def test_post_upload_workflow_leaves_memory_cache_untouched(tmp_path):
         filename="holdings.csv",
     ))
 
-    assert (tmp_path / "portfolio_uploaded.csv").exists()
     assert len(tasks.tasks) == 1
     assert file_provider._uploaded_holdings == []
 
 
-def test_post_upload_workflow_logs_schedule_failure_without_breaking_upload_side_effects(tmp_path):
+def test_post_upload_workflow_logs_schedule_failure_without_writing_csv():
     class FailingBackgroundTasks:
         def add_task(self, *_args, **_kwargs):
             raise RuntimeError("background scheduler unavailable")
@@ -175,7 +173,6 @@ def test_post_upload_workflow_logs_schedule_failure_without_breaking_upload_side
     workflow = PostUploadWorkflow(
         background_tasks=FailingBackgroundTasks(),
         db_factory=lambda: None,
-        uploads_path=tmp_path,
         enrichment_task=lambda *_args, **_kwargs: None,
     )
 
@@ -185,7 +182,6 @@ def test_post_upload_workflow_logs_schedule_failure_without_breaking_upload_side
         filename="holdings.csv",
     ))
 
-    assert (tmp_path / "portfolio_uploaded.csv").exists()
 
 
 def test_snapshot_capture_uses_explicit_cost_basis_fallback_for_untrusted_prices(db_session):

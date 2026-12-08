@@ -29,8 +29,6 @@ from app.schemas.portfolio import HoldingBase
 
 logger = logging.getLogger(__name__)
 
-UPLOADS_PATH = Path(__file__).parent.parent.parent / "uploads"
-
 # Legacy in-memory cache. UploadedPortfolioProvider is the canonical read path.
 _uploaded_holdings: list[HoldingBase] = []
 
