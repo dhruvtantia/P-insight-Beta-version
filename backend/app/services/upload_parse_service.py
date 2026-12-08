@@ -6,9 +6,11 @@ writes and has no side effects.
 """
 
 from app.ingestion.column_detector import REQUIRED_FIELDS, OPTIONAL_FIELDS, detect_columns
-from app.ingestion.normalizer import missing_optional_columns, preview_rows
+from app.ingestion.normalizer import missing_optional_columns, normalize_to_holdings, preview_rows
 from app.schemas.upload import ParseResponse
-from app.services.upload_file_utils import UploadServiceError, compute_source_digest, load_dataframe_from_upload
+from app.services.upload_file_utils import (
+    UploadServiceError, compute_source_digest, load_dataframe_from_upload, reject_duplicate_holdings,
+)
 
 
 async def parse_upload_file(filename: str | None, content: bytes) -> ParseResponse:
@@ -18,6 +20,9 @@ async def parse_upload_file(filename: str | None, content: bytes) -> ParseRespon
 
     col_names = list(df.columns)
     result = detect_columns(col_names)
+    if all(result.mapping[field] is not None for field in REQUIRED_FIELDS):
+        holdings, _ = normalize_to_holdings(df, result.mapping)
+        reject_duplicate_holdings(holdings)
 
     return ParseResponse(
         column_names=col_names,

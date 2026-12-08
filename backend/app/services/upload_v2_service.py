@@ -54,6 +54,7 @@ from app.services.upload_file_utils import (
     UploadServiceError,
     load_dataframe_from_upload,
     parse_column_mapping,
+    reject_duplicate_holdings,
     upload_filename,
     validate_column_mapping,
     verify_preview_digest,
@@ -583,6 +584,7 @@ async def confirm_upload_v2_file(
                 f"{[row.reasons for row in rejected[:3]]}"
             ),
         )
+    reject_duplicate_holdings(accepted)
 
     resolved_filename = upload_filename(filename)
     portfolio_id, revision_id = _persist_v2_base_portfolio(

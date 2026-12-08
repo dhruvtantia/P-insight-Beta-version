@@ -11,7 +11,9 @@ from app.core.public_errors import FailureReason
 from app.core.dependencies import DbSession, DataProvider, CurrentUserId
 from app.services.portfolio_service import PortfolioService
 from app.services.feature_registry import feature_dependency
-from app.services.upload_file_utils import UploadServiceError, load_dataframe_from_upload, read_bounded_upload
+from app.services.upload_file_utils import (
+    UploadServiceError, load_dataframe_from_upload, read_bounded_upload, reject_duplicate_holdings,
+)
 from app.schemas.portfolio import (
     PortfolioSummary,
     HoldingBase,
@@ -92,8 +94,8 @@ async def upload_portfolio(db: DbSession, user_id: CurrentUserId, file: UploadFi
     """
     Upload an Excel (.xlsx) or CSV (.csv) portfolio file.
 
-    Required columns: ticker, name, quantity, average_cost
-    Optional columns: current_price, sector, asset_class, currency
+    Required columns: ticker, quantity, average_cost
+    Optional columns: name, current_price, sector
 
     After upload, switch Data Mode to 'uploaded' to use this data.
     """
@@ -109,6 +111,7 @@ async def upload_portfolio(db: DbSession, user_id: CurrentUserId, file: UploadFi
         holdings, _skipped = normalize_to_holdings(df, mapping)
         if not holdings:
             raise UploadServiceError(422, "No valid rows could be parsed.")
+        reject_duplicate_holdings(holdings)
     except UploadServiceError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.detail) from None
 

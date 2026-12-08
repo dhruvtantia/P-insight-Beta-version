@@ -67,6 +67,17 @@ authentication token or idempotency key. V2 callers that omit it remain
 temporarily compatible; the eventual canonical command must require it and
 still needs a separate retry-stable idempotency key.
 
+## Duplicate Position Slice
+
+All five upload paths reject repeated normalized ticker symbols among valid
+positions with 422 before writing holdings. For example, `NSE:TCS` and `tcs`
+are the same ticker; a separately rejected invalid row does not count.
+Preview checks duplicates when required columns can be detected; confirm and
+refresh check the user's final mapping. Duplicate rows are not silently
+combined because weighted cost basis, lots, dates and conflicting prices need
+an explicit aggregation contract. Users must combine those positions in their
+source file for now.
+
 The XLSX sheet-dimension preflight relies on workbook metadata and the
 archive's declared expanded sizes. The final dataframe shape check provides
 another guard, but malformed archive and XML edge cases still require
@@ -95,7 +106,7 @@ owner-scoped storage adapter before real-data use.
 ## Remaining W4 Gates
 
 1. Define and enforce decimal, date, currency,
-   asset-class, exchange/ticker resolution, duplicate and error-reporting rules. Add
+   asset-class, exchange/ticker resolution, lot aggregation and error-reporting rules. Add
    adversarial workbook fixtures and ingress resource limits.
 2. Make preview and confirm share one canonical parser and row classifier;
    prove equivalent CSV/XLSX fixtures and bounded row-level diagnostics.

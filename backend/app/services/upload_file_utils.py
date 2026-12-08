@@ -24,6 +24,7 @@ from app.core.config import settings
 from app.core.public_errors import FailureReason
 from app.ingestion.column_detector import OPTIONAL_FIELDS, REQUIRED_FIELDS
 from app.ingestion.normalizer import read_file_as_dataframe
+from app.schemas.portfolio import HoldingBase
 
 ALLOWED_EXTENSIONS = {".csv", ".xlsx"}
 _COLUMN_MAPPING = TypeAdapter(dict[str, str | None])
@@ -78,6 +79,21 @@ def verify_preview_digest(content: bytes, digest: str | None) -> None:
         raise UploadServiceError(422, "Invalid source digest.")
     if compute_source_digest(content) != digest:
         raise UploadServiceError(409, "The file changed after preview. Parse it again before confirming.")
+
+
+def reject_duplicate_holdings(holdings: list[HoldingBase]) -> None:
+    seen: set[str] = set()
+    duplicates: set[str] = set()
+    for holding in holdings:
+        if holding.ticker in seen:
+            duplicates.add(holding.ticker)
+        seen.add(holding.ticker)
+    if duplicates:
+        examples = ", ".join(sorted(duplicates)[:10])
+        raise UploadServiceError(
+            422,
+            f"Duplicate ticker(s) in upload: {examples}. Combine positions before importing.",
+        )
 
 
 def upload_filename(filename: str | None) -> str:

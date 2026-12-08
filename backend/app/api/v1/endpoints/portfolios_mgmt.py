@@ -24,6 +24,7 @@ from app.services.feature_registry import feature_dependency
 from app.services.upload_file_utils import (
     UploadServiceError, load_dataframe_from_upload, parse_column_mapping, read_bounded_upload,
     validate_column_mapping,
+    reject_duplicate_holdings,
 )
 from app.schemas.portfolio_mgmt import (
     PortfolioMeta,
@@ -159,6 +160,10 @@ async def refresh_portfolio(
     holdings, skipped = normalize_to_holdings(df, col_map)
     if not holdings:
         raise HTTPException(status_code=422, detail="No valid rows could be parsed.")
+    try:
+        reject_duplicate_holdings(holdings)
+    except UploadServiceError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from None
 
     filename = file.filename or "upload"
     svc = PortfolioManagerService(db, user_id=user_id)

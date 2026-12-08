@@ -23,6 +23,7 @@ from app.services.upload_file_utils import (
     UploadServiceError,
     load_dataframe_from_upload,
     parse_column_mapping,
+    reject_duplicate_holdings,
     upload_filename,
     validate_column_mapping,
 )
@@ -73,6 +74,7 @@ async def confirm_legacy_upload(
                 f"{len(skipped)} row(s) had invalid required values. Check the column mapping."
             ),
         )
+    reject_duplicate_holdings(holdings)
 
     resolved_filename = upload_filename(filename)
     portfolio_id, revision_id = _persist_legacy_base_portfolio(
