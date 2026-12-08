@@ -15,6 +15,11 @@ The UI shows the classification separately from the source on the dashboard
 and portfolio management screens. An empty or unrecognized source is labelled
 unknown, never mock or live. Market price and fundamentals provenance is a
 different field: it must identify the provider, timestamp, and quality state.
+On holding reads, `data_source` describes the displayed price, not whether
+the position is real. A missing price is `unavailable`; CSV, broker-reported,
+live and stored prices retain distinct labels. The portfolio bundle's
+`summary.data_source` and `meta.mode` identify the data-provider route, while
+`meta.data_classification` identifies the trust label for positions.
 Do not infer real holdings from a plausible ticker, company name, positive
 price, filename, or the word `uploaded`.
 

@@ -96,6 +96,25 @@ refreshed it to revision 2, verified the visible holdings, deleted the
 revisioned portfolio, and confirmed a staged refresh failure preserved its
 prior active revision and holdings. The proof project and volume were removed.
 
+The actual local W1 Docker volume was confirmed synthetic-only and stopped
+before migration. A cold archive was restored into the separate persistent
+`pinsight-w1-pre-w3-backup_data` Docker volume and booted successfully; it
+matched W1 schema `8d2f0c1e6a72`, two portfolios, two holdings, zero ownerless
+rows and two exact W1 fixture descriptions. With API and worker stopped, the
+original local volume migrated to `9c6e8f4a2b11`. The first read-only audit
+found eligible IDs `[1, 2]` and no ownerless, inconsistent or mismatched rows.
+Because their old `source=manual` did not prove origin, the migration left them
+`unknown`; the guarded local seed then identified only their exact W1 fixture
+descriptions and relabeled them `mock/synthetic`. A second audit was unchanged;
+guarded `--apply --expected-count 2` backfilled both. The final audit found
+zero eligible, ownerless, inconsistent and mismatched rows, with two visible
+holdings and two active revisions. Local API smoke checks showed the synthetic
+classification, missing price as `unavailable`, owner revision read and a 404
+for the other fixture identity. All runtime containers were stopped afterward.
+The original volume and separate backup volume are retained; no real portfolio
+data was used. The archive under `/private/tmp/pinsight-w3-backups/` is
+additional short-term protection, not a durable off-device backup.
+
 ## Acceptance For This Slice
 
 Two accepted revisions retain different holdings, active pointer selects the
@@ -109,10 +128,10 @@ matching revision and visible holdings; its project and volume were removed.
 Another disposable PostgreSQL proof paused refresh after the pre-snapshot and
 confirmed a competing row lock timed out; refresh then committed revision 2,
 the replacement holding, and both snapshots. Its project and volume were
-removed. W3 remains open until the actual local database is audited under a
-write pause and any eligible owned portfolios are backfilled, followed by final
-exact-head checks and review. No merge or
-deployment is implied by passing local tests.
+removed. W3 remains open until final exact-head checks and review pass. The
+synthetic local database migration and backfill above do not validate real-data
+operations or complete the W4/W5 upload durability work. No merge or deployment
+is implied by passing local tests.
 
 ## W5 Durable-Work Handoff
 

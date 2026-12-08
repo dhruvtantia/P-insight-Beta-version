@@ -84,7 +84,13 @@ class UploadedPortfolioProvider(BaseDataProvider):
                 currency=h.currency or "INR",
                 purchase_date=getattr(h, "purchase_date", None),
                 notes=getattr(h, "notes", None),
-                data_source="uploaded",
+                data_source=(
+                    "unavailable" if h.current_price is None
+                    else "live" if h.price_status == "live" and h.price_source == "yfinance"
+                    else "uploaded" if h.price_source == "uploaded_csv"
+                    else "broker" if h.price_source == "broker_reported"
+                    else "db_only"
+                ),
                 price_status=getattr(h, "price_status", None) or (
                     "uploaded_current_price" if h.current_price is not None else "unknown"
                 ),

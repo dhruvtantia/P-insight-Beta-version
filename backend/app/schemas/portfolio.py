@@ -32,12 +32,12 @@ class HoldingBase(BaseModel):
         description="Date of purchase (YYYY-MM-DD or as found in the file)")
     notes: Optional[str] = Field(None, description="Free-text user annotations from the uploaded file")
     # Provenance: which data provider sourced current_price for this holding.
-    # "live" = yfinance live quote, "uploaded" = from file, None = default.
+    # "live" = yfinance quote, "uploaded" = from file, "broker" = broker price.
     data_source: Optional[str] = Field(None, example="live")
     price_status: Optional[str] = Field(None,
-        description="Price state: live|stale|missing|fallback_average_cost|uploaded_current_price|provider_failed|pending|unknown")
+        description="Price state: live|stale|missing|fallback_average_cost|uploaded_current_price|broker_reported|provider_failed|pending|unknown")
     price_source: Optional[str] = Field(None,
-        description="Provider/source for the current price: yfinance|uploaded_csv|db_only|average_cost|unknown")
+        description="Provider/source for the current price: yfinance|uploaded_csv|broker_reported|db_only|average_cost|unknown")
     price_timestamp: Optional[datetime] = Field(None,
         description="UTC timestamp when the price was fetched or recorded")
     price_failure_reason: Optional[SafePriceReason] = Field(None,

@@ -9,6 +9,7 @@
  *   db_only       — blue   — "STORED"        (yfinance unavailable, using DB-stored price)
  *   mock_fallback — amber  — "MOCK"          (yfinance miss, fell back to static)
  *   uploaded      — blue   — "UPLOADED"      (user-supplied file)
+ *   broker        — teal   — "BROKER"        (broker-reported price)
  *   mock          — slate  — "MOCK"          (default static data)
  *   unavailable   — red    — "UNAVAILABLE"   (yfinance failed, no stored price)
  */
@@ -20,6 +21,7 @@ export type DataSourceVariant =
   | 'db_only'
   | 'mock_fallback'
   | 'uploaded'
+  | 'broker'
   | 'mock'
   | 'unavailable'
   | 'unknown'
@@ -29,6 +31,7 @@ const STYLES: Record<DataSourceVariant, { bg: string; text: string; border: stri
   db_only:       { bg: 'bg-sky-50',     text: 'text-sky-700',     border: 'border-sky-200',     label: 'STORED'      },
   mock_fallback: { bg: 'bg-amber-50',   text: 'text-amber-700',   border: 'border-amber-200',   label: 'MOCK'        },
   uploaded:      { bg: 'bg-blue-50',    text: 'text-blue-700',    border: 'border-blue-200',    label: 'UPLOADED'    },
+  broker:        { bg: 'bg-teal-50',    text: 'text-teal-700',    border: 'border-teal-200',    label: 'BROKER'      },
   mock:          { bg: 'bg-slate-100',  text: 'text-slate-500',   border: 'border-slate-200',   label: 'MOCK'        },
   unavailable:   { bg: 'bg-red-50',     text: 'text-red-600',     border: 'border-red-200',     label: 'UNAVAILABLE' },
   unknown:       { bg: 'bg-slate-100',  text: 'text-slate-600',   border: 'border-slate-200', label: 'UNKNOWN'     },
@@ -56,6 +59,7 @@ export function DataSourceBadge({
     : source === 'db_only'      ? 'db_only'
     : source === 'mock_fallback' ? 'mock_fallback'
     : source === 'uploaded'    ? 'uploaded'
+    : source === 'broker'      ? 'broker'
     : source === 'mock'        ? 'mock'
     : source === 'unavailable' ? 'unavailable'
     : 'unknown'
@@ -69,6 +73,7 @@ export function DataSourceBadge({
       db_only:       'bg-sky-400',
       mock_fallback: 'bg-amber-400',
       uploaded:      'bg-blue-500',
+      broker:        'bg-teal-500',
       mock:          'bg-slate-400',
       unavailable:   'bg-red-500',
       unknown:       'bg-slate-400',

@@ -507,9 +507,10 @@ def test_authenticated_broker_sync_records_a_revision_and_source_evidence(monkey
             quantity=1, average_cost=100,
         ))
     monkeypatch.setattr(settings, "AUTH_ENABLED", True)
+    broker_holding = holding("NEW").model_copy(update={"current_price": 125.0})
     monkeypatch.setattr(
         "app.services.broker_service.get_connector",
-        lambda _name: SimpleNamespace(sync_holdings=lambda _config: SyncResult(holdings=[holding("NEW")])),
+        lambda _name: SimpleNamespace(sync_holdings=lambda _config: SyncResult(holdings=[broker_holding])),
     )
 
     with SessionLocal() as db:
@@ -521,6 +522,9 @@ def test_authenticated_broker_sync_records_a_revision_and_source_evidence(monkey
         source = db.get(SourceObject, revision.source_object_id)
         assert portfolio.active_revision_id == revision.id
         assert portfolio.data_classification == "broker_reported"
+        visible_holding = db.scalars(select(Holding).where(Holding.portfolio_id == portfolio_id)).one()
+        assert visible_holding.price_status == "broker_reported"
+        assert visible_holding.price_source == "broker_reported"
         assert revision.number == 2
         old_revision = db.scalar(select(PortfolioRevision).where(
             PortfolioRevision.portfolio_id == portfolio_id,
@@ -532,7 +536,7 @@ def test_authenticated_broker_sync_records_a_revision_and_source_evidence(monkey
         assert source.media_type == "application/vnd.pinsight.broker-holdings+json"
         expected = json.dumps({
             "broker": "zerodha", "portfolio_id": portfolio_id,
-            "holdings": [holding("NEW").model_dump(mode="json")],
+            "holdings": [broker_holding.model_dump(mode="json")],
         }, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
         assert source.sha256_digest == sha256(expected).hexdigest()
         assert RevisionService(db, user_id=user_id).holdings(

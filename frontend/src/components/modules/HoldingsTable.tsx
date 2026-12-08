@@ -127,6 +127,8 @@ function priceStateLabel(status: Holding['price_status'], usesFallback?: boolean
       return 'Stale'
     case 'uploaded_current_price':
       return 'Uploaded'
+    case 'broker_reported':
+      return 'Broker'
     case 'missing':
       return 'Missing'
     case 'provider_failed':
@@ -144,6 +146,7 @@ function priceStateClass(status: Holding['price_status'], usesFallback?: boolean
   }
   if (status === 'live') return 'border-emerald-200 bg-emerald-50 text-emerald-700'
   if (status === 'uploaded_current_price') return 'border-sky-200 bg-sky-50 text-sky-700'
+  if (status === 'broker_reported') return 'border-teal-200 bg-teal-50 text-teal-700'
   return 'border-slate-200 bg-slate-50 text-slate-500'
 }
 

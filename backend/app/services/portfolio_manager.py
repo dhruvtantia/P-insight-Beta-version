@@ -307,6 +307,7 @@ class PortfolioManagerService:
 
         # 2. Replace all holdings
         self.db.query(Holding).filter(Holding.portfolio_id == p.id).delete()
+        broker_reported_price = source_media_type == "application/vnd.pinsight.broker-holdings+json"
         new_holdings = [
             Holding(
                 portfolio_id=p.id,
@@ -317,11 +318,17 @@ class PortfolioManagerService:
                 current_price=h.current_price,
                 price_status=(
                     getattr(h, "price_status", None)
-                    or ("uploaded_current_price" if h.current_price is not None else "pending")
+                    or (
+                        "broker_reported" if broker_reported_price and h.current_price is not None
+                        else "uploaded_current_price" if h.current_price is not None else "pending"
+                    )
                 ),
                 price_source=(
                     getattr(h, "price_source", None)
-                    or ("uploaded_csv" if h.current_price is not None else None)
+                    or (
+                        "broker_reported" if broker_reported_price and h.current_price is not None
+                        else "uploaded_csv" if h.current_price is not None else None
+                    )
                 ),
                 price_timestamp=getattr(h, "price_timestamp", None),
                 price_failure_reason=getattr(h, "price_failure_reason", None),
