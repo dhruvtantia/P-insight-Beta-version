@@ -11,7 +11,7 @@ Pipeline stages:
      Adds a new tier: valid_with_warning — accepted but flagged.
 
   2. persist_base_portfolio(accepted, filename, db, user_id=user_id)
-       → portfolio_id: int
+       → (portfolio_id, revision_id, replayed)
      Single session, single commit.  All holdings enter the DB with
      enrichment_status="pending".
 
@@ -57,9 +57,11 @@ from app.services.upload_file_utils import (
     reject_duplicate_holdings,
     upload_filename,
     validate_column_mapping,
+    validate_import_command_id,
     verify_preview_digest,
 )
-from app.services.revision_service import lock_current_import
+from app.services.revision_service import RevisionConflict, RevisionService, lock_current_import
+from app.models.user import User
 from app.ingestion.normalizer import (
     _clean_ticker,
     _clean_numeric,
@@ -68,6 +70,7 @@ from app.ingestion.normalizer import (
 )
 
 import pandas as pd
+from sqlalchemy import select
 
 logger = logging.getLogger(__name__)
 
@@ -215,10 +218,11 @@ def persist_base_portfolio(
     *,
     user_id: Optional[int],
     source_content: bytes | None = None,
-) -> tuple[int, int | None]:
+    idempotency_key: str | None = None,
+) -> tuple[int, int | None, bool]:
     """
     Persist the base portfolio (no enrichment data) as a single transaction.
-    Returns the new portfolio ID and active revision ID.
+    Returns portfolio ID, active revision ID, and whether this command replayed.
 
     Uses PortfolioManagerService.save_uploaded_portfolio() so the logic is
     identical to the existing path — no duplication. `user_id` stamps ownership
@@ -227,9 +231,19 @@ def persist_base_portfolio(
     from app.services.portfolio_manager import PortfolioManagerService
     from app.services.snapshot_service import SnapshotService
 
+    if idempotency_key and user_id is not None:
+        if db.scalar(select(User).where(User.id == user_id).with_for_update()) is None:
+            raise ValueError("Upload owner does not exist")
+        previous = RevisionService(db, user_id=user_id).replay_upload(
+            idempotency_key=idempotency_key, content=source_content or b"", holdings=holdings,
+        )
+        if previous is not None:
+            return previous.id, previous.active_revision_id, True
+
     mgr = PortfolioManagerService(db, user_id=user_id)
     portfolio = mgr.save_uploaded_portfolio(
         holdings, filename=filename, source_content=source_content,
+        idempotency_key=idempotency_key if user_id is not None else None,
     )
 
     # Auto-snapshot on upload
@@ -238,7 +252,7 @@ def persist_base_portfolio(
     except Exception as exc:
         logger.warning("Could not create upload snapshot: %s", exc)
 
-    return portfolio.id, portfolio.active_revision_id
+    return portfolio.id, portfolio.active_revision_id, False
 
 
 # ─── DB-backed quant pre-warm ────────────────────────────────────────────────
@@ -557,6 +571,7 @@ async def confirm_upload_v2_file(
     background_tasks: BackgroundTasks,
     user_id: Optional[int],
     source_digest: str | None = None,
+    import_command_id: str | None = None,
     enrichment_task=run_background_enrichment,
 ) -> V2ConfirmResponse:
     """
@@ -567,10 +582,14 @@ async def confirm_upload_v2_file(
     """
     col_map = _parse_v2_column_mapping(column_mapping)
     df = load_dataframe_from_upload(filename, content)
+    if settings.AUTH_ENABLED and user_id is not None:
+        if source_digest is None or import_command_id is None:
+            raise UploadServiceError(422, "Preview digest and import command ID are required.")
     verify_preview_digest(content, source_digest)
     if df.empty:
         raise UploadServiceError(422, "The uploaded file has no data rows.")
     validate_column_mapping(col_map, list(df.columns))
+    validate_import_command_id(import_command_id)
 
     total_rows = len(df)
     accepted, rejected, warning_rows = classify_rows_v2(df, col_map)
@@ -587,24 +606,26 @@ async def confirm_upload_v2_file(
     reject_duplicate_holdings(accepted)
 
     resolved_filename = upload_filename(filename)
-    portfolio_id, revision_id = _persist_v2_base_portfolio(
+    portfolio_id, revision_id, replayed = _persist_v2_base_portfolio(
         accepted, resolved_filename, user_id=user_id, source_content=content,
+        idempotency_key=import_command_id,
     )
 
     from app.db.database import SessionLocal
     from app.services.post_upload_workflow import PostUploadWorkflow, UploadCompleted
 
-    PostUploadWorkflow(
-        background_tasks=background_tasks,
-        db_factory=SessionLocal,
-        enrichment_task=enrichment_task,
-    ).run(UploadCompleted(
-        portfolio_id=portfolio_id,
-        holdings=list(accepted),
-        filename=resolved_filename,
-        user_id=user_id,
-        revision_id=revision_id,
-    ))
+    if not replayed:
+        PostUploadWorkflow(
+            background_tasks=background_tasks,
+            db_factory=SessionLocal,
+            enrichment_task=enrichment_task,
+        ).run(UploadCompleted(
+            portfolio_id=portfolio_id,
+            holdings=list(accepted),
+            filename=resolved_filename,
+            user_id=user_id,
+            revision_id=revision_id,
+        ))
 
     result = build_v2_response(
         portfolio_id=portfolio_id,
@@ -642,8 +663,8 @@ def _parse_v2_column_mapping(column_mapping: str) -> dict[str, Optional[str]]:
 
 def _persist_v2_base_portfolio(
     accepted: list[HoldingBase], filename: str, *, user_id: Optional[int],
-    source_content: bytes | None = None,
-) -> tuple[int, int | None]:
+    source_content: bytes | None = None, idempotency_key: str | None = None,
+) -> tuple[int, int | None, bool]:
     try:
         from app.db.database import SessionLocal
 
@@ -651,9 +672,12 @@ def _persist_v2_base_portfolio(
         try:
             return persist_base_portfolio(
                 accepted, filename, db, user_id=user_id, source_content=source_content,
+                idempotency_key=idempotency_key,
             )
         finally:
             db.close()
+    except RevisionConflict as exc:
+        raise UploadServiceError(409, str(exc)) from None
     except Exception as exc:
         logger.error("V2 DB persist failed: %s", exc)
         raise UploadServiceError(500, FailureReason.SAVE_FAILED.value) from exc

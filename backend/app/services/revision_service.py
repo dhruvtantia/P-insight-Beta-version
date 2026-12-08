@@ -89,6 +89,33 @@ class RevisionService:
             return None
         return self.get(portfolio_id=portfolio_id, revision_id=portfolio.active_revision_id)
 
+    def replay_upload(
+        self, *, idempotency_key: str, content: bytes, holdings: list[HoldingBase],
+    ) -> Portfolio | None:
+        revision = self.db.scalar(select(PortfolioRevision).where(
+            PortfolioRevision.user_id == self.user_id,
+            PortfolioRevision.idempotency_key == idempotency_key,
+        ))
+        if revision is None:
+            return None
+        source = self.db.get(SourceObject, revision.source_object_id)
+        accepted = list(self.db.scalars(select(HoldingRevision).where(
+            HoldingRevision.revision_id == revision.id,
+        ).order_by(HoldingRevision.ordinal)))
+        if (
+            source is None
+            or source.sha256_digest != sha256(content).hexdigest()
+            or [row.payload for row in accepted] != [holding.model_dump(mode="json") for holding in holdings]
+        ):
+            raise RevisionConflict("Import command key was used for different holdings or source")
+        portfolio = self.db.scalar(select(Portfolio).where(
+            Portfolio.id == revision.portfolio_id,
+            Portfolio.user_id == self.user_id,
+        ))
+        if portfolio is None or portfolio.active_revision_id != revision.id or not portfolio.is_active:
+            raise RevisionConflict("Import command was superseded")
+        return portfolio
+
     def holdings(self, *, portfolio_id: int, revision_id: int) -> list[HoldingRevision]:
         if self.get(portfolio_id=portfolio_id, revision_id=revision_id) is None:
             return []
@@ -183,6 +210,7 @@ class RevisionService:
     def accept_upload(
         self, *, portfolio_id: int, filename: str, content: bytes,
         holdings: list[HoldingBase], media_type: str | None = None,
+        idempotency_key: str | None = None,
     ) -> PortfolioRevision:
         lower = filename.lower()
         if media_type is None:
@@ -195,7 +223,7 @@ class RevisionService:
         return self.accept(
             portfolio_id=portfolio_id, source_digest=sha256(content).hexdigest(),
             filename=filename, media_type=media_type, byte_size=len(content),
-            idempotency_key=f"upload:{uuid4().hex}", holdings=holdings,
+            idempotency_key=idempotency_key or f"upload:{uuid4().hex}", holdings=holdings,
         )
 
     def accept(

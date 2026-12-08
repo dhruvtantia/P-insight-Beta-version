@@ -81,6 +81,11 @@ def verify_preview_digest(content: bytes, digest: str | None) -> None:
         raise UploadServiceError(409, "The file changed after preview. Parse it again before confirming.")
 
 
+def validate_import_command_id(value: str | None) -> None:
+    if value is not None and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}", value):
+        raise UploadServiceError(422, "Invalid import command ID.")
+
+
 def reject_duplicate_holdings(holdings: list[HoldingBase]) -> None:
     seen: set[str] = set()
     duplicates: set[str] = set()

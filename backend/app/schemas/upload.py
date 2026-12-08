@@ -20,6 +20,7 @@ class ParseResponse(BaseModel):
     preview_rows:     list[dict]
     row_count:        int
     source_digest:    str
+    import_command_id: str
     missing_optional: list[str]
     required_fields:  list[str]
     optional_fields:  list[str]

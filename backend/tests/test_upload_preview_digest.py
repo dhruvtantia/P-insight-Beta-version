@@ -25,6 +25,8 @@ def test_parse_returns_stable_source_digest(client):
     second = client.post("/api/v1/upload/parse", files={"file": ("portfolio.csv", CSV, "text/csv")})
     assert first.status_code == second.status_code == 200
     assert first.json()["source_digest"] == second.json()["source_digest"] == sha256(CSV).hexdigest()
+    assert len(first.json()["import_command_id"]) == 32
+    assert first.json()["import_command_id"] != second.json()["import_command_id"]
 
 
 @pytest.mark.parametrize("content,digest,status", [

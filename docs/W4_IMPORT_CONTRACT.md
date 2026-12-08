@@ -63,9 +63,28 @@ Preview returns SHA-256 of the original bounded upload bytes. The upload wizard
 sends that digest with V2 confirm, which rejects malformed digests with 422 and
 changed bytes with 409 before persistence. This prevents a file substitution
 between the user's review and confirmation. The digest is evidence, not an
-authentication token or idempotency key. V2 callers that omit it remain
-temporarily compatible; the eventual canonical command must require it and
-still needs a separate retry-stable idempotency key.
+authentication token or idempotency key. Authenticated V2 callers must send
+both the digest and the separate import command ID returned by preview;
+unauthenticated local compatibility mode still permits omission.
+
+## Retry-Stable V2 Confirm Slice
+
+Preview issues a fresh random import command ID. The upload wizard carries it
+through V2 confirm. An authenticated request missing either this ID or the
+preview digest returns 422 before persistence. A retry with the same owner,
+command ID, original bytes and normalized holdings returns the existing
+portfolio and active revision without creating another portfolio, snapshot or
+background enrichment task. Reusing that ID with changed bytes or holdings,
+or after its portfolio has been superseded, returns 409. Separate owners may
+use the same ID independently. IDs are bounded to 128 ASCII characters and
+validated before database writes.
+
+The owner row lock and revision uniqueness constraint serialize simultaneous
+requests on PostgreSQL. A synthetic-only disposable PostgreSQL proof ran two
+concurrent confirms and observed one portfolio, one revision and one holding;
+the proof volume was removed. This is a V2 confirm guarantee, not yet a
+guarantee for legacy confirm, refresh, the compatibility upload route, or
+durable background work. The original file bytes are still not retained.
 
 ## Duplicate Position Slice
 
@@ -110,8 +129,9 @@ owner-scoped storage adapter before real-data use.
    adversarial workbook fixtures and ingress resource limits.
 2. Make preview and confirm share one canonical parser and row classifier;
    prove equivalent CSV/XLSX fixtures and bounded row-level diagnostics.
-3. Require the preview digest and a separate retry-stable confirm command ID
-   on the canonical path, with duplicate and conflict tests.
+3. Extend the verified V2 digest and retry-stable command contract to the
+   canonical command and compatibility wrappers, with restart and failure
+   recovery tests.
 4. Store original source bytes behind an owner-scoped private storage adapter.
    The obsolete shared canonical CSV write is removed. No external
    storage service is provisioned by this document.

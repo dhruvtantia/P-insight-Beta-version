@@ -47,6 +47,7 @@ interface ParseResult {
   preview_rows:     Record<string, unknown>[]
   row_count:        number
   source_digest:    string
+  import_command_id: string
   missing_optional: string[]    // optional cols absent — will be enriched post-import
   required_fields:  string[]
   optional_fields:  string[]
@@ -619,7 +620,9 @@ export default function UploadPage() {
     setStep('importing')
 
     try {
-      const data = await uploadApi.confirmV2<V2ConfirmResult>(file, mapping, parseResult.source_digest)
+      const data = await uploadApi.confirmV2<V2ConfirmResult>(
+        file, mapping, parseResult.source_digest, parseResult.import_command_id,
+      )
       setV2Result(data)
       setV2Status(null)
       setPollingError(null)

@@ -138,8 +138,8 @@ export interface paths {
          * Upload portfolio file
          * @description Upload an Excel (.xlsx) or CSV (.csv) portfolio file.
          *
-         *     Required columns: ticker, name, quantity, average_cost
-         *     Optional columns: current_price, sector, asset_class, currency
+         *     Required columns: ticker, quantity, average_cost
+         *     Optional columns: name, current_price, sector
          *
          *     After upload, switch Data Mode to 'uploaded' to use this data.
          */
@@ -1725,6 +1725,11 @@ export interface components {
              * @description SHA-256 digest returned by /upload/parse
              */
             source_digest?: string | null;
+            /**
+             * Import Command Id
+             * @description Retry-stable command ID returned by /upload/parse
+             */
+            import_command_id?: string | null;
         };
         /** Body_parse_upload_api_v1_upload_parse_post */
         Body_parse_upload_api_v1_upload_parse_post: {
@@ -2930,6 +2935,8 @@ export interface components {
             row_count: number;
             /** Source Digest */
             source_digest: string;
+            /** Import Command Id */
+            import_command_id: string;
             /** Missing Optional */
             missing_optional: string[];
             /** Required Fields */

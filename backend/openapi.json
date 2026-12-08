@@ -340,7 +340,7 @@
           "Portfolio"
         ],
         "summary": "Upload portfolio file",
-        "description": "Upload an Excel (.xlsx) or CSV (.csv) portfolio file.\n\nRequired columns: ticker, name, quantity, average_cost\nOptional columns: current_price, sector, asset_class, currency\n\nAfter upload, switch Data Mode to 'uploaded' to use this data.",
+        "description": "Upload an Excel (.xlsx) or CSV (.csv) portfolio file.\n\nRequired columns: ticker, quantity, average_cost\nOptional columns: name, current_price, sector\n\nAfter upload, switch Data Mode to 'uploaded' to use this data.",
         "operationId": "upload_portfolio_api_v1_portfolio_upload_post",
         "parameters": [
           {
@@ -4620,6 +4620,18 @@
             ],
             "title": "Source Digest",
             "description": "SHA-256 digest returned by /upload/parse"
+          },
+          "import_command_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Import Command Id",
+            "description": "Retry-stable command ID returned by /upload/parse"
           }
         },
         "type": "object",
@@ -7880,6 +7892,10 @@
             "type": "string",
             "title": "Source Digest"
           },
+          "import_command_id": {
+            "type": "string",
+            "title": "Import Command Id"
+          },
           "missing_optional": {
             "items": {
               "type": "string"
@@ -7911,6 +7927,7 @@
           "preview_rows",
           "row_count",
           "source_digest",
+          "import_command_id",
           "missing_optional",
           "required_fields",
           "optional_fields"

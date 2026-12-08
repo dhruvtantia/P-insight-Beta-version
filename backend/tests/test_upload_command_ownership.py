@@ -107,12 +107,125 @@ def _post_upload(client, url, headers=None, ticker="TESTNEW", content=None, **ex
         "ticker,name,quantity,average_cost,current_price,sector\n"
         f"{ticker},Synthetic holding,3,100,110,Technology\n"
     ).encode()
+    uploaded = csv if content is None else content
+    data = {"column_mapping": MAPPING, **extra_fields}
+    if url.endswith("/v2/confirm"):
+        data.setdefault("source_digest", sha256(uploaded).hexdigest())
+        data.setdefault("import_command_id", secrets.token_hex(16))
     return client.post(
         url,
         headers=headers or {},
-        files={"file": ("same-name.csv", csv if content is None else content, "text/csv")},
-        data={"column_mapping": MAPPING, **extra_fields},
+        files={"file": ("same-name.csv", uploaded, "text/csv")},
+        data=data,
     )
+
+
+@pytest.mark.parametrize("missing", ["source_digest", "import_command_id"])
+def test_authenticated_v2_confirm_requires_retry_evidence(client, upload_accounts, missing):
+    csv = b"ticker,name,quantity,average_cost,current_price,sector\nTCS,Synthetic,1,100,110,IT\n"
+    data = {
+        "column_mapping": MAPPING,
+        "source_digest": sha256(csv).hexdigest(),
+        "import_command_id": "required-evidence",
+    }
+    del data[missing]
+    before = _database_state()
+    response = client.post(
+        "/api/v1/upload/v2/confirm",
+        headers=upload_accounts.headers("first"),
+        files={"file": ("portfolio.csv", csv, "text/csv")},
+        data=data,
+    )
+    assert response.status_code == 422
+    assert _database_state() == before
+
+
+def test_v2_retry_with_same_command_does_not_create_another_portfolio(client, upload_accounts, monkeypatch):
+    import app.api.v1.endpoints.upload as upload_endpoint
+
+    scheduled = []
+
+    async def track_background(*args, **kwargs):
+        scheduled.append(args[0])
+
+    monkeypatch.setattr(upload_endpoint, "run_background_enrichment", track_background)
+    key = "retry-command-1"
+    headers = upload_accounts.headers("first")
+    first = _post_upload(client, "/api/v1/upload/v2/confirm", headers, import_command_id=key)
+    assert first.status_code == 200
+    after_first = _database_state()
+    second = _post_upload(client, "/api/v1/upload/v2/confirm", headers, import_command_id=key)
+    assert second.status_code == 200
+    assert second.json()["portfolio_id"] == first.json()["portfolio_id"]
+    assert _database_state() == after_first
+    assert scheduled == [first.json()["portfolio_id"]]
+    with SessionLocal() as db:
+        assert db.query(PortfolioRevision).filter_by(
+            user_id=upload_accounts.users["first"], idempotency_key=key,
+        ).count() == 1
+
+
+def test_v2_retry_with_changed_content_conflicts_without_mutation(client, upload_accounts):
+    key = "retry-command-changed"
+    headers = upload_accounts.headers("first")
+    first = _post_upload(client, "/api/v1/upload/v2/confirm", headers, import_command_id=key)
+    assert first.status_code == 200
+    after_first = _database_state()
+    second = _post_upload(client, "/api/v1/upload/v2/confirm", headers, ticker="INFY", import_command_id=key)
+    assert second.status_code == 409
+    assert _database_state() == after_first
+
+
+def test_v2_same_source_with_changed_mapping_conflicts(client, upload_accounts):
+    key = "retry-command-mapping"
+    headers = upload_accounts.headers("first")
+    first = _post_upload(client, "/api/v1/upload/v2/confirm", headers, import_command_id=key)
+    assert first.status_code == 200
+    after_first = _database_state()
+    swapped = json.dumps({
+        "ticker": "ticker", "name": "name", "quantity": "average_cost",
+        "average_cost": "quantity", "current_price": "current_price", "sector": "sector",
+    })
+    second = _post_upload(
+        client, "/api/v1/upload/v2/confirm", headers,
+        import_command_id=key, column_mapping=swapped,
+    )
+    assert second.status_code == 409
+    assert _database_state() == after_first
+
+
+@pytest.mark.parametrize("key", ["bad key", "x" * 129])
+def test_v2_invalid_command_id_rejects_before_mutation(client, upload_accounts, key):
+    before = _database_state()
+    response = _post_upload(
+        client, "/api/v1/upload/v2/confirm", upload_accounts.headers("first"),
+        import_command_id=key,
+    )
+    assert response.status_code == 422
+    assert _database_state() == before
+
+
+def test_v2_same_command_key_is_scoped_to_owner(client, upload_accounts):
+    key = "retry-command-two-owners"
+    first = _post_upload(
+        client, "/api/v1/upload/v2/confirm", upload_accounts.headers("first"), import_command_id=key,
+    )
+    second = _post_upload(
+        client, "/api/v1/upload/v2/confirm", upload_accounts.headers("second"), import_command_id=key,
+    )
+    assert first.status_code == second.status_code == 200
+    assert first.json()["portfolio_id"] != second.json()["portfolio_id"]
+
+
+def test_v2_superseded_command_replay_conflicts(client, upload_accounts):
+    headers = upload_accounts.headers("first")
+    first = _post_upload(client, "/api/v1/upload/v2/confirm", headers, import_command_id="older-command")
+    newer = _post_upload(client, "/api/v1/upload/v2/confirm", headers, ticker="INFY", import_command_id="newer-command")
+    assert first.status_code == newer.status_code == 200
+    before_replay = _database_state()
+    replay = _post_upload(client, "/api/v1/upload/v2/confirm", headers, import_command_id="older-command")
+    assert replay.status_code == 409
+    assert _database_state() == before_replay
 
 
 def _assert_owned_creation(before, after, owner_id, ticker):

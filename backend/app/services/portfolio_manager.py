@@ -153,6 +153,7 @@ class PortfolioManagerService:
         name: Optional[str] = None,
         *,
         source_content: bytes | None = None,
+        idempotency_key: str | None = None,
     ) -> Portfolio:
         """
         Persist a confirmed upload as a Portfolio + holdings in the DB.
@@ -231,7 +232,7 @@ class PortfolioManagerService:
 
             RevisionService(self.db, user_id=self.user_id).accept_upload(
                 portfolio_id=p.id, filename=filename, content=source_content,
-                holdings=holdings,
+                holdings=holdings, idempotency_key=idempotency_key,
             )
         self.db.commit()
         invalidate_private_computations()
