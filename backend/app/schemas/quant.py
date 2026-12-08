@@ -49,7 +49,7 @@ class BenchmarkMetrics(BaseModel):
     annualized_volatility: Optional[float] = None
     sharpe_ratio:          Optional[float] = None
     max_drawdown:          Optional[float] = None
-    source:                str = "mock"
+    source:                str = "unknown"
 
 
 class HoldingContribution(BaseModel):

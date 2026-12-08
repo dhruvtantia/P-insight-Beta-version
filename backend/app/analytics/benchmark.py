@@ -16,6 +16,7 @@ Cache: in-process, 1-hour TTL for live data.
 import time
 import logging
 from app.core.public_errors import FailureReason
+from app.core.config import settings
 import numpy as np
 from datetime import date, timedelta
 from typing import Optional
@@ -96,6 +97,10 @@ def fetch_benchmark_live(period: str = "1y") -> dict:
     Returns source="unavailable" with empty data[] on any failure — does NOT
     fall back to synthetic / mock data.
     """
+    if not settings.LIVE_API_ENABLED:
+        return {"ticker": BENCHMARK_TICKER, "name": BENCHMARK_NAME,
+                "period": period, "data": [], "source": "unavailable",
+                "error": FailureReason.MARKET_DISABLED.value}
     cache_key = f"{BENCHMARK_TICKER}_{period}"
     cached = _from_cache(cache_key)
     if cached:

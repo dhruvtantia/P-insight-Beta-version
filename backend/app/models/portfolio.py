@@ -7,7 +7,7 @@ Keep models and schemas separate — they serve different purposes.
 """
 
 from sqlalchemy import (
-    Column, Integer, String, Float, DateTime, ForeignKey, Text, Boolean, UniqueConstraint,
+    Column, Integer, String, Float, DateTime, ForeignKey, Text, Boolean, UniqueConstraint, CheckConstraint,
 )
 from sqlalchemy.orm import relationship
 from datetime import datetime, timezone
@@ -17,15 +17,25 @@ from app.db.database import Base
 
 class Portfolio(Base):
     __tablename__ = "portfolios"
+    __table_args__ = (CheckConstraint(
+        "data_classification IN ('synthetic', 'user_supplied', 'broker_reported', 'unknown')",
+        name="ck_portfolio_data_classification",
+    ),)
 
     id = Column(Integer, primary_key=True, index=True)
     # Tenancy owner — nullable during the single-user→multi-user transition
     # (legacy rows have no owner). Enforced non-null for new rows when
     # AUTH_ENABLED. See app.core.auth and PortfolioReadService scoping.
     user_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
+    active_revision_id = Column(
+        Integer,
+        ForeignKey("portfolio_revisions.id", name="fk_portfolios_active_revision_id", use_alter=True),
+        nullable=True,
+    )
     name = Column(String(100), nullable=False, default="My Portfolio")
-    source = Column(String(20), nullable=False, default="mock")
+    source = Column(String(20), nullable=False, default="manual")
     # source values: "mock" | "uploaded" | "manual" | "live" | "broker"
+    data_classification = Column(String(24), nullable=False, default="unknown", server_default="unknown")
 
     # New in Phase 5 — Persistence
     is_active    = Column(Boolean, nullable=False, default=False)

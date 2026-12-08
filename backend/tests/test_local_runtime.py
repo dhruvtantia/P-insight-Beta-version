@@ -24,7 +24,37 @@ def test_seed_is_idempotent_and_preserves_existing_data():
         assert session.query(Holding).count() == 2
         assert session.query(Holding).first().quantity == 99
         assert len({p.user_id for p in session.query(Portfolio)}) == 2
+        assert all(
+            p.source == "mock" and p.data_classification == "synthetic"
+            for p in session.query(Portfolio)
+        )
         assert all(h.currency == "INR" and h.current_price is None for h in session.query(Holding))
+    engine.dispose()
+
+
+def test_seed_relabels_only_identified_legacy_fixture():
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    with Session(engine) as session, session.begin():
+        user = User(supabase_user_id="00000000-0000-4000-8000-000000000001")
+        session.add(user)
+        session.flush()
+        fixture = Portfolio(
+            user_id=user.id, name="Synthetic INR 1", source="manual",
+            description="Synthetic W1 fixture, not market data",
+        )
+        unrelated = Portfolio(
+            user_id=user.id, name="Other manual", source="manual",
+            description="User-supplied position",
+        )
+        session.add_all([unrelated, fixture])
+        session.flush()
+        fixture_id, unrelated_id = fixture.id, unrelated.id
+        local_runtime.seed(session)
+        assert session.get(Portfolio, fixture_id).source == "mock"
+        assert session.get(Portfolio, fixture_id).data_classification == "synthetic"
+        assert session.get(Portfolio, unrelated_id).source == "manual"
+        assert session.get(Portfolio, unrelated_id).data_classification == "unknown"
     engine.dispose()
 
 

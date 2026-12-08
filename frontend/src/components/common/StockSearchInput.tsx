@@ -9,7 +9,8 @@
  *   - Filters STOCK_LIST client-side as the user types (ticker prefix → exact →
  *     ticker contains → name substring — scored, best match first)
  *   - Shows a dropdown of up to 8 suggestions
- *   - On selection, calls onSelect(ticker, name, sector)
+ *   - On selection, commits only the ticker; catalog names/sectors are suggestions,
+ *     not verified facts to persist into a watchlist or simulation.
  *   - If the user types a ticker not in the list and presses Enter,
  *     raw value is passed as-is — allows arbitrary tickers e.g. SMALLCAP.NS
  *   - Keyboard nav: ArrowUp/Down, Enter to commit, Escape to dismiss
@@ -30,7 +31,7 @@ interface StockSearchInputProps {
   /** Called on every keystroke — update the controlled value in parent */
   onChange:     (raw: string) => void
   /** Called when a suggestion is selected or raw input is committed (Enter/blur) */
-  onSelect:     (ticker: string, name?: string, sector?: string) => void
+  onSelect:     (ticker: string) => void
   placeholder?: string
   disabled?:    boolean
   className?:   string
@@ -100,7 +101,7 @@ export function StockSearchInput({
   }, [activeIdx])
 
   function commit(s: StockSuggestion) {
-    onSelect(s.ticker, s.name, s.sector)
+    onSelect(s.ticker)
     onChange(s.ticker)
     setOpen(false)
     setActiveIdx(-1)
@@ -166,6 +167,7 @@ export function StockSearchInput({
           autoFocus={autoFocus}
           autoComplete="off"
           spellCheck={false}
+          role="combobox"
           className={cn(
             'w-full rounded-md border border-slate-200 bg-white',
             'pl-8 py-2 text-sm text-slate-800 font-mono uppercase',

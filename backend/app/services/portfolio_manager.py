@@ -15,6 +15,7 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from sqlalchemy.orm import Session
+from sqlalchemy import select
 
 from app.core.config import settings
 from app.core.public_errors import FailureReason, public_reason
@@ -119,6 +120,10 @@ class PortfolioManagerService:
                 success=False, deleted_id=portfolio_id, message="Portfolio not found"
             )
         was_active = p.is_active
+        if p.user_id is not None:
+            from app.services.revision_service import RevisionService
+
+            RevisionService(self.db, user_id=p.user_id).remove_for_portfolio(portfolio_id=p.id)
         self.db.delete(p)
         self.db.commit()
 
@@ -146,6 +151,8 @@ class PortfolioManagerService:
         holdings: list[HoldingBase],
         filename: str,
         name: Optional[str] = None,
+        *,
+        source_content: bytes | None = None,
     ) -> Portfolio:
         """
         Persist a confirmed upload as a Portfolio + holdings in the DB.
@@ -155,6 +162,8 @@ class PortfolioManagerService:
         """
         if settings.AUTH_ENABLED and self.user_id is None:
             raise ValueError("Authenticated owner context is required for uploads")
+        if settings.AUTH_ENABLED and not source_content:
+            raise ValueError("Authenticated upload requires original source bytes")
 
         now = datetime.now(timezone.utc)
         portfolio_name = name or f"Upload — {filename}"
@@ -172,6 +181,7 @@ class PortfolioManagerService:
             user_id=self.user_id,
             name=portfolio_name,
             source="uploaded",
+            data_classification="user_supplied",
             is_active=True,
             upload_filename=filename,
             description=f"Uploaded from {filename}",
@@ -216,6 +226,13 @@ class PortfolioManagerService:
             for h in holdings
         ]
         self.db.add_all(db_holdings)
+        if source_content is not None and self.user_id is not None:
+            from app.services.revision_service import RevisionService
+
+            RevisionService(self.db, user_id=self.user_id).accept_upload(
+                portfolio_id=p.id, filename=filename, content=source_content,
+                holdings=holdings,
+            )
         self.db.commit()
         invalidate_private_computations()
         self.db.refresh(p)
@@ -233,6 +250,11 @@ class PortfolioManagerService:
         portfolio_id: int,
         holdings: list[HoldingBase],
         filename: str,
+        *,
+        source_content: bytes | None = None,
+        source_media_type: str | None = None,
+        expected_revision_id: int | None = None,
+        check_expected_revision: bool = False,
     ) -> tuple[Portfolio, Optional[int], Optional[int]]:
         """
         Replace an existing uploaded portfolio's holdings with new data.
@@ -252,20 +274,40 @@ class PortfolioManagerService:
             raise ValueError(f"Portfolio {portfolio_id} not found")
         if p.source not in ("uploaded", "broker"):
             raise ValueError(f"Portfolio '{p.name}' (source={p.source}) is not refreshable")
+        if settings.AUTH_ENABLED and not source_content:
+            raise ValueError("Authenticated refresh requires source evidence")
+
+        # Serialize replacement with background writes against the same portfolio.
+        if self.user_id is not None:
+            locked = self.db.scalar(select(Portfolio).where(
+                Portfolio.id == portfolio_id, Portfolio.user_id == self.user_id,
+            ).with_for_update().execution_options(populate_existing=True))
+            if locked is None:
+                raise ValueError(f"Portfolio {portfolio_id} not found")
+            p = locked
+        if check_expected_revision and p.active_revision_id != expected_revision_id:
+            from app.services.revision_service import RevisionConflict
+
+            raise RevisionConflict("Portfolio revision changed during refresh")
 
         snap_svc = SnapshotService(self.db)
         now = datetime.now(timezone.utc)
 
         # 1. Pre-refresh snapshot (capture the "before" state)
-        pre_snap_id: Optional[int] = None
-        try:
-            pre_snap = snap_svc.capture(p.id, label=f"Pre-refresh ({filename})")
-            pre_snap_id = pre_snap.id
-        except Exception as exc:
-            logger.warning("Could not create pre-refresh snapshot: %s", exc)
+        pre_snap = snap_svc.capture(p.id, label=f"Pre-refresh ({filename})", commit=False)
+        pre_snap_id = pre_snap.id
+
+        revision_service = None
+        if source_content is not None and self.user_id is not None:
+            from app.services.revision_service import RevisionService
+
+            revision_service = RevisionService(self.db, user_id=self.user_id)
+            if p.active_revision_id is None:
+                revision_service.backfill(portfolio_id=p.id)
 
         # 2. Replace all holdings
         self.db.query(Holding).filter(Holding.portfolio_id == p.id).delete()
+        broker_reported_price = source_media_type == "application/vnd.pinsight.broker-holdings+json"
         new_holdings = [
             Holding(
                 portfolio_id=p.id,
@@ -276,11 +318,17 @@ class PortfolioManagerService:
                 current_price=h.current_price,
                 price_status=(
                     getattr(h, "price_status", None)
-                    or ("uploaded_current_price" if h.current_price is not None else "pending")
+                    or (
+                        "broker_reported" if broker_reported_price and h.current_price is not None
+                        else "uploaded_current_price" if h.current_price is not None else "pending"
+                    )
                 ),
                 price_source=(
                     getattr(h, "price_source", None)
-                    or ("uploaded_csv" if h.current_price is not None else None)
+                    or (
+                        "broker_reported" if broker_reported_price and h.current_price is not None
+                        else "uploaded_csv" if h.current_price is not None else None
+                    )
                 ),
                 price_timestamp=getattr(h, "price_timestamp", None),
                 price_failure_reason=getattr(h, "price_failure_reason", None),
@@ -307,9 +355,18 @@ class PortfolioManagerService:
             "import_time":  now.isoformat(),
         })
         p.upload_filename  = filename
+        p.data_classification = (
+            "broker_reported" if source_media_type == "application/vnd.pinsight.broker-holdings+json"
+            else "user_supplied"
+        )
         p.last_synced_at   = now
         p.source_metadata  = meta
         p.updated_at       = now
+        if revision_service is not None:
+            revision_service.accept_upload(
+                portfolio_id=p.id, filename=filename, content=source_content,
+                holdings=holdings, media_type=source_media_type,
+            )
         self.db.commit()
         invalidate_private_computations()
         self.db.refresh(p)
@@ -411,6 +468,7 @@ class PortfolioManagerService:
             user_id=self.user_id,
             name=name,
             source="manual",
+            data_classification="user_supplied",
             is_active=False,
             description=description,
         )
@@ -432,6 +490,7 @@ class PortfolioManagerService:
             id=p.id,
             name=p.name,
             source=p.source,
+            data_classification=p.data_classification,
             is_active=p.is_active,
             description=p.description,
             upload_filename=p.upload_filename,

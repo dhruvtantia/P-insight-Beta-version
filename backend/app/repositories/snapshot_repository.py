@@ -15,10 +15,13 @@ class SnapshotRepository:
     def __init__(self, db: Session):
         self.db = db
 
-    def create(self, snapshot: Snapshot) -> Snapshot:
+    def create(self, snapshot: Snapshot, *, commit: bool = True) -> Snapshot:
         self.db.add(snapshot)
-        self.db.commit()
-        self.db.refresh(snapshot)
+        if commit:
+            self.db.commit()
+            self.db.refresh(snapshot)
+        else:
+            self.db.flush()
         return snapshot
 
     def get_by_id(self, snapshot_id: int) -> Optional[Snapshot]:

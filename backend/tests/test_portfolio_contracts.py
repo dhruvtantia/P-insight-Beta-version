@@ -10,6 +10,12 @@ def test_portfolio_full_empty_uploaded_contract(client):
     assert payload["summary"]["data_source"] == "uploaded"
     assert payload["meta"]["mode"] == "uploaded"
     assert payload["meta"]["lifecycle_state"] == "empty"
+    assert payload["meta"]["data_classification"] == "unknown"
+
+
+def test_mock_mode_cannot_be_selected_as_live_portfolio_data(client):
+    response = client.get("/api/v1/portfolio/full?mode=mock")
+    assert response.status_code in (400, 422)
 
 
 def test_portfolio_full_seeded_uploaded_contract(client, seed_uploaded_portfolio):
@@ -27,6 +33,7 @@ def test_portfolio_full_seeded_uploaded_contract(client, seed_uploaded_portfolio
     assert payload["fundamentals_summary"]["total_holdings"] == 2
     assert payload["meta"]["portfolio_id"] == portfolio.id
     assert payload["meta"]["portfolio_name"] == portfolio.name
+    assert payload["meta"]["data_classification"] == "unknown"
     assert payload["meta"]["lifecycle_state"] in {"empty", "enriching", "degraded", "ready"}
 
     first_holding = payload["holdings"][0]

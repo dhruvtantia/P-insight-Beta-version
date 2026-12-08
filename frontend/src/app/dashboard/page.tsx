@@ -37,6 +37,7 @@ import { TopHoldingsChart }                from '@/components/charts/TopHoldings
 import { RiskSnapshotCard }                from '@/components/risk/RiskSnapshotCard'
 import { PortfolioAdvisorPanel }           from '@/components/advisor/PortfolioAdvisorPanel'
 import { ActionCenter }                    from '@/components/action/ActionCenter'
+import { DataClassificationBadge }        from '@/components/portfolio/DataClassificationBadge'
 import { cn }                              from '@/lib/utils'
 
 // ─── Error banner ─────────────────────────────────────────────────────────────
@@ -205,7 +206,7 @@ function EmptyPortfolioState() {
 // ─── Dashboard page ───────────────────────────────────────────────────────────
 
 export default function DashboardPage() {
-  const { holdings, summary, sectors, riskSnapshot, loading, error, stale, refetch } = usePortfolio()
+  const { holdings, summary, sectors, riskSnapshot, meta, loading, error, stale, refetch } = usePortfolio()
   const { currentConfig }  = useDataMode()
 
   // Cross-filter store
@@ -230,8 +231,8 @@ export default function DashboardPage() {
     <div className="space-y-6 max-w-[1400px]">
 
       {/* ── Status bar ───────────────────────────────────────────────────── */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           <div className={cn(
             'h-2 w-2 rounded-full shrink-0',
             loading  ? 'bg-amber-400 animate-pulse'
@@ -249,6 +250,10 @@ export default function DashboardPage() {
               : <>Showing <span className="font-semibold text-slate-700">{currentConfig?.label}</span></>
             }
           </p>
+
+          {meta?.portfolio_id != null && (
+            <DataClassificationBadge classification={meta.data_classification} />
+          )}
 
           {selectedSector && (
             <span className="flex items-center gap-1 rounded-full bg-indigo-100 text-indigo-700

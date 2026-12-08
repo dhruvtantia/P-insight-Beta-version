@@ -78,6 +78,25 @@ async def test_uploaded_provider_reads_active_portfolio_from_db_without_memory_c
 
 
 @pytest.mark.asyncio
+async def test_stored_price_source_does_not_claim_missing_or_broker_prices_are_uploaded(db_session):
+    from app.models.portfolio import Holding
+
+    portfolio = PortfolioManagerService(db_session).save_uploaded_portfolio(
+        [HoldingBase(ticker="FIXTURE.NS", name="Fixture", quantity=1, average_cost=100)],
+        filename="fixture.csv",
+    )
+    provider = UploadedPortfolioProvider(db_session, portfolio_id=portfolio.id)
+    assert (await provider.get_holdings())[0].data_source == "unavailable"
+
+    stored = db_session.query(Holding).filter_by(portfolio_id=portfolio.id).one()
+    stored.current_price = 125
+    stored.price_status = "broker_reported"
+    stored.price_source = "broker_reported"
+    db_session.commit()
+    assert (await provider.get_holdings())[0].data_source == "broker"
+
+
+@pytest.mark.asyncio
 async def test_portfolio_full_uses_db_backed_uploaded_provider(db_session):
     PortfolioManagerService(db_session).save_uploaded_portfolio(
         _sample_holdings(),

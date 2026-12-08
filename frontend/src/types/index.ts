@@ -79,8 +79,9 @@ export interface Holding {
   // 'unavailable' — yfinance failed and no DB price; using average_cost as fallback
   // 'mock_fallback' — deprecated, kept for legacy mock-mode support
   // 'uploaded'    — price came from uploaded file
-  data_source?: 'live' | 'db_only' | 'unavailable' | 'mock_fallback' | 'uploaded' | null
-  price_status?: 'live' | 'stale' | 'missing' | 'fallback_average_cost' | 'uploaded_current_price' | 'provider_failed' | 'pending' | 'unknown' | null
+  // 'broker'      — price reported by a connected broker
+  data_source?: 'live' | 'db_only' | 'unavailable' | 'mock_fallback' | 'uploaded' | 'broker' | null
+  price_status?: 'live' | 'stale' | 'missing' | 'fallback_average_cost' | 'uploaded_current_price' | 'broker_reported' | 'provider_failed' | 'pending' | 'unknown' | null
   price_source?: 'yfinance' | 'uploaded_csv' | 'db_only' | 'average_cost' | 'unknown' | string | null
   price_timestamp?: string | null
   price_failure_reason?: string | null
@@ -478,6 +479,7 @@ export interface PortfolioBundleMeta {
   mode:                string
   portfolio_id:        number | null
   portfolio_name:      string | null
+  data_classification: DataClassification
   as_of:               string    // ISO-8601 UTC datetime
   enrichment_complete: boolean
   partial_data:        boolean
@@ -1081,7 +1083,8 @@ export interface PortfolioSourceMeta {
 export interface PortfolioMeta {
   id:               number
   name:             string
-  source:           'mock' | 'uploaded' | 'manual' | 'broker'
+  source:           'mock' | 'uploaded' | 'manual' | 'broker' | 'live'
+  data_classification: DataClassification
   is_active:        boolean
   description:      string | null
   upload_filename:  string | null
@@ -1092,6 +1095,8 @@ export interface PortfolioMeta {
   created_at:       string   // ISO datetime
   updated_at:       string   // ISO datetime
 }
+
+export type DataClassification = 'synthetic' | 'user_supplied' | 'broker_reported' | 'unknown'
 
 export interface PortfolioListResponse {
   portfolios: PortfolioMeta[]

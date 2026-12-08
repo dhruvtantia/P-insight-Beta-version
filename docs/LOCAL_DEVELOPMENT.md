@@ -63,6 +63,10 @@ reserved Compose project name to any real-data stack.
   database is reset. Never use this flow with customer data.
 - Region: `local-synthetic` is required by the launcher. It is NOT an India-residency
   claim; actual customer data still requires India-only infrastructure later.
+- Market data: `LIVE_API_ENABLED=false` blocks Yahoo, FMP and NewsAPI calls
+  through uploaded and live provider paths, including upload enrichment and
+  history/quant pre-warm. Missing observations remain unavailable; no price,
+  fundamentals or benchmark data is fabricated to fill the gap.
 - Frontend: existing `frontend/.env.local.example`; when connecting later use
   `NEXT_PUBLIC_API_URL=http://localhost:58000`. Never put secrets in browser variables.
 - Queue: none selected. Redis is not needed for W1 and is not started here.

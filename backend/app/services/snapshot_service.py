@@ -157,6 +157,8 @@ class SnapshotService:
         self,
         portfolio_id: int,
         label: Optional[str] = None,
+        *,
+        commit: bool = True,
     ) -> Snapshot:
         """
         Read holdings from the DB for portfolio_id, compute summary metrics,
@@ -247,7 +249,7 @@ class SnapshotService:
             holdings=snap_holdings,
         )
 
-        return self.repo.create(snap)
+        return self.repo.create(snap, commit=commit)
 
     # ─── Retrieval ────────────────────────────────────────────────────────────
 

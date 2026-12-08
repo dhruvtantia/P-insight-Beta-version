@@ -93,11 +93,24 @@ class PortfolioReadService:
         return self.get_portfolio_holdings(active.id)
 
     def get_portfolio_holdings(self, portfolio_id: int) -> list[HoldingORM]:
-        return (
+        portfolio = (
+            self._scope(self.db.query(PortfolioORM))
+            .filter(PortfolioORM.id == portfolio_id)
+            .with_for_update(read=True)
+            .populate_existing()
+            .first()
+        )
+        if portfolio is None:
+            return []
+        holdings = (
             self.db.query(HoldingORM)
             .filter(HoldingORM.portfolio_id == portfolio_id)
             .all()
         )
+        from app.services.revision_service import verify_active_projection
+
+        verify_active_projection(self.db, portfolio, holdings)
+        return holdings
 
     # ── Canonical portfolio calculations ─────────────────────────────────────
 
@@ -492,6 +505,7 @@ class PortfolioService:
             mode=self.provider.mode_name,
             portfolio_id=portfolio_id,
             portfolio_name=portfolio_name,
+            data_classification=self._resolve_data_classification(portfolio_id),
             as_of=as_of,
             enrichment_complete=enrichment_complete,
             partial_data=partial_data,
@@ -512,6 +526,12 @@ class PortfolioService:
             return self.reader.get_active_portfolio_identity()
         except Exception:
             return None, None
+
+    def _resolve_data_classification(self, portfolio_id: Optional[int]) -> str:
+        if portfolio_id is None:
+            return "unknown"
+        portfolio = self.reader.get_portfolio(portfolio_id)
+        return portfolio.data_classification if portfolio is not None else "unknown"
 
     # ── Main bundle endpoint ───────────────────────────────────────────────────
 
@@ -549,6 +569,7 @@ class PortfolioService:
                     mode=self.provider.mode_name,
                     portfolio_id=portfolio_id,
                     portfolio_name=portfolio_name,
+                    data_classification=self._resolve_data_classification(portfolio_id),
                     as_of=datetime.now(tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                     enrichment_complete=True,
                     partial_data=False,

@@ -23,13 +23,15 @@ class PortfolioComputationScope:
 
     @classmethod
     def from_portfolio(cls, owner_id: int | None, portfolio: Portfolio) -> PortfolioComputationScope:
-        # B09 will replace this timestamp surrogate with a persisted revision.
-        revision = json.dumps({
-            "updated_at": portfolio.updated_at.isoformat() if portfolio.updated_at else None,
-            "last_synced_at": (
-                portfolio.last_synced_at.isoformat() if portfolio.last_synced_at else None
-            ),
-        }, sort_keys=True)
+        if portfolio.active_revision_id is not None:
+            revision = f"revision:{portfolio.active_revision_id}"
+        else:
+            revision = json.dumps({
+                "updated_at": portfolio.updated_at.isoformat() if portfolio.updated_at else None,
+                "last_synced_at": (
+                    portfolio.last_synced_at.isoformat() if portfolio.last_synced_at else None
+                ),
+            }, sort_keys=True)
         return cls(owner_id, portfolio.id, revision)
 
 

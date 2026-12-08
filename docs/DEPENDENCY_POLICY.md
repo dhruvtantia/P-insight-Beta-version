@@ -78,6 +78,12 @@ a green result. No vulnerability exception is approved by this slice. Any future
 exception needs documented applicability, mitigation, an owner, expiry and explicit
 maintainer review before changing the gate.
 
+On 2026-12-07, exact-head CI #68 found 30 advisory records for maintenance-only
+`filelock` 4.2.4. The reviewed repair pins 4.3.0 in the lock-tool group, regenerates
+the Poetry lock and tools export, and leaves runtime/dev/bootstrap pins unchanged.
+The strict scan of all backend exports then reported no known vulnerabilities;
+this is a point-in-time audit result, not a security guarantee.
+
 ## Compatibility Review
 
 FastAPI 0.135.2 supports the patched Starlette 1.3.1 without the later request/form
