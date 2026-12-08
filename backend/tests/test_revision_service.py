@@ -21,6 +21,7 @@ from app.models.portfolio import Holding, Portfolio
 from app.models.broker_connection import BrokerConnection
 from app.models.history import PortfolioHistory
 from app.models.revision import HoldingRevision, PortfolioRevision, SourceObject
+from app.models.snapshot import Snapshot
 from app.models.user import User
 from app.schemas.portfolio import HoldingBase
 from app.services.revision_service import (
@@ -30,6 +31,7 @@ from app.services.broker_service import BrokerService
 from app.connectors.base import SyncResult
 from app.services.computation_cache import PortfolioComputationScope
 from app.services.portfolio_manager import PortfolioManagerService
+from app.services.snapshot_service import SnapshotService
 from app.services.upload_v2_service import run_background_enrichment
 from app.services.portfolio_service import PortfolioReadService
 from app.data_providers.uploaded_provider import UploadedPortfolioProvider
@@ -457,6 +459,39 @@ def test_failed_revisioned_refresh_keeps_previous_visible_holdings(monkeypatch):
         assert db.scalars(select(Holding).where(Holding.portfolio_id == portfolio_id)).one().ticker == "OLD"
         assert db.scalars(select(PortfolioRevision)).one().id == original_revision_id
         assert len(db.scalars(select(SourceObject)).all()) == 1
+        assert db.scalars(select(Snapshot).where(Snapshot.portfolio_id == portfolio_id)).all() == []
+
+
+def test_pre_refresh_snapshot_failure_aborts_refresh(monkeypatch):
+    user_id, _, _, _ = setup_portfolios()
+    with SessionLocal() as db:
+        portfolio = PortfolioManagerService(db, user_id=user_id).save_uploaded_portfolio(
+            [holding("OLD")], "old.csv",
+            source_content=b"ticker,quantity,average_cost\nOLD,1,100\n",
+        )
+        portfolio_id = portfolio.id
+
+    original_capture = SnapshotService.capture
+
+    def fail_after_snapshot_flush(self, portfolio_id, label=None, *, commit=True):
+        snapshot = original_capture(self, portfolio_id, label, commit=commit)
+        if not commit:
+            raise RuntimeError("simulated snapshot failure after flush")
+        return snapshot
+
+    monkeypatch.setattr(SnapshotService, "capture", fail_after_snapshot_flush)
+    with pytest.raises(RuntimeError, match="simulated snapshot failure"):
+        with SessionLocal() as db:
+            PortfolioManagerService(db, user_id=user_id).refresh_portfolio(
+                portfolio_id, [holding("NEW")], "new.csv",
+                source_content=b"ticker,quantity,average_cost\nNEW,1,100\n",
+            )
+
+    with SessionLocal() as db:
+        assert db.scalars(select(Holding).where(Holding.portfolio_id == portfolio_id)).one().ticker == "OLD"
+        snapshots = db.scalars(select(Snapshot).where(Snapshot.portfolio_id == portfolio_id)).all()
+        assert snapshots == []
+        assert len(db.scalars(select(PortfolioRevision).where(PortfolioRevision.portfolio_id == portfolio_id)).all()) == 1
 
 
 def test_authenticated_broker_sync_records_a_revision_and_source_evidence(monkeypatch):

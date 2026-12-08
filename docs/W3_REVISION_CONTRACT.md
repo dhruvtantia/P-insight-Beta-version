@@ -33,7 +33,10 @@ pass the original file bytes into the same transaction as their visible holding
 rows, storing only a digest and metadata. Authenticated uploaded-portfolio
 refresh first snapshots any legacy holdings, then accepts the new revision in
 the same transaction as its replacement holdings. Missing source bytes fail
-closed. A read-only
+closed. The pre-refresh snapshot flushes without committing, so it does not
+release the portfolio row lock or survive failed revision acceptance. If that
+snapshot fails, refresh aborts and preserves the prior holdings and revision.
+The post-refresh snapshot is best effort after acceptance commits. A read-only
 `GET /api/v1/portfolios/{portfolio_id}/revisions/active` route returns the
 accepted revision only to its owner. Main uploaded-provider and portfolio-read
 paths still serve the mutable holding projection, but verify its ticker,
@@ -103,8 +106,12 @@ rollback, slow-broker supersession, main-read mismatch rejection, legacy upload
 patch supersession, and history supersession. A disposable PostgreSQL proof
 verified that refresh waits for a current-revision row lock and then publishes
 matching revision and visible holdings; its project and volume were removed.
-W3 remains open until actual-data backfill is reviewed and performed under a
-write pause, and final exact-head checks and review pass. No merge or
+Another disposable PostgreSQL proof paused refresh after the pre-snapshot and
+confirmed a competing row lock timed out; refresh then committed revision 2,
+the replacement holding, and both snapshots. Its project and volume were
+removed. W3 remains open until the actual local database is audited under a
+write pause and any eligible owned portfolios are backfilled, followed by final
+exact-head checks and review. No merge or
 deployment is implied by passing local tests.
 
 ## W5 Durable-Work Handoff

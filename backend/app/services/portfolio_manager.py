@@ -294,12 +294,8 @@ class PortfolioManagerService:
         now = datetime.now(timezone.utc)
 
         # 1. Pre-refresh snapshot (capture the "before" state)
-        pre_snap_id: Optional[int] = None
-        try:
-            pre_snap = snap_svc.capture(p.id, label=f"Pre-refresh ({filename})")
-            pre_snap_id = pre_snap.id
-        except Exception as exc:
-            logger.warning("Could not create pre-refresh snapshot: %s", exc)
+        pre_snap = snap_svc.capture(p.id, label=f"Pre-refresh ({filename})", commit=False)
+        pre_snap_id = pre_snap.id
 
         revision_service = None
         if source_content is not None and self.user_id is not None:
