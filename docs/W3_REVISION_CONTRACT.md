@@ -41,9 +41,10 @@ The post-refresh snapshot is best effort after acceptance commits. A read-only
 accepted revision only to its owner. Main uploaded-provider and portfolio-read
 paths still serve the mutable holding projection, but verify its ticker,
 quantity, average cost, asset class, currency, purchase date and notes multiset
-against the active immutable revision before returning it. Empty asset class
-and currency use the same Equity/INR defaults as persistence. Enrichment fields
-such as price, name and sector may change without changing revision identity.
+against the active immutable revision before returning it. Newly accepted
+uploads use the same Equity/INR defaults as persistence, while legacy backfill
+revisions preserve their original nullable values. Enrichment fields such as
+price, name and sector may change without changing revision identity.
 An inconsistent projection fails closed; legacy portfolios without a revision
 remain readable. Shared read locks prevent an in-flight refresh from mixing
 two committed versions on PostgreSQL. Private computation caches use the

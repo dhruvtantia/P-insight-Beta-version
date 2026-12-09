@@ -15,6 +15,7 @@ from app.models.revision import HoldingRevision, PortfolioRevision, SourceObject
 from app.schemas.portfolio import HoldingBase
 
 _DIGEST = re.compile(r"[0-9a-f]{64}\Z")
+_LEGACY_BACKFILL_MEDIA_TYPE = "application/vnd.pinsight.legacy-holdings+json"
 
 
 def lock_current_import(
@@ -49,13 +50,26 @@ def verify_active_projection(
     ))
     if revision is None:
         raise RevisionProjectionMismatch("Active revision is missing")
+    source_media_type = db.scalar(select(SourceObject.media_type).where(
+        SourceObject.id == revision.source_object_id,
+        SourceObject.user_id == portfolio.user_id,
+    ))
+    if source_media_type is None:
+        raise RevisionProjectionMismatch("Active revision source is missing")
+    legacy_backfill = source_media_type == _LEGACY_BACKFILL_MEDIA_TYPE
+
+    def accepted_value(payload: dict, field: str, default: str) -> str | None:
+        value = payload.get(field)
+        return value if legacy_backfill else value or default
+
     accepted = list(db.scalars(select(HoldingRevision).where(
         HoldingRevision.revision_id == revision.id,
     )))
     accepted_positions = Counter(
         (
             row.payload.get("ticker"), row.payload.get("quantity"), row.payload.get("average_cost"),
-            row.payload.get("asset_class") or "Equity", row.payload.get("currency") or "INR",
+            accepted_value(row.payload, "asset_class", "Equity"),
+            accepted_value(row.payload, "currency", "INR"),
             row.payload.get("purchase_date"), row.payload.get("notes"),
         )
         for row in accepted
@@ -63,7 +77,7 @@ def verify_active_projection(
     visible_positions = Counter(
         (
             row.ticker, row.quantity, row.average_cost,
-            row.asset_class or "Equity", row.currency or "INR",
+            row.asset_class, row.currency,
             row.purchase_date, row.notes,
         )
         for row in holdings
@@ -171,7 +185,7 @@ class RevisionService:
             source = SourceObject(
                 user_id=self.user_id, sha256_digest=digest,
                 filename="legacy-db-snapshot.json",
-                media_type="application/vnd.pinsight.legacy-holdings+json",
+                media_type=_LEGACY_BACKFILL_MEDIA_TYPE,
                 byte_size=len(encoded),
             )
             self.db.add(source)

@@ -660,7 +660,9 @@ async def test_main_reads_verify_active_revision_and_owner():
 
 @pytest.mark.parametrize("field,value", [
     ("currency", "USD"),
+    ("currency", None),
     ("asset_class", "Fund"),
+    ("asset_class", None),
     ("purchase_date", "2024-01-01"),
     ("notes", "changed after acceptance"),
 ])
@@ -707,6 +709,26 @@ def test_null_source_classification_matches_persisted_defaults():
         visible = PortfolioReadService(db, user_id=user_id).get_portfolio_holdings(portfolio_id)
         assert visible[0].currency == "INR"
         assert visible[0].asset_class == "Equity"
+
+
+def test_legacy_backfilled_null_classification_remains_readable():
+    user_id, _, portfolio_id, _ = setup_portfolios()
+    with SessionLocal.begin() as db:
+        visible = Holding(
+            portfolio_id=portfolio_id, ticker="OLD", name="OLD", quantity=1,
+            average_cost=100,
+        )
+        db.add(visible)
+        db.flush()
+        visible.currency = None
+        visible.asset_class = None
+    with SessionLocal.begin() as db:
+        RevisionService(db, user_id=user_id).backfill(portfolio_id=portfolio_id)
+    with SessionLocal() as db:
+        rows = PortfolioReadService(db, user_id=user_id).get_portfolio_holdings(portfolio_id)
+        assert len(rows) == 1
+        assert rows[0].currency is None
+        assert rows[0].asset_class is None
 
 
 def test_superseded_history_cannot_replace_newer_history(monkeypatch):
