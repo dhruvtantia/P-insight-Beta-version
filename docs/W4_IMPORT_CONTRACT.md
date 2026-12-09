@@ -56,7 +56,8 @@ Quoted commas, multiline quoted fields and blank physical lines remain valid.
 Blank lines still count against the preflight row cap. The preflight still
 checks row, column and cell ceilings before returning a structural error, so
 an oversized malformed file does not evade the resource limits. Malformed
-worksheet XML returns a sanitized file-read error.
+worksheet XML, including errors raised during lazy header reading, returns a
+sanitized file-read error.
 
 ## Identifier Policy Slice
 

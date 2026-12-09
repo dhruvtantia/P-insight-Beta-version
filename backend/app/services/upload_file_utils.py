@@ -195,6 +195,10 @@ def _check_xlsx_size(content: bytes) -> None:
         _check_table_size(max(sheet_rows - 1, 0), sheet_columns, sheet_rows * sheet_columns)
         header = list(next(sheet.iter_rows(min_row=1, max_row=1, values_only=True), ()))
         _validate_header_names(header)
+    except UploadServiceError:
+        raise
+    except Exception as exc:
+        raise UploadServiceError(422, FailureReason.FILE_READ.value) from exc
     finally:
         workbook.close()
 

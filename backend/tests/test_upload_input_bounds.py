@@ -214,6 +214,19 @@ def test_malformed_xlsx_worksheet_is_rejected_as_file_error():
     assert exc.value.status_code == 422
 
 
+def test_lazily_parsed_xlsx_xml_error_is_sanitized():
+    output = BytesIO()
+    with ZipFile(BytesIO(_workbook_bytes())) as source, ZipFile(output, "w") as target:
+        for member in source.infolist():
+            payload = source.read(member.filename)
+            if member.filename == "xl/worksheets/sheet1.xml":
+                payload = payload.replace(b"<sheetData>", b"<sheetData><broken", 1)
+            target.writestr(member, payload)
+    with pytest.raises(UploadServiceError) as exc:
+        load_dataframe_from_upload("portfolio.xlsx", output.getvalue())
+    assert exc.value.status_code == 422
+
+
 def test_xlsx_exact_row_limit_is_accepted(monkeypatch):
     monkeypatch.setattr(settings, "UPLOAD_MAX_ROWS", 1)
     assert len(load_dataframe_from_upload("portfolio.xlsx", _workbook_bytes(rows=1))) == 1
