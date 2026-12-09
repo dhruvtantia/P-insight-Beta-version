@@ -58,7 +58,7 @@ def test_row_model_failure_does_not_echo_exception(monkeypatch, module_name):
     def failure(**kwargs):
         raise ValueError(PRIVATE_DETAIL)
 
-    monkeypatch.setattr(module, "HoldingBase", failure)
+    monkeypatch.setattr(importlib.import_module("app.ingestion.normalizer"), "HoldingBase", failure)
     frame = pd.DataFrame([{"ticker": "TCS", "quantity": 10, "average_cost": 1000}])
     mapping = {"ticker": "ticker", "quantity": "quantity", "average_cost": "average_cost"}
     if module_name.endswith("normalizer"):

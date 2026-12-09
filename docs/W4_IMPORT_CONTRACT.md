@@ -104,6 +104,22 @@ This is not the full money grammar. Magnitude limits, decimal precision,
 foreign-currency symbols and date ambiguity still
 need explicit rules before W4 acceptance.
 
+## Shared Row Classifier Slice
+
+Preview, legacy confirm and V2 confirm now call one ingestion row classifier.
+It produces the same canonical holding values, structured error reasons and
+warnings for all three consumers. Preview exposes `_errors` and `_warnings`
+alongside its existing summary fields; the UI shows the actual reasons for
+previewed rows instead of assuming every warning is an ISIN warning. V2 keeps
+its existing response schema through a thin adapter, and model-construction
+exceptions remain sanitized to the public invalid-row reason.
+
+The preview is still limited to the first six rows, while V2 can return an
+unbounded rejected-row list up to the file row cap. W4 still needs bounded
+whole-file diagnostics, explicit financial-field grammar and adversarial
+CSV/XLSX parity fixtures. The shared classifier does not make a later user
+mapping change equivalent to the original preview mapping.
+
 ## Duplicate Position Slice
 
 All five upload paths reject repeated normalized ticker symbols among valid
@@ -145,8 +161,8 @@ owner-scoped storage adapter before real-data use.
 1. Define and enforce decimal, date, currency,
    asset-class, exchange/ticker resolution, lot aggregation and error-reporting rules. Add
    adversarial workbook fixtures and ingress resource limits.
-2. Make preview and confirm share one canonical parser and row classifier;
-   prove equivalent CSV/XLSX fixtures and bounded row-level diagnostics.
+2. Expand the shared preview/confirm classifier with the remaining business
+   rules, adversarial CSV/XLSX fixtures and bounded whole-file diagnostics.
 3. Extend the verified V2 digest and retry-stable command contract to the
    canonical command and compatibility wrappers, with restart and failure
    recovery tests.

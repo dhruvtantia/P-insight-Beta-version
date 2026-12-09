@@ -16,6 +16,7 @@ from __future__ import annotations
 import re
 import logging
 import math
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
@@ -25,6 +26,28 @@ from app.core.public_errors import FailureReason
 from app.schemas.portfolio import HoldingBase
 
 logger = logging.getLogger(__name__)
+
+_WARN_LARGE_QTY = 500_000
+_WARN_LARGE_PRICE = 200_000
+
+
+@dataclass(frozen=True)
+class ClassifiedImportRow:
+    canonical: dict
+    holding: HoldingBase | None
+    errors: tuple[str, ...]
+    warnings: tuple[str, ...]
+    raw_ticker: str | None
+
+    def preview(self) -> dict:
+        row = self.canonical.copy()
+        if self.errors:
+            row["_errors"] = list(self.errors)
+            row["_error"] = "; ".join(self.errors)
+        if self.warnings:
+            row["_warnings"] = list(self.warnings)
+            row["_warning"] = " ".join(self.warnings)
+        return row
 
 # ─── Numeric cleaning ─────────────────────────────────────────────────────────
 
@@ -182,12 +205,11 @@ def preview_rows(
     """
     Return the first `n` rows in canonical form for preview.
     Missing optional columns will have None values.
-    Invalid rows (missing required fields) are included with 'parse_error' set.
+    Invalid rows include the same error reasons used by confirmation.
     """
     rows = []
     for _, raw in df.head(n).iterrows():
-        row = _map_row(raw, column_mapping)
-        rows.append(row)
+        rows.append(classify_import_row(raw, column_mapping).preview())
     return rows
 
 
@@ -198,9 +220,8 @@ def normalize_to_holdings(
     """
     Convert every row in `df` to a HoldingBase.
 
-    Only rows that fail REQUIRED field validation (ticker, quantity, average_cost)
-    are skipped. Missing optional fields (name, current_price, sector) are
-    accepted with None / fallback values — post-import enrichment fills them in.
+    Rows that fail the shared import classifier are skipped. Missing optional
+    fields are accepted with None / fallback values.
 
     Returns:
       holdings:  list of successfully parsed HoldingBase objects
@@ -210,40 +231,15 @@ def normalize_to_holdings(
     skipped: list[dict] = []
 
     for idx, raw in df.iterrows():
-        row = _map_row(raw, column_mapping)
-
-        if row.get("_error"):
+        result = classify_import_row(raw, column_mapping)
+        if result.holding is None:
             skipped.append({
                 "row_index":  int(idx),       # type: ignore[arg-type]
-                "raw_ticker": row.get("ticker"),
-                "error":      row["_error"],
+                "raw_ticker": result.canonical["ticker"],
+                "error":      "; ".join(result.errors),
             })
             continue
-
-        try:
-            h = HoldingBase(
-                ticker=row["ticker"],
-                name=row["name"],              # normaliser guarantees non-None fallback
-                quantity=row["quantity"],
-                average_cost=row["average_cost"],
-                current_price=row.get("current_price"),
-                price_status="uploaded_current_price" if row.get("current_price") is not None else None,
-                price_source="uploaded_csv" if row.get("current_price") is not None else None,
-                sector=row.get("sector"),      # None → enrichment fills it later
-                industry=row.get("industry"),  # None → enrichment fills it later
-                purchase_date=row.get("purchase_date"),
-                notes=row.get("notes"),
-                asset_class="Equity",
-                currency="INR",
-                data_source="uploaded",
-            )
-            holdings.append(h)
-        except Exception:
-            skipped.append({
-                "row_index":  int(idx),       # type: ignore[arg-type]
-                "raw_ticker": row.get("ticker"),
-                "error":      FailureReason.INVALID_ROW.value,
-            })
+        holdings.append(result.holding)
 
     return holdings, skipped
 
@@ -254,10 +250,12 @@ def missing_optional_columns(column_mapping: dict[str, Optional[str]]) -> list[s
     return [f for f in OPTIONAL_FIELDS if column_mapping.get(f) is None]
 
 
-# ─── Internal row mapper ──────────────────────────────────────────────────────
+# ─── Shared row classifier ────────────────────────────────────────────────────
 
-def _map_row(raw: pd.Series, column_mapping: dict[str, Optional[str]]) -> dict:
-    """Map a raw DataFrame row to canonical dict using the column mapping."""
+def classify_import_row(
+    raw: pd.Series, column_mapping: dict[str, Optional[str]],
+) -> ClassifiedImportRow:
+    """Classify one mapped source row for preview and every confirm path."""
     def get(field: str):
         col = column_mapping.get(field)
         if col is None or col not in raw.index:
@@ -267,7 +265,8 @@ def _map_row(raw: pd.Series, column_mapping: dict[str, Optional[str]]) -> dict:
             return None
         return v
 
-    ticker = _clean_ticker(get("ticker"))
+    raw_ticker = get("ticker")
+    ticker = _clean_ticker(raw_ticker)
     name_val = get("name")
     name = str(name_val).strip() if name_val is not None else (ticker or "Unknown")
 
@@ -297,7 +296,7 @@ def _map_row(raw: pd.Series, column_mapping: dict[str, Optional[str]]) -> dict:
     if invalid_optional_price(raw_price, cur_price):
         errors.append(f"invalid current_price ({raw_price!r})")
 
-    row: dict = {
+    canonical: dict = {
         "ticker":        ticker,
         "name":          name,
         "quantity":      qty,
@@ -308,9 +307,35 @@ def _map_row(raw: pd.Series, column_mapping: dict[str, Optional[str]]) -> dict:
         "purchase_date": purchase_date,
         "notes":         notes,
     }
-    if errors:
-        row["_error"] = "; ".join(errors)
-    warning = isin_warning(ticker)
-    if warning:
-        row["_warning"] = warning
-    return row
+    holding = None
+    warnings: list[str] = []
+    if not errors:
+        try:
+            holding = HoldingBase(
+                **canonical,
+                price_status="uploaded_current_price" if cur_price is not None else None,
+                price_source="uploaded_csv" if cur_price is not None else None,
+                asset_class="Equity",
+                currency="INR",
+                data_source="uploaded",
+            )
+        except Exception:
+            errors.append(FailureReason.INVALID_ROW.value)
+
+    if holding is not None:
+        identifier_warning = isin_warning(ticker)
+        if identifier_warning:
+            warnings.append(identifier_warning)
+        if qty > _WARN_LARGE_QTY:
+            warnings.append(f"Very large quantity {qty:,.0f} — please verify this is correct.")
+        if avg_cost > _WARN_LARGE_PRICE:
+            warnings.append(
+                f"High unit price ₹{avg_cost:,.2f} — please verify "
+                f"(MRF, Shree Cement etc. are valid; most others are not this expensive)."
+            )
+
+    return ClassifiedImportRow(
+        canonical=canonical, holding=holding, errors=tuple(errors),
+        warnings=tuple(warnings),
+        raw_ticker=str(raw_ticker) if raw_ticker is not None else None,
+    )

@@ -62,24 +62,12 @@ from app.services.upload_file_utils import (
 )
 from app.services.revision_service import RevisionConflict, RevisionService, lock_current_import
 from app.models.user import User
-from app.ingestion.normalizer import (
-    _clean_ticker,
-    _clean_numeric,
-    _clean_date,
-    invalid_optional_price,
-    isin_warning,
-)
+from app.ingestion.normalizer import classify_import_row
 
 import pandas as pd
 from sqlalchemy import select
 
 logger = logging.getLogger(__name__)
-
-# ─── Thresholds for warnings ──────────────────────────────────────────────────
-
-_WARN_LARGE_QTY    = 500_000   # shares — warn but accept
-_WARN_LARGE_PRICE  = 200_000   # INR per unit — warn but accept (MRF ~₹130k is valid)
-
 
 # ─── Row classification (V2) ──────────────────────────────────────────────────
 
@@ -94,120 +82,29 @@ def classify_rows_v2(
     Invalid rows are returned as RejectedRow objects.
     Rows with warnings also appear in warning_rows (with ticker + warning messages).
 
-    Classification rules:
-      invalid             — missing ticker / invalid quantity / invalid average_cost
-      valid_with_warning  — ISIN-format ticker; very large quantity; very high unit price
-      valid               — everything else
+    The shared ingestion classifier owns canonical values and row decisions;
+    this adapter only translates those decisions to the V2 API schema.
     """
     accepted:     list[HoldingBase] = []
     rejected:     list[RejectedRow] = []
     warning_rows: list[WarningRow]  = []
 
-    def _get(field: str, row: pd.Series):
-        col = column_mapping.get(field)
-        if col is None or col not in row.index:
-            return None
-        v = row[col]
-        if isinstance(v, str) and v.strip() == "":
-            return None
-        return v
-
     for idx, raw in df.iterrows():
         row_idx = int(idx)  # type: ignore[arg-type]
-
-        # ── Required field extraction ──────────────────────────────────────────
-        raw_ticker = _get("ticker", raw)
-        ticker     = _clean_ticker(raw_ticker)
-        qty        = _clean_numeric(_get("quantity", raw))
-        avg_cost   = _clean_numeric(_get("average_cost", raw))
-
-        # ── Optional field extraction ──────────────────────────────────────────
-        name_val  = _get("name", raw)
-        name      = str(name_val).strip() if name_val else (ticker or "Unknown")
-        raw_price = _get("current_price", raw)
-        cur_price = _clean_numeric(raw_price)
-        sector_v  = _get("sector", raw)
-        sector    = str(sector_v).strip() if sector_v else None
-        industry_v = _get("industry", raw)
-        industry  = str(industry_v).strip() if industry_v else None
-        pur_date  = _clean_date(_get("purchase_date", raw))
-        notes_v   = _get("notes", raw)
-        notes     = str(notes_v).strip() if notes_v else None
-
-        # ── Invalid check — required fields ───────────────────────────────────
-        reasons: list[str] = []
-        if not ticker:
-            reasons.append("missing ticker — column is blank or unrecognised")
-        if qty is None:
-            reasons.append(f"missing quantity — could not parse {_get('quantity', raw)!r}")
-        elif qty <= 0:
-            reasons.append(f"invalid quantity {qty!r} — must be > 0")
-        if avg_cost is None:
-            reasons.append(f"missing average_cost — could not parse {_get('average_cost', raw)!r}")
-        elif avg_cost <= 0:
-            reasons.append(f"invalid average_cost {avg_cost!r} — must be > 0")
-        if invalid_optional_price(raw_price, cur_price):
-            reasons.append(f"invalid current_price {raw_price!r} — must be a nonnegative number or blank")
-
-        if reasons:
+        result = classify_import_row(raw, column_mapping)
+        if result.holding is None:
             rejected.append(RejectedRow(
                 row_index=row_idx,
-                raw_ticker=str(raw_ticker) if raw_ticker is not None else None,
-                reasons=reasons,
+                raw_ticker=result.raw_ticker,
+                reasons=list(result.errors),
             ))
             continue
-
-        # ── Warning check — valid but flagged ─────────────────────────────────
-        warnings: list[str] = []
-
-        identifier_warning = isin_warning(ticker)
-        if identifier_warning:
-            warnings.append(identifier_warning)
-
-        if qty is not None and qty > _WARN_LARGE_QTY:
-            warnings.append(
-                f"Very large quantity {qty:,.0f} — please verify this is correct."
-            )
-
-        if avg_cost is not None and avg_cost > _WARN_LARGE_PRICE:
-            warnings.append(
-                f"High unit price ₹{avg_cost:,.2f} — please verify "
-                f"(MRF, Shree Cement etc. are valid; most others are not this expensive)."
-            )
-
-        # ── Build HoldingBase and accept ──────────────────────────────────────
-        try:
-            h = HoldingBase(
-                ticker=ticker,
-                name=name,
-                quantity=qty,
-                average_cost=avg_cost,
-                current_price=cur_price,
-                price_status="uploaded_current_price" if cur_price is not None else None,
-                price_source="uploaded_csv" if cur_price is not None else None,
-                sector=sector,
-                industry=industry,
-                purchase_date=pur_date,
-                notes=notes,
-                asset_class="Equity",
-                currency="INR",
-                data_source="uploaded",
-            )
-        except Exception:
-            rejected.append(RejectedRow(
-                row_index=row_idx,
-                raw_ticker=ticker,
-                reasons=[FailureReason.INVALID_ROW.value],
-            ))
-            continue
-
-        accepted.append(h)
-
-        if warnings:
+        accepted.append(result.holding)
+        if result.warnings:
             warning_rows.append(WarningRow(
                 row_index=row_idx,
-                ticker=ticker,
-                warnings=warnings,
+                ticker=result.holding.ticker,
+                warnings=list(result.warnings),
             ))
 
     return accepted, rejected, warning_rows

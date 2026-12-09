@@ -156,3 +156,34 @@ def test_invalid_optional_price_cannot_be_confirmed(client):
             assert "invalid values" in confirm.json()["detail"]
     with SessionLocal() as db:
         assert db.query(Portfolio).count() == before
+
+
+def test_preview_and_confirm_share_row_warning_reasons():
+    content = (
+        b"ticker,quantity,average_cost\n"
+        b"INE009A01021,500001,200001\n"
+    )
+    dataframe = load_dataframe_from_upload("portfolio.csv", content)
+    mapping = detect_columns(list(dataframe.columns)).mapping
+    preview = preview_rows(dataframe, mapping)
+    accepted, rejected, warnings = classify_rows_v2(dataframe, mapping)
+    assert len(accepted) == len(warnings) == 1
+    assert not rejected
+    assert len(warnings[0].warnings) == 3
+    assert preview[0]["_warnings"] == warnings[0].warnings
+
+
+def test_preview_and_confirm_share_row_error_reasons():
+    content = (
+        b"ticker,quantity,average_cost,current_price\n"
+        b",0,100,-5\n"
+    )
+    dataframe = load_dataframe_from_upload("portfolio.csv", content)
+    mapping = detect_columns(list(dataframe.columns)).mapping
+    preview = preview_rows(dataframe, mapping)
+    legacy, skipped = normalize_to_holdings(dataframe, mapping)
+    accepted, rejected, warnings = classify_rows_v2(dataframe, mapping)
+    assert not legacy and not accepted and not warnings
+    assert len(skipped) == len(rejected) == 1
+    assert preview[0]["_errors"] == rejected[0].reasons
+    assert skipped[0]["error"] == "; ".join(rejected[0].reasons)
