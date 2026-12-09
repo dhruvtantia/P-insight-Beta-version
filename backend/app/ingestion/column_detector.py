@@ -128,7 +128,7 @@ CANONICAL_FIELDS_ORDER = [
     "current_price",  # optional — filled by enrichment or left as None
     "sector",         # optional — filled by enrichment if absent
     "industry",       # optional — filled by enrichment if absent
-    "purchase_date",  # optional — stored as-is for record keeping
+    "purchase_date",  # optional — validated calendar date
     "notes",          # optional — free-text user annotations
 ]
 

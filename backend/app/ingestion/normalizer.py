@@ -14,18 +14,16 @@ Handles real-world messiness:
 from __future__ import annotations
 
 import re
-import logging
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
 import pandas as pd
 from app.core.public_errors import FailureReason
+from app.ingestion.dates import parse_date as _clean_date
 from app.ingestion.numeric import parse_numeric as _clean_numeric
 
 from app.schemas.portfolio import HoldingBase
-
-logger = logging.getLogger(__name__)
 
 _WARN_LARGE_QTY = 500_000
 _WARN_LARGE_PRICE = 200_000
@@ -115,49 +113,6 @@ def _clean_ticker(val) -> Optional[str]:
     # Strip exchange prefix (NSE:, BSE:, NSE/, BSE/)
     text = _EXCHANGE_PREFIX_RE.sub("", text).strip()
     return text or None
-
-
-# ─── Purchase date normalisation ──────────────────────────────────────────────
-
-_DATE_FORMATS = [
-    "%Y-%m-%d",    # 2023-04-15  (ISO)
-    "%d-%m-%Y",    # 15-04-2023  (Indian)
-    "%d/%m/%Y",    # 15/04/2023
-    "%m/%d/%Y",    # 04/15/2023  (US)
-    "%d %b %Y",    # 15 Apr 2023
-    "%d-%b-%Y",    # 15-Apr-2023
-    "%B %d, %Y",   # April 15, 2023
-    "%d %B %Y",    # 15 April 2023
-    "%Y%m%d",      # 20230415
-]
-
-
-def _clean_date(val) -> Optional[str]:
-    """
-    Parse a date cell and normalise to YYYY-MM-DD.
-    Returns None if the value is empty or unparseable — never raises.
-    """
-    if val is None or (isinstance(val, float) and pd.isna(val)):
-        return None
-    # pandas Timestamp / datetime object — use strftime directly
-    if hasattr(val, "strftime"):
-        try:
-            return val.strftime("%Y-%m-%d")
-        except Exception:
-            pass
-    text = str(val).strip()
-    if not text or text.lower() in ("nan", "none", "-", "n/a", "na"):
-        return None
-    # Try known date formats
-    from datetime import datetime as _dt
-    for fmt in _DATE_FORMATS:
-        try:
-            return _dt.strptime(text, fmt).strftime("%Y-%m-%d")
-        except ValueError:
-            continue
-    # Return the raw string if nothing matched — preserve what the user had
-    logger.debug("Could not parse date %r — storing as-is", text)
-    return text
 
 
 # ─── File parsing ─────────────────────────────────────────────────────────────
@@ -260,7 +215,8 @@ def classify_import_row(
     industry_val = get("industry")
     industry = str(industry_val).strip() if industry_val is not None else None
 
-    purchase_date = _clean_date(get("purchase_date"))
+    raw_date = get("purchase_date")
+    purchase_date = _clean_date(raw_date)
 
     notes_val = get("notes")
     notes = str(notes_val).strip() if notes_val is not None else None
@@ -274,6 +230,16 @@ def classify_import_row(
         errors.append("invalid average_cost")
     if invalid_optional_price(raw_price, cur_price):
         errors.append("invalid current_price")
+
+    missing_date = (
+        raw_date is None
+        or (isinstance(raw_date, float) and pd.isna(raw_date))
+        or (isinstance(raw_date, str) and raw_date.strip().lower() in (
+            "", "-", "n/a", "na", "none", "nan",
+        ))
+    )
+    if purchase_date is None and not missing_date:
+        errors.append("invalid or ambiguous purchase_date; use YYYY-MM-DD")
 
     canonical: dict = {
         "ticker":        ticker,

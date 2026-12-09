@@ -283,3 +283,48 @@ stored values, rejected a `$100` refresh without changing revision/source,
 served correct portfolio values and denied another owner. Its container and
 synthetic database were removed. Exact-commit GitHub CI is recorded on draft
 PR #54; this remains a staged W4 candidate.
+
+## Purchase Date Slice (2026-12-09)
+
+A nonempty mapped purchase date must now be a valid, unambiguous Gregorian
+calendar date. The previous fallback stored arbitrary text and guessed the
+first matching interpretation of ambiguous day/month values. Preview, both
+confirm classifiers, refresh and compatibility upload now share a pure,
+locale-independent parser and normalize accepted dates to `YYYY-MM-DD`.
+
+Supported inputs:
+
+- Exact `YYYY-MM-DD` or eight-digit `YYYYMMDD`.
+- `D/M/YYYY` or `D-M-YYYY` (one or two digits per component) only when the
+  day-first and month-first interpretations yield exactly one distinct valid
+  date. `15/04/2024` and `04/15/2024` both resolve to `2024-04-15`;
+  `04/04/2024` is unambiguous, while `03/04/2024` is rejected. No locale is guessed.
+- English month names/three-letter abbreviations: `15 Apr 2024`,
+  `15-April-2024`, `April 15, 2024` (case-insensitive).
+- Real XLSX date cells and timezone-free midnight datetimes, including pandas'
+  `YYYY-MM-DD 00:00:00` representation. ISO midnight with `T` is also accepted;
+  an optional fractional second must contain only zeros (up to six digits).
+  Nonzero time or timezone information is rejected rather than discarded.
+- Empty values and the existing `-`, `N/A`, `NA`, `none`, `nan` placeholders
+  remain missing optional dates. Unformatted Excel serial numbers, two-digit
+  years, malformed/ambiguous dates and dates longer than 64 trimmed characters
+  are row errors. Leap years and impossible dates are checked.
+
+The bounded public error asks for `YYYY-MM-DD` without echoing the source cell.
+Invalid source date text is not returned as canonical preview data or logged.
+Previously accepted revisions are unchanged. Future-date/business cutoffs and
+broker timestamp/timezone interpretation require separate contracts; this is
+calendar validation, not trade-date verification.
+
+Red/green evidence: 38 new cases failed before the fix and 12 compatibility
+cases passed. Afterward, 50 date tests and 113 focused date/ownership tests
+passed. Authenticated rejection checks cover all four mutation routes and
+prove portfolios, holdings, active revisions and original source blobs remain
+unchanged; portfolio reads continue to work. A disposable empty PostgreSQL
+rehearsal accepted an ISO CSV date and native XLSX date, showed the same ISO
+value in preview and portfolio reads, rejected an ambiguous-date refresh without
+changing the revision/source, and denied another owner. Its synthetic database
+and container were removed. The final full suite passed 1,002 backend tests
+(27 warnings); Ruff and diff checks passed. Exact-commit CI evidence is recorded
+on draft PR #54. Remaining W4 financial, ingress/adversarial-file and command
+parity gates remain open.

@@ -456,7 +456,12 @@ def test_upload_persistence_rejects_unscoped_context_when_auth_enabled(upload_ac
 
 
 @pytest.mark.parametrize('url', COMMAND_URLS + ['refresh'])
-def test_foreign_currency_rejection_preserves_owner_data_and_sources(client, upload_accounts, url):
+@pytest.mark.parametrize('bad_field,bad_value', [
+    ('average_cost', '$100'), ('purchase_date', '03/04/2024'), ('purchase_date', '2023-02-29'),
+])
+def test_invalid_financial_field_preserves_owner_data_and_sources(
+    client, upload_accounts, url, bad_field, bad_value,
+):
     from app.models.source_blob import SourceBlob
     owner = upload_accounts.users['first']
     headers = upload_accounts.headers('first')
@@ -474,10 +479,15 @@ def test_foreign_currency_rejection_preserves_owner_data_and_sources(client, upl
         original = RevisionService(db, user_id=owner).source_content(
             portfolio_id=portfolio_id, revision_id=revision_id,
         )
-    response = _post_upload(client, url, headers, content=(
-        b'ticker,name,quantity,average_cost,current_price,sector\n'
-        b'WRONG,Synthetic,3,$100,110,Technology\n'
-    ))
+    cost = bad_value if bad_field == 'average_cost' else '100'
+    purchase_date = bad_value if bad_field == 'purchase_date' else '2024-04-15'
+    content = (
+        'ticker,name,quantity,average_cost,current_price,sector,purchase_date\n'
+        f'WRONG,Synthetic,3,{cost},110,Technology,{purchase_date}\n'
+    ).encode()
+    response = _post_upload(client, url, headers, content=content, column_mapping=json.dumps({
+        **json.loads(MAPPING), 'purchase_date': 'purchase_date',
+    }))
     assert response.status_code == 422
     assert _database_state() == before
     with SessionLocal() as db:
