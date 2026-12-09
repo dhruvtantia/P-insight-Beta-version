@@ -86,6 +86,19 @@ the proof volume was removed. This is a V2 confirm guarantee, not yet a
 guarantee for legacy confirm, refresh, the compatibility upload route, or
 durable background work. The original file bytes are still not retained.
 
+## Finite Number Slice
+
+The shared numeric cleaner now rejects non-finite values, including overflowed
+scientific notation such as `1e309` and native infinity values. A required
+quantity or average cost containing one of these values is a row error in
+preview and cannot be confirmed as a holding. A V2 confirm containing only
+such a row returns 422 without creating a portfolio. This closes a path where
+infinity could enter holdings and break valuation or JSON responses.
+
+This is not the full money grammar. Magnitude limits, decimal precision,
+foreign-currency symbols, malformed optional prices and date ambiguity still
+need explicit rules before W4 acceptance.
+
 ## Duplicate Position Slice
 
 All five upload paths reject repeated normalized ticker symbols among valid

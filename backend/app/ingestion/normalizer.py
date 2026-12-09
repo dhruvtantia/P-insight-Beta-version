@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import re
 import logging
+import math
 from pathlib import Path
 from typing import Optional
 
@@ -36,7 +37,11 @@ def _clean_numeric(val) -> Optional[float]:
     if val is None or (isinstance(val, float) and pd.isna(val)):
         return None
     if isinstance(val, (int, float)):
-        return float(val)
+        try:
+            number = float(val)
+        except OverflowError:
+            return None
+        return number if math.isfinite(number) else None
     text = str(val).strip()
     if not text or text.lower() in ("nan", "none", "-", "n/a", "na"):
         return None
@@ -44,10 +49,11 @@ def _clean_numeric(val) -> Optional[float]:
     text = _UNIT_RE.sub("", text)        # drop trailing units
     text = text.replace(",", "").strip() # remove thousands separators
     try:
-        return float(text)
+        number = float(text)
     except ValueError:
         logger.warning("Could not parse numeric value: %r", val)
         return None
+    return number if math.isfinite(number) else None
 
 
 # ─── Ticker normalisation ─────────────────────────────────────────────────────

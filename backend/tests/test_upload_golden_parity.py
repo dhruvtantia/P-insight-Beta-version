@@ -2,10 +2,13 @@
 
 from io import BytesIO
 
+import pytest
 from openpyxl import Workbook
 
+from app.db.database import SessionLocal
 from app.ingestion.column_detector import detect_columns
-from app.ingestion.normalizer import normalize_to_holdings, preview_rows
+from app.ingestion.normalizer import _clean_numeric, normalize_to_holdings, preview_rows
+from app.models.portfolio import Portfolio
 from app.services.upload_file_utils import load_dataframe_from_upload, validate_column_mapping
 from app.services.upload_v2_service import classify_rows_v2
 
@@ -55,3 +58,47 @@ def test_csv_xlsx_preview_and_confirm_values_match():
     xlsx_preview, xlsx_holdings = _canonical_result("portfolio.xlsx", _xlsx_bytes())
     assert csv_preview == xlsx_preview
     assert csv_holdings == xlsx_holdings
+
+
+@pytest.mark.parametrize("value", ["Infinity", "-Infinity", "1e309"])
+def test_nonfinite_numeric_cells_are_not_accepted(value):
+    assert _clean_numeric(value) is None
+    content = (
+        "ticker,name,quantity,average_cost,current_price,sector\n"
+        f"TEST,Synthetic,{value},100,110,Technology\n"
+    ).encode()
+    dataframe = load_dataframe_from_upload("portfolio.csv", content)
+    mapping = detect_columns(list(dataframe.columns)).mapping
+    preview = preview_rows(dataframe, mapping)
+    legacy, skipped = normalize_to_holdings(dataframe, mapping)
+    v2, rejected, _ = classify_rows_v2(dataframe, mapping)
+    assert preview[0]["_error"]
+    assert legacy == v2 == []
+    assert len(skipped) == len(rejected) == 1
+
+
+@pytest.mark.parametrize("value", [float("inf"), float("-inf"), 10 ** 400])
+def test_nonfinite_native_numbers_are_not_accepted(value):
+    assert _clean_numeric(value) is None
+
+
+def test_nonfinite_quantity_is_visible_in_preview_and_cannot_be_confirmed(client):
+    content = (
+        b"ticker,name,quantity,average_cost\n"
+        b"TEST,Synthetic,1e309,100\n"
+    )
+    files = {"file": ("portfolio.csv", content, "text/csv")}
+    preview = client.post("/api/v1/upload/parse", files=files)
+    assert preview.status_code == 200
+    assert "quantity" in preview.json()["preview_rows"][0]["_error"]
+
+    with SessionLocal() as db:
+        before = db.query(Portfolio).count()
+    confirm = client.post(
+        "/api/v1/upload/v2/confirm",
+        files=files,
+        data={"column_mapping": '{"ticker":"ticker","name":"name","quantity":"quantity","average_cost":"average_cost"}'},
+    )
+    assert confirm.status_code == 422
+    with SessionLocal() as db:
+        assert db.query(Portfolio).count() == before
