@@ -1735,6 +1735,11 @@ export interface components {
         Body_parse_upload_api_v1_upload_parse_post: {
             /** File */
             file: string;
+            /**
+             * Column Mapping
+             * @description Optional JSON mapping for reviewed preview
+             */
+            column_mapping?: string | null;
         };
         /** Body_refresh_portfolio_api_v1_portfolios__portfolio_id__refresh_post */
         Body_refresh_portfolio_api_v1_portfolios__portfolio_id__refresh_post: {
@@ -2933,6 +2938,16 @@ export interface components {
             }[];
             /** Row Count */
             row_count: number;
+            /** Rows Valid */
+            rows_valid: number | null;
+            /** Rows Valid With Warning */
+            rows_valid_with_warning: number | null;
+            /** Rows Invalid */
+            rows_invalid: number | null;
+            /** Rejected Rows */
+            rejected_rows: components["schemas"]["RejectedRow"][];
+            /** Warning Rows */
+            warning_rows: components["schemas"]["WarningRow"][];
             /** Source Digest */
             source_digest: string;
             /** Import Command Id */

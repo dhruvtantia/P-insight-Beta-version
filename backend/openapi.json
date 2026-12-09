@@ -4647,6 +4647,18 @@
             "type": "string",
             "contentMediaType": "application/octet-stream",
             "title": "File"
+          },
+          "column_mapping": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Column Mapping",
+            "description": "Optional JSON mapping for reviewed preview"
           }
         },
         "type": "object",
@@ -7888,6 +7900,53 @@
             "type": "integer",
             "title": "Row Count"
           },
+          "rows_valid": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rows Valid"
+          },
+          "rows_valid_with_warning": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rows Valid With Warning"
+          },
+          "rows_invalid": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rows Invalid"
+          },
+          "rejected_rows": {
+            "items": {
+              "$ref": "#/components/schemas/RejectedRow"
+            },
+            "type": "array",
+            "title": "Rejected Rows"
+          },
+          "warning_rows": {
+            "items": {
+              "$ref": "#/components/schemas/WarningRow"
+            },
+            "type": "array",
+            "title": "Warning Rows"
+          },
           "source_digest": {
             "type": "string",
             "title": "Source Digest"
@@ -7926,6 +7985,11 @@
           "high_confidence",
           "preview_rows",
           "row_count",
+          "rows_valid",
+          "rows_valid_with_warning",
+          "rows_invalid",
+          "rejected_rows",
+          "warning_rows",
           "source_digest",
           "import_command_id",
           "missing_optional",

@@ -9,6 +9,8 @@ from typing import Optional
 
 from pydantic import BaseModel
 
+from app.schemas.upload_v2 import RejectedRow, WarningRow
+
 
 class ParseResponse(BaseModel):
     """Result of the /parse step returned to the frontend for mapping/preview."""
@@ -19,6 +21,11 @@ class ParseResponse(BaseModel):
     high_confidence:  bool
     preview_rows:     list[dict]
     row_count:        int
+    rows_valid:       Optional[int]
+    rows_valid_with_warning: Optional[int]
+    rows_invalid:     Optional[int]
+    rejected_rows:    list[RejectedRow]
+    warning_rows:     list[WarningRow]
     source_digest:    str
     import_command_id: str
     missing_optional: list[str]

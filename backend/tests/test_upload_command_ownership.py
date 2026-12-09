@@ -120,6 +120,17 @@ def _post_upload(client, url, headers=None, ticker="TESTNEW", content=None, **ex
     )
 
 
+def test_authenticated_preview_requires_owner(client, upload_accounts):
+    csv = b"ticker,quantity,average_cost\nTEST,1,100\n"
+    files = {"file": ("portfolio.csv", csv, "text/csv")}
+    anonymous = client.post("/api/v1/upload/parse", files=files)
+    assert anonymous.status_code == 401
+    authorized = client.post(
+        "/api/v1/upload/parse", files=files, headers=upload_accounts.headers("first"),
+    )
+    assert authorized.status_code == 200
+
+
 @pytest.mark.parametrize("missing", ["source_digest", "import_command_id"])
 def test_authenticated_v2_confirm_requires_retry_evidence(client, upload_accounts, missing):
     csv = b"ticker,name,quantity,average_cost,current_price,sector\nTCS,Synthetic,1,100,110,IT\n"

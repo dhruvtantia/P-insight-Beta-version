@@ -122,8 +122,18 @@ or echo raw cell contents, rejected-row ticker labels are capped at 64
 characters, and very large finite numbers use short scientific notation in
 warnings. Canonical preview text fields and other public response surfaces
 still need explicit length limits. W4 also needs complete financial-field
-grammar and adversarial CSV/XLSX parity fixtures. A later user mapping change
-is not equivalent to the original preview mapping.
+grammar and adversarial CSV/XLSX parity fixtures.
+
+When a user changes the detected column mapping, the wizard reparses the same
+file with that mapping before showing the final sample and issuing a fresh
+import command ID. The selected mapping is validated with the same field and
+source-column rules as confirm. Full-file valid, warning and invalid counts
+come from the shared row classifier; the wizard does not claim that rejected
+rows will import. A regression test compares those counts to the V2 result.
+Only the first six rows are displayed, but preview also returns the first 20
+rejected-row and warning-row diagnostics for the full file. The wizard shows
+the first five of each with the complete counts; a test covers errors after
+the visible sample and the response cap.
 
 ## Duplicate Position Slice
 
@@ -147,9 +157,9 @@ Legacy confirm, V2 confirm and portfolio refresh now check the supplied
 canonical-to-file mapping against the parsed table before writing anything.
 Required fields must be mapped, source columns must exist, canonical field
 names must be known, and a source column cannot be assigned twice. Invalid
-mappings return 422. This closes a silent-ignore path, but preview and confirm
-still use different row-classification implementations; canonical parsing and
-business-field rules remain W4 acceptance work.
+mappings return 422. Preview now validates an explicit mapping as well, and
+preview and confirm use the shared classifier. Remaining business-field rules
+still require W4 acceptance work.
 
 ## Fourth Slice: Shared CSV Removal
 

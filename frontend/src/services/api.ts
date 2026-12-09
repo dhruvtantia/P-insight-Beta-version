@@ -260,9 +260,10 @@ export const portfolioApi = {
 // ─── Upload Workflow API ─────────────────────────────────────────────────────
 
 export const uploadApi = {
-  parse: <T = ApiParseResponse>(file: File) => {
+  parse: <T = ApiParseResponse>(file: File, columnMapping?: Record<string, string | null>) => {
     const form = new FormData()
     form.append('file', file)
+    if (columnMapping) form.append('column_mapping', JSON.stringify(columnMapping))
     return formFetch<T>('/api/v1/upload/parse', form)
   },
 

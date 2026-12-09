@@ -59,7 +59,10 @@ def _raise_upload_error(exc: UploadServiceError) -> None:
 # ─── Endpoints ────────────────────────────────────────────────────────────────
 
 @router.post("/parse", response_model=ParseResponse, summary="Parse and detect columns")
-async def parse_upload(file: UploadFile = File(...)) -> ParseResponse:
+async def parse_upload(
+    file: UploadFile = File(...),
+    column_mapping: str | None = Form(None, description="Optional JSON mapping for reviewed preview"),
+) -> ParseResponse:
     """
     Step 1 of the upload wizard.
 
@@ -67,7 +70,7 @@ async def parse_upload(file: UploadFile = File(...)) -> ParseResponse:
     No data is saved at this stage.
     """
     try:
-        return await parse_upload_file(file.filename, await read_bounded_upload(file))
+        return await parse_upload_file(file.filename, await read_bounded_upload(file), column_mapping)
     except UploadServiceError as exc:
         _raise_upload_error(exc)
 
