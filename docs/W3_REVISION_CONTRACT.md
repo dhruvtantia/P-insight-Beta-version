@@ -40,14 +40,17 @@ The post-refresh snapshot is best effort after acceptance commits. A read-only
 `GET /api/v1/portfolios/{portfolio_id}/revisions/active` route returns the
 accepted revision only to its owner. Main uploaded-provider and portfolio-read
 paths still serve the mutable holding projection, but verify its ticker,
-quantity and average cost multiset against the active immutable revision before
-returning it. Enrichment fields may change without changing revision identity.
+quantity, average cost, asset class, currency, purchase date and notes multiset
+against the active immutable revision before returning it. Newly accepted
+uploads use the same Equity/INR defaults as persistence, while legacy backfill
+revisions preserve their original nullable values. Enrichment fields such as
+price, name and sector may change without changing revision identity.
 An inconsistent projection fails closed; legacy portfolios without a revision
 remain readable. Shared read locks prevent an in-flight refresh from mixing
 two committed versions on PostgreSQL. Private computation caches use the
 persisted revision ID when present and retain the timestamp fallback for legacy
-portfolios. The current HTTP commands generate a new key per request;
-retry-stable import command IDs remain W4 work.
+portfolios. W4 owns retry-stable HTTP import command IDs; this W3 read guard
+does not change command idempotency.
 
 Both upload paths now carry owner and revision identity into enrichment, price,
 pre-warm and history work. Each database mutation checks and locks the portfolio
@@ -128,10 +131,11 @@ matching revision and visible holdings; its project and volume were removed.
 Another disposable PostgreSQL proof paused refresh after the pre-snapshot and
 confirmed a competing row lock timed out; refresh then committed revision 2,
 the replacement holding, and both snapshots. Its project and volume were
-removed. W3 remains open until final exact-head checks and review pass. The
-synthetic local database migration and backfill above do not validate real-data
-operations or complete the W4/W5 upload durability work. No merge or deployment
-is implied by passing local tests.
+removed. The W3 foundation was accepted in merged PR #53. The extra immutable
+metadata guard in this document is a separate follow-up candidate until its
+own review and CI pass. The synthetic local database migration and backfill
+above do not validate real-data operations or complete the W4/W5 upload
+durability work. No deployment is implied by passing local tests.
 
 ## W5 Durable-Work Handoff
 
