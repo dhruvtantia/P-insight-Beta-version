@@ -240,3 +240,46 @@ encryption, access controls, backup/restore, retention/export and India-only
 operation must be reviewed before hosted or real-data use. W5 durable jobs,
 legacy command parity, full financial grammar and ingress/adversarial-file
 limits remain open. No deployment or residency guarantee follows from this adapter.
+
+## Numeric Syntax Slice (2026-12-09)
+
+The shared row classifier now uses the pure `ingestion.numeric` parser instead
+of stripping arbitrary currency symbols and trailing words. Previously `$100`,
+`100 USD`, `100 shares` and malformed separators could silently become valid
+INR values. Such nonempty cells are now row errors in preview, both confirm
+classifiers, refresh and the compatibility upload route.
+
+Accepted numeric syntax:
+
+- ASCII digits, optional leading sign, decimal point and scientific exponent;
+  surrounding whitespace is trimmed. Examples: `1000.25`, `.25`, `1.`, `+1.25e3`.
+- Ungrouped integers or correctly grouped Western/Indian thousands, for example
+  `1,234,567.25` and `1,23,456.78`. Internal whitespace, underscores, malformed
+  grouping, Unicode digits and trailing unit/currency text are rejected.
+- Price fields may have one case-insensitive `INR`, `Rs`, `Rs.` or `₹` prefix.
+  Quantity may not carry a currency prefix. Foreign symbols are rejected;
+  this parser performs no currency conversion.
+- Numeric text is bounded to 128 characters after outer trimming, including any
+  prefix. Non-finite/overflowed values and nonzero decimals that would underflow
+  to floating-point zero are rejected. Boolean values are not quantities.
+- Existing sign rules remain: quantity and average cost must be positive;
+  current price may be zero but not negative. Existing explicit missing-price
+  placeholders remain allowed. Errors do not echo the numeric source text.
+
+The representation remains the existing floating-point holding schema. This
+slice does not establish financial magnitude limits, decimal scale/rounding,
+validation of separate currency columns or XLSX number-format metadata,
+asset-class/date policy, or instrument resolution. Those remain explicit W4
+acceptance gates; numeric text syntax alone cannot certify a file's currency.
+
+Red/green evidence: 73 new cases failed on the preceding implementation, with
+20 compatibility cases already passing. After implementation, 153 focused
+numeric/ownership tests passed, then all 944 backend tests passed (27 warnings),
+Ruff and diff checks passed. The authenticated route checks prove invalid
+numeric input cannot replace holdings, advance a revision or add source blobs;
+the portfolio remains readable afterward. A disposable empty PostgreSQL
+rehearsal imported CSV and XLSX with explicit INR prices, confirmed preview and
+stored values, rejected a `$100` refresh without changing revision/source,
+served correct portfolio values and denied another owner. Its container and
+synthetic database were removed. Exact-commit GitHub CI is recorded on draft
+PR #54; this remains a staged W4 candidate.

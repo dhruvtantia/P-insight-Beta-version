@@ -5,23 +5,23 @@ Given a file (CSV or Excel) and a column mapping (canonical_field → original_c
 produces a list of HoldingBase objects ready for database persistence.
 
 Handles real-world messiness:
-  - Numeric strings with commas, ₹/Rs./$ prefix, trailing units
+  - Bounded numeric strings with valid grouping and explicit INR price prefixes
   - Ticker case normalisation (upper) and common exchange suffixes (.NS, .BO, .BSE)
   - Empty / NaN cells — treated as None for optional fields or raise for required
-  - Duplicate tickers — kept as-is (user decides in preview)
+  - Duplicate tickers — rejected by the shared upload command boundary
 """
 
 from __future__ import annotations
 
 import re
 import logging
-import math
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
 import pandas as pd
 from app.core.public_errors import FailureReason
+from app.ingestion.numeric import parse_numeric as _clean_numeric
 
 from app.schemas.portfolio import HoldingBase
 
@@ -50,33 +50,6 @@ class ClassifiedImportRow:
         return row
 
 # ─── Numeric cleaning ─────────────────────────────────────────────────────────
-
-_CURRENCY_RE = re.compile(r"^[\u20b9₹RsSs$£€\s]+")      # strip leading ₹, Rs, $
-_UNIT_RE      = re.compile(r"[A-Za-z\s]+$")               # strip trailing units/text
-
-
-def _clean_numeric(val) -> Optional[float]:
-    """Parse a potentially messy numeric cell: '₹1,23,456.78' → 123456.78."""
-    if val is None or (isinstance(val, float) and pd.isna(val)):
-        return None
-    if isinstance(val, (int, float)):
-        try:
-            number = float(val)
-        except OverflowError:
-            return None
-        return number if math.isfinite(number) else None
-    text = str(val).strip()
-    if not text or text.lower() in ("nan", "none", "-", "n/a", "na"):
-        return None
-    text = _CURRENCY_RE.sub("", text)   # drop currency prefix
-    text = _UNIT_RE.sub("", text)        # drop trailing units
-    text = text.replace(",", "").strip() # remove thousands separators
-    try:
-        number = float(text)
-    except ValueError:
-        logger.debug("Could not parse numeric upload cell")
-        return None
-    return number if math.isfinite(number) else None
 
 
 def invalid_optional_price(raw, parsed: float | None) -> bool:
@@ -277,9 +250,9 @@ def classify_import_row(
     name = str(name_val).strip() if name_val is not None else (ticker or "Unknown")
 
     qty      = _clean_numeric(get("quantity"))
-    avg_cost = _clean_numeric(get("average_cost"))
+    avg_cost = _clean_numeric(get("average_cost"), allow_inr=True)
     raw_price = get("current_price")
-    cur_price = _clean_numeric(raw_price)
+    cur_price = _clean_numeric(raw_price, allow_inr=True)
 
     sector_val = get("sector")
     sector = str(sector_val).strip() if sector_val is not None else None

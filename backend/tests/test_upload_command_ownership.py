@@ -453,3 +453,39 @@ def test_upload_persistence_rejects_unscoped_context_when_auth_enabled(upload_ac
     if boundary != "manager":
         assert error.value.detail == "Could not save portfolio to database."
     assert _database_state() == before
+
+
+@pytest.mark.parametrize('url', COMMAND_URLS + ['refresh'])
+def test_foreign_currency_rejection_preserves_owner_data_and_sources(client, upload_accounts, url):
+    from app.models.source_blob import SourceBlob
+    owner = upload_accounts.users['first']
+    headers = upload_accounts.headers('first')
+    accepted = _post_upload(client, '/api/v1/upload/v2/confirm', headers)
+    assert accepted.status_code == 200
+    portfolio_id = accepted.json()['portfolio_id']
+    if url == 'refresh':
+        url = f'/api/v1/portfolios/{portfolio_id}/refresh'
+    before = _database_state()
+    with SessionLocal() as db:
+        revision = RevisionService(db, user_id=owner).get_active(portfolio_id=portfolio_id)
+        revision_id = revision.id
+        source_count = db.query(SourceObject).count()
+        blob_count = db.query(SourceBlob).count()
+        original = RevisionService(db, user_id=owner).source_content(
+            portfolio_id=portfolio_id, revision_id=revision_id,
+        )
+    response = _post_upload(client, url, headers, content=(
+        b'ticker,name,quantity,average_cost,current_price,sector\n'
+        b'WRONG,Synthetic,3,$100,110,Technology\n'
+    ))
+    assert response.status_code == 422
+    assert _database_state() == before
+    with SessionLocal() as db:
+        reader = RevisionService(db, user_id=owner)
+        assert reader.get_active(portfolio_id=portfolio_id).id == revision_id
+        assert reader.source_content(portfolio_id=portfolio_id, revision_id=revision_id) == original
+        assert db.query(SourceObject).count() == source_count
+        assert db.query(SourceBlob).count() == blob_count
+    dashboard = client.get('/api/v1/portfolio/?mode=uploaded', headers=headers)
+    assert dashboard.status_code == 200
+    assert [holding['ticker'] for holding in dashboard.json()] == ['TESTNEW']
