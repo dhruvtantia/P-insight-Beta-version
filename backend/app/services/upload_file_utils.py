@@ -139,6 +139,8 @@ def _check_table_size(rows: int, columns: int, cells: int) -> None:
 
 def _validate_header_names(values: list[object]) -> None:
     names = [value.strip() if isinstance(value, str) else "" for value in values]
+    if any(len(name) > settings.UPLOAD_MAX_HEADER_CHARACTERS for name in names):
+        raise UploadServiceError(413, "Upload exceeds the column-name length limit.")
     if not names or any(not name for name in names) or len(names) != len(set(names)):
         raise UploadServiceError(422, "Column names must be unique, nonempty text after trimming.")
 

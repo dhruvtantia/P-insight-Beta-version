@@ -20,6 +20,7 @@ from typing import Optional
 
 import pandas as pd
 from app.core.public_errors import FailureReason
+from app.ingestion.currency import currency_errors
 from app.ingestion.dates import parse_date as _clean_date
 from app.ingestion.numeric import parse_numeric as _clean_numeric
 
@@ -221,7 +222,7 @@ def classify_import_row(
     notes_val = get("notes")
     notes = str(notes_val).strip() if notes_val is not None else None
 
-    errors = []
+    errors = list(currency_errors(raw, column_mapping))
     if not ticker:
         errors.append("missing ticker")
     if qty is None or qty <= 0:

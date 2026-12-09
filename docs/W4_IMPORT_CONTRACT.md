@@ -95,7 +95,8 @@ requests on PostgreSQL. A synthetic-only disposable PostgreSQL proof ran two
 concurrent confirms and observed one portfolio, one revision and one holding;
 the proof volume was removed. This is a V2 confirm guarantee, not yet a
 guarantee for legacy confirm, refresh, the compatibility upload route, or
-durable background work. The original file bytes are still not retained.
+durable background work. Original-byte persistence was added in the later
+Original Source Storage Slice below.
 
 ## Finite Number Slice
 
@@ -111,9 +112,9 @@ negative is also a row error in preview and both confirm classifiers. Blank,
 `-`, `N/A`, `NA`, `none` and `nan` remain explicit missing-price placeholders.
 An invalid single-row V2 confirm returns 422 without creating a portfolio.
 
-This is not the full money grammar. Magnitude limits, decimal precision,
-foreign-currency symbols and date ambiguity still
-need explicit rules before W4 acceptance.
+Later Numeric Syntax, Purchase Date and Explicit Currency Declaration slices
+below extend these checks. Magnitude limits, decimal precision and complete
+currency/format policy remain required before W4 acceptance.
 
 ## Shared Row Classifier Slice
 
@@ -178,15 +179,16 @@ Neither confirm path now writes the fixed-name `portfolio_uploaded.csv` into a
 shared uploads directory. The application has no reader for that file; accepted
 holdings and revision metadata are already read from owner-scoped database
 records. Upload tests fail if a shared dataframe CSV write is reintroduced.
-This is not private source-byte storage: W3 records a digest and metadata, but
-the original uploaded bytes are not durably retained. W4 still needs an
-owner-scoped storage adapter before real-data use.
+At that slice, W3 recorded only a digest and metadata. The later Original
+Source Storage Slice below now retains the exact bytes through an owner-scoped
+transactional database adapter; hosted operational gates remain open.
 
 ## Remaining W4 Gates
 
-1. Define and enforce decimal, date, currency,
-   asset-class, exchange/ticker resolution, lot aggregation and error-reporting rules. Add
-   adversarial workbook fixtures and ingress resource limits.
+1. Finish decimal precision/magnitude, currency format metadata, asset-class,
+   instrument resolution, lot aggregation and error-reporting rules. Calendar
+   date grammar is implemented below; business cutoffs/timestamp policy remain
+   separate. Add adversarial workbook fixtures and ingress resource limits.
 2. Expand the shared preview/confirm classifier with the remaining business
    rules, adversarial CSV/XLSX fixtures and consistent diagnostic length limits
    across preview and compatibility responses.
@@ -328,3 +330,53 @@ and container were removed. The final full suite passed 1,002 backend tests
 (27 warnings); Ruff and diff checks passed. Exact-commit CI evidence is recorded
 on draft PR #54. Remaining W4 financial, ingress/adversarial-file and command
 parity gates remain open.
+
+## Explicit Currency Declaration Slice (2026-12-09)
+
+The shared row classifier now checks recognized declaration columns independently
+of the selected field mapping. Omitting a declaration column from a custom
+mapping cannot bypass validation. Column names are case-insensitive, with
+spaces, hyphens and underscores normalized. Recognized names are `currency`,
+`currency_code`, `price_currency`, `cost_currency`, `average_cost_currency`,
+`quote_currency`, `base_currency`, `trading_currency` and `settlement_currency`.
+Every nonblank declaration in a row must be `INR`, `₹`, `Rs` or `Rs.` (ignoring
+case and surrounding whitespace). Blank/absent declarations retain the existing
+INR-only import assumption; other values, including unknown codes, are row errors.
+Contradictory columns fail closed. Declaration columns are excluded from fuzzy
+financial-field detection, so `Price Currency` cannot become `current_price`.
+
+Mapped average-cost/current-price headers retain their original labels for
+validation. Parenthesized/bracketed three-letter currency-like tags, `Rs`/`Rs.`
+and `₹` are checked, including `/share`, `/unit`, `per share` and `per unit`
+forms (singular/plural). All annotations are checked, so adding `(INR)` after
+`(USD)` does not hide the foreign declaration. NSE/BSE exchange labels remain
+allowed; other three-letter unit tags require a supported INR label. Non-INR
+Unicode currency symbols anywhere in a mapped price header are rejected.
+Ordinary non-currency annotations remain metadata. No conversion is performed,
+and the bounded error does not echo the declaration's cell value.
+
+`UPLOAD_MAX_HEADER_CHARACTERS` defaults to 256 positive characters per trimmed
+column name. CSV/XLSX preflight checks this before dataframe parsing, preventing
+per-row currency validation from repeatedly processing an oversized header.
+Exceeding the cap returns 413 on all five upload routes without persistence;
+the exact configured boundary is accepted. This is one header-text/resource
+limit, not completion of response-text or ingress limits.
+
+This slice validates the declared vocabulary above, not arbitrary prose,
+unrecognized currency-column names or XLSX number-format/style metadata. In
+particular, a styled Excel numeric cell can still carry currency information
+outside the textual cells/headers covered here. That remains an explicit W4
+gate, alongside decimal precision/magnitude, asset class, instrument resolution,
+adversarial archives/ingress and legacy command parity. Do not interpret an
+accepted synthetic fixture as certification of a real file's currency.
+
+Evidence: 44 new cases failed before the fix, with 15 compatibility cases already
+passing. Expanded checks cover unmapped/custom-mapped declarations, multiple
+currency columns, both price fields, conflicting header annotations, valid INR
+CSV/XLSX parity and honest partial-import counts. 200 focused currency/ownership
+tests passed, then the full backend suite passed 1,144 tests (27 warnings),
+including five HTTP header-cap checks. Ruff/diff checks passed. A disposable empty
+PostgreSQL rehearsal accepted INR-declared CSV/XLSX data, preserved revision and
+exact source bytes after a USD-declared refresh was rejected, returned correct
+portfolio values and denied another owner. Its container/database was removed.
+Exact-commit CI evidence is recorded on draft PR #54. W4 remains incomplete.

@@ -26,6 +26,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Optional
 
+from app.ingestion.currency import is_currency_column
+
 # ─── Alias table ──────────────────────────────────────────────────────────────
 #
 # Each key is a canonical field name (matches HoldingBase).
@@ -218,6 +220,8 @@ def detect_columns(column_names: list[str]) -> DetectionResult:
     # If two columns strip to the same value the first occurrence wins (rare edge case).
     norm_to_orig: dict[str, str] = {}
     for c in column_names:
+        if is_currency_column(c):
+            continue  # Declaration metadata must never become a price/quantity field.
         cleaned = _strip_header_noise(c)
         key = _normalise(cleaned)
         if key not in norm_to_orig:

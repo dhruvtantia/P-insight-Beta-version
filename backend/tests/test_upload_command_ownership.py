@@ -458,6 +458,7 @@ def test_upload_persistence_rejects_unscoped_context_when_auth_enabled(upload_ac
 @pytest.mark.parametrize('url', COMMAND_URLS + ['refresh'])
 @pytest.mark.parametrize('bad_field,bad_value', [
     ('average_cost', '$100'), ('purchase_date', '03/04/2024'), ('purchase_date', '2023-02-29'),
+    ('currency', 'USD'), ('header', 'USD'),
 ])
 def test_invalid_financial_field_preserves_owner_data_and_sources(
     client, upload_accounts, url, bad_field, bad_value,
@@ -481,12 +482,14 @@ def test_invalid_financial_field_preserves_owner_data_and_sources(
         )
     cost = bad_value if bad_field == 'average_cost' else '100'
     purchase_date = bad_value if bad_field == 'purchase_date' else '2024-04-15'
+    cost_header = 'average_cost (USD)' if bad_field == 'header' else 'average_cost'
+    currency = bad_value if bad_field == 'currency' else 'INR'
     content = (
-        'ticker,name,quantity,average_cost,current_price,sector,purchase_date\n'
-        f'WRONG,Synthetic,3,{cost},110,Technology,{purchase_date}\n'
+        f'ticker,name,quantity,{cost_header},current_price,sector,purchase_date,Currency\n'
+        f'WRONG,Synthetic,3,{cost},110,Technology,{purchase_date},{currency}\n'
     ).encode()
     response = _post_upload(client, url, headers, content=content, column_mapping=json.dumps({
-        **json.loads(MAPPING), 'purchase_date': 'purchase_date',
+        **json.loads(MAPPING), 'purchase_date': 'purchase_date', 'average_cost': cost_header,
     }))
     assert response.status_code == 422
     assert _database_state() == before
