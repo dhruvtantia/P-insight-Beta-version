@@ -2,6 +2,7 @@
 
 import json
 from io import BytesIO
+from zipfile import ZipFile
 
 import pytest
 from openpyxl import Workbook
@@ -139,6 +140,77 @@ def test_utf8_bom_csv_is_accepted():
 def test_invalid_utf8_csv_is_rejected_as_unreadable():
     with pytest.raises(UploadServiceError) as exc:
         load_dataframe_from_upload("portfolio.csv", b"ticker,quantity\nTCS,\xff\n")
+    assert exc.value.status_code == 422
+
+
+@pytest.mark.parametrize("content", [
+    b"ticker,quantity,average_cost,quantity\nTCS,1,100,2\n",
+    b"ticker,quantity,average_cost, quantity \nTCS,1,100,2\n",
+    b"ticker,quantity,average_cost\nTCS,1,100,200\n",
+    b"ticker,quantity,average_cost\nTCS,1\n",
+])
+def test_csv_ambiguous_headers_and_extra_cells_are_rejected(content):
+    with pytest.raises(UploadServiceError) as exc:
+        load_dataframe_from_upload("portfolio.csv", content)
+    assert exc.value.status_code == 422
+
+
+def test_quoted_multiline_csv_with_consistent_cells_is_accepted():
+    content = b'ticker,name,quantity,average_cost\nTCS,"Tata,\nConsultancy",1,100\n'
+    dataframe = load_dataframe_from_upload("portfolio.csv", content)
+    assert len(dataframe) == 1
+    assert dataframe.iloc[0]["name"] == "Tata,\nConsultancy"
+
+
+def test_blank_physical_csv_lines_do_not_change_column_width():
+    dataframe = load_dataframe_from_upload(
+        "portfolio.csv", b"ticker,quantity,average_cost\nTCS,1,100\n\n",
+    )
+    assert len(dataframe) == 1
+
+
+@pytest.mark.parametrize("path", [
+    "/api/v1/upload/parse",
+    "/api/v1/upload/confirm",
+    "/api/v1/upload/v2/confirm",
+    "/api/v1/portfolio/upload",
+    "/api/v1/portfolios/999999/refresh",
+])
+def test_duplicate_header_is_rejected_by_every_upload_route(client, path):
+    content = b"ticker,quantity,average_cost,quantity\nTCS,1,100,2\n"
+    with SessionLocal() as db:
+        before = db.query(Portfolio).count(), db.query(Holding).count()
+    response = client.post(
+        path,
+        files={"file": ("portfolio.csv", content, "text/csv")},
+        data={"column_mapping": MAPPING},
+    )
+    assert response.status_code == 422
+    with SessionLocal() as db:
+        assert (db.query(Portfolio).count(), db.query(Holding).count()) == before
+
+
+def test_xlsx_duplicate_header_is_rejected():
+    workbook = Workbook()
+    workbook.active.append(["ticker", "quantity", "average_cost", "quantity"])
+    workbook.active.append(["TCS", 1, 100, 2])
+    output = BytesIO()
+    workbook.save(output)
+    with pytest.raises(UploadServiceError) as exc:
+        load_dataframe_from_upload("portfolio.xlsx", output.getvalue())
+    assert exc.value.status_code == 422
+
+
+def test_malformed_xlsx_worksheet_is_rejected_as_file_error():
+    output = BytesIO()
+    with ZipFile(BytesIO(_workbook_bytes())) as source, ZipFile(output, "w") as target:
+        for member in source.infolist():
+            payload = source.read(member.filename)
+            if member.filename == "xl/worksheets/sheet1.xml":
+                payload = b"<worksheet><sheetData><row"
+            target.writestr(member, payload)
+    with pytest.raises(UploadServiceError) as exc:
+        load_dataframe_from_upload("portfolio.xlsx", output.getvalue())
     assert exc.value.status_code == 422
 
 

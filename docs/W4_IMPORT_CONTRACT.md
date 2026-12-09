@@ -48,6 +48,16 @@ workflow can be added later without changing existing imports.
 CSV input is UTF-8, with an optional UTF-8 BOM. Invalid UTF-8 returns 422.
 Other encodings are not silently guessed.
 
+CSV and XLSX column names must be nonempty, unique text after trimming.
+CSV rows must have the same number of cells as their header; otherwise pandas
+could infer an index or shift financial values into different columns. These
+structural errors return 422 before any upload route writes a portfolio.
+Quoted commas, multiline quoted fields and blank physical lines remain valid.
+Blank lines still count against the preflight row cap. The preflight still
+checks row, column and cell ceilings before returning a structural error, so
+an oversized malformed file does not evade the resource limits. Malformed
+worksheet XML returns a sanitized file-read error.
+
 ## Identifier Policy Slice
 
 ISIN-like identifiers are accepted as holdings and marked with a warning in

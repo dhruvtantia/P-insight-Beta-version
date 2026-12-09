@@ -137,21 +137,34 @@ def _check_table_size(rows: int, columns: int, cells: int) -> None:
         raise UploadServiceError(413, "Upload exceeds the cell limit.")
 
 
+def _validate_header_names(values: list[object]) -> None:
+    names = [value.strip() if isinstance(value, str) else "" for value in values]
+    if not names or any(not name for name in names) or len(names) != len(set(names)):
+        raise UploadServiceError(422, "Column names must be unique, nonempty text after trimming.")
+
+
 def _check_csv_size(content: bytes) -> None:
     try:
         reader = csv.reader(StringIO(content.decode("utf-8-sig"), newline=""), strict=True)
         header_seen = False
         columns = 0
+        header: list[str] = []
+        inconsistent_width = False
         rows = 0
         cells = 0
         for row in reader:
             if not header_seen:
                 columns = len(row)
+                header = row
                 header_seen = True
             else:
                 rows += 1
+                inconsistent_width |= bool(row) and len(row) != columns
             cells += len(row)
             _check_table_size(rows, max(columns, len(row)), cells)
+        _validate_header_names(header)
+        if inconsistent_width:
+            raise UploadServiceError(422, "CSV rows must have the same number of cells as the header.")
     except (UnicodeDecodeError, csv.Error) as exc:
         raise UploadServiceError(422, FailureReason.FILE_READ.value) from exc
 
@@ -180,6 +193,8 @@ def _check_xlsx_size(content: bytes) -> None:
         if sheet_rows is None or sheet_columns is None:
             raise UploadServiceError(422, FailureReason.FILE_READ.value)
         _check_table_size(max(sheet_rows - 1, 0), sheet_columns, sheet_rows * sheet_columns)
+        header = list(next(sheet.iter_rows(min_row=1, max_row=1, values_only=True), ()))
+        _validate_header_names(header)
     finally:
         workbook.close()
 
@@ -208,6 +223,7 @@ def load_dataframe_from_upload(filename: str | None, content: bytes) -> pd.DataF
         dataframe = read_file_as_dataframe(tmp_path)
         rows, columns = dataframe.shape
         _check_table_size(rows, columns, (rows + 1) * columns)
+        _validate_header_names(list(dataframe.columns))
         return dataframe
     except UploadServiceError:
         raise
