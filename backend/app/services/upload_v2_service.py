@@ -66,6 +66,7 @@ from app.ingestion.normalizer import (
     _clean_ticker,
     _clean_numeric,
     _clean_date,
+    invalid_optional_price,
     isin_warning,
 )
 
@@ -123,7 +124,8 @@ def classify_rows_v2(
         # ── Optional field extraction ──────────────────────────────────────────
         name_val  = _get("name", raw)
         name      = str(name_val).strip() if name_val else (ticker or "Unknown")
-        cur_price = _clean_numeric(_get("current_price", raw))
+        raw_price = _get("current_price", raw)
+        cur_price = _clean_numeric(raw_price)
         sector_v  = _get("sector", raw)
         sector    = str(sector_v).strip() if sector_v else None
         industry_v = _get("industry", raw)
@@ -144,6 +146,8 @@ def classify_rows_v2(
             reasons.append(f"missing average_cost — could not parse {_get('average_cost', raw)!r}")
         elif avg_cost <= 0:
             reasons.append(f"invalid average_cost {avg_cost!r} — must be > 0")
+        if invalid_optional_price(raw_price, cur_price):
+            reasons.append(f"invalid current_price {raw_price!r} — must be a nonnegative number or blank")
 
         if reasons:
             rejected.append(RejectedRow(

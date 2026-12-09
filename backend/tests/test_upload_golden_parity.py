@@ -102,3 +102,57 @@ def test_nonfinite_quantity_is_visible_in_preview_and_cannot_be_confirmed(client
     assert confirm.status_code == 422
     with SessionLocal() as db:
         assert db.query(Portfolio).count() == before
+
+
+@pytest.mark.parametrize("price", ["not-a-price", "1e309", "-5"])
+def test_nonempty_invalid_optional_price_is_rejected_by_both_classifiers(price):
+    content = (
+        "ticker,name,quantity,average_cost,current_price\n"
+        f"TEST,Synthetic,3,100,{price}\n"
+    ).encode()
+    dataframe = load_dataframe_from_upload("portfolio.csv", content)
+    mapping = detect_columns(list(dataframe.columns)).mapping
+    preview = preview_rows(dataframe, mapping)
+    legacy, skipped = normalize_to_holdings(dataframe, mapping)
+    v2, rejected, _ = classify_rows_v2(dataframe, mapping)
+    assert "current_price" in preview[0]["_error"]
+    assert legacy == v2 == []
+    assert len(skipped) == len(rejected) == 1
+
+
+@pytest.mark.parametrize("price", ["", "-", "N/A"])
+def test_explicit_missing_optional_price_remains_allowed(price):
+    content = (
+        "ticker,name,quantity,average_cost,current_price\n"
+        f"TEST,Synthetic,3,100,{price}\n"
+    ).encode()
+    dataframe = load_dataframe_from_upload("portfolio.csv", content)
+    mapping = detect_columns(list(dataframe.columns)).mapping
+    preview = preview_rows(dataframe, mapping)
+    legacy, skipped = normalize_to_holdings(dataframe, mapping)
+    v2, rejected, _ = classify_rows_v2(dataframe, mapping)
+    assert "_error" not in preview[0]
+    assert not skipped and not rejected
+    assert legacy[0].current_price is v2[0].current_price is None
+
+
+def test_invalid_optional_price_cannot_be_confirmed(client):
+    content = (
+        b"ticker,name,quantity,average_cost,current_price\n"
+        b"TEST,Synthetic,3,100,1e309\n"
+    )
+    files = {"file": ("portfolio.csv", content, "text/csv")}
+    preview = client.post("/api/v1/upload/parse", files=files)
+    assert preview.status_code == 200
+    assert "current_price" in preview.json()["preview_rows"][0]["_error"]
+
+    with SessionLocal() as db:
+        before = db.query(Portfolio).count()
+    confirm = client.post(
+        "/api/v1/upload/v2/confirm",
+        files=files,
+        data={"column_mapping": '{"ticker":"ticker","name":"name","quantity":"quantity","average_cost":"average_cost","current_price":"current_price"}'},
+    )
+    assert confirm.status_code == 422
+    with SessionLocal() as db:
+        assert db.query(Portfolio).count() == before

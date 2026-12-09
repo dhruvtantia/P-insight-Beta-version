@@ -56,6 +56,14 @@ def _clean_numeric(val) -> Optional[float]:
     return number if math.isfinite(number) else None
 
 
+def invalid_optional_price(raw, parsed: float | None) -> bool:
+    if parsed is not None:
+        return parsed < 0
+    if raw is None or (isinstance(raw, float) and pd.isna(raw)):
+        return False
+    return str(raw).strip().lower() not in ("", "-", "n/a", "na", "none", "nan")
+
+
 # ─── Ticker normalisation ─────────────────────────────────────────────────────
 
 # Strip common broker-injected exchange prefixes: "NSE:TCS" → "TCS"
@@ -265,7 +273,8 @@ def _map_row(raw: pd.Series, column_mapping: dict[str, Optional[str]]) -> dict:
 
     qty      = _clean_numeric(get("quantity"))
     avg_cost = _clean_numeric(get("average_cost"))
-    cur_price = _clean_numeric(get("current_price"))
+    raw_price = get("current_price")
+    cur_price = _clean_numeric(raw_price)
 
     sector_val = get("sector")
     sector = str(sector_val).strip() if sector_val is not None else None
@@ -285,6 +294,8 @@ def _map_row(raw: pd.Series, column_mapping: dict[str, Optional[str]]) -> dict:
         errors.append(f"invalid quantity ({get('quantity')!r})")
     if avg_cost is None or avg_cost <= 0:
         errors.append(f"invalid average_cost ({get('average_cost')!r})")
+    if invalid_optional_price(raw_price, cur_price):
+        errors.append(f"invalid current_price ({raw_price!r})")
 
     row: dict = {
         "ticker":        ticker,

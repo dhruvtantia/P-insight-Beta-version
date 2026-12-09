@@ -95,8 +95,13 @@ preview and cannot be confirmed as a holding. A V2 confirm containing only
 such a row returns 422 without creating a portfolio. This closes a path where
 infinity could enter holdings and break valuation or JSON responses.
 
+A mapped current-price cell that is nonempty but unparsable, non-finite or
+negative is also a row error in preview and both confirm classifiers. Blank,
+`-`, `N/A`, `NA`, `none` and `nan` remain explicit missing-price placeholders.
+An invalid single-row V2 confirm returns 422 without creating a portfolio.
+
 This is not the full money grammar. Magnitude limits, decimal precision,
-foreign-currency symbols, malformed optional prices and date ambiguity still
+foreign-currency symbols and date ambiguity still
 need explicit rules before W4 acceptance.
 
 ## Duplicate Position Slice
