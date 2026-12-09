@@ -193,11 +193,50 @@ owner-scoped storage adapter before real-data use.
 3. Extend the verified V2 digest and retry-stable command contract to the
    canonical command and compatibility wrappers, with restart and failure
    recovery tests.
-4. Store original source bytes behind an owner-scoped private storage adapter.
-   The obsolete shared canonical CSV write is removed. No external
-   storage service is provisioned by this document.
+4. Original source bytes now use the local owner-scoped transactional database
+   adapter described below. Hosted storage operations, capacity, encryption,
+   backup/restore and India-residency evidence remain required before real data.
 5. Keep legacy routes as thin compatibility wrappers around the canonical
    command, then prove restart, ownership, failure and concurrent retry paths.
 
 W5 separately owns durable enrichment jobs, outbox delivery and worker
 recovery. Neither W4 nor W5 is production-ready at this stage.
+
+## Original Source Storage Slice (2026-12-09)
+
+Authenticated upload acceptance now stores the exact bounded original bytes
+(including BOM and line endings) through `DatabaseSourceStorage`. The opaque
+`SourceObject.storage_key` addresses an owner-scoped database blob; filenames
+are metadata and never filesystem paths. The adapter uses the caller's SQL
+transaction, so source bytes, metadata, accepted revision and holdings commit
+or roll back together. This local implementation uses existing PostgreSQL
+storage rather than provisioning an external object service. The 10 MiB
+configured upload cap also applies to direct adapter writes.
+
+Revision-scoped reads require owner, portfolio and revision, then check stored
+size and SHA-256 before returning bytes. Opaque keys alone grant no access.
+There is no public file URL or new HTTP download route. Repeated source bytes
+are reused within an owner, never across owners. Deleting a portfolio keeps
+sources referenced by another portfolio and removes the last reference's bytes
+in the same transaction. Failed deletion rolls both metadata and bytes back.
+
+Migration `b7d9e3a1f602` creates private blob storage without inventing bytes for
+older metadata or legacy database snapshots. Such records remain explicitly
+unavailable; accepting the same source in a new command can populate missing
+bytes. Downgrade discards stored blobs and clears their database storage keys;
+backup/restore is required before any operational downgrade involving real data.
+
+Verification: two initial storage tests failed before implementation. Afterward
+842 backend tests passed, Ruff passed, and the updated refresh/ownership storage
+checks passed (59 focused tests). A new disposable PostgreSQL database migrated
+from empty, accepted a synthetic CSV through HTTP preview and V2 confirm, returned
+the same portfolio on retry with one stored source, denied the second identity,
+and retained byte-identical original content after PostgreSQL restart. Removing
+the final reference removed its blob. No provider or hosted storage was required.
+
+This closes the local original-byte persistence slice, not all W4 gates. The
+existing database is now also a source-file storage processor: capacity,
+encryption, access controls, backup/restore, retention/export and India-only
+operation must be reviewed before hosted or real-data use. W5 durable jobs,
+legacy command parity, full financial grammar and ingress/adversarial-file
+limits remain open. No deployment or residency guarantee follows from this adapter.

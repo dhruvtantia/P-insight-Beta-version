@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.models.portfolio import Holding, Portfolio
 from app.models.revision import HoldingRevision, PortfolioRevision, SourceObject
 from app.schemas.portfolio import HoldingBase
+from app.services.source_storage import DatabaseSourceStorage
 
 _DIGEST = re.compile(r"[0-9a-f]{64}\Z")
 _LEGACY_BACKFILL_MEDIA_TYPE = "application/vnd.pinsight.legacy-holdings+json"
@@ -112,6 +113,22 @@ class RevisionService:
             return None
         return self.get(portfolio_id=portfolio_id, revision_id=portfolio.active_revision_id)
 
+    def source_content(self, *, portfolio_id: int, revision_id: int) -> bytes | None:
+        revision = self.get(portfolio_id=portfolio_id, revision_id=revision_id)
+        if revision is None:
+            return None
+        source = self.db.scalar(select(SourceObject).where(
+            SourceObject.id == revision.source_object_id,
+            SourceObject.user_id == self.user_id,
+        ))
+        if source is None or source.storage_key is None:
+            return None  # Legacy metadata has no original bytes; never fabricate them.
+        content = DatabaseSourceStorage(self.db, user_id=self.user_id).read(source.storage_key)
+        if (content is None or len(content) != source.byte_size
+                or sha256(content).hexdigest() != source.sha256_digest):
+            raise RevisionConflict("Stored source failed integrity verification")
+        return content
+
     def replay_upload(
         self, *, idempotency_key: str, content: bytes, holdings: list[HoldingBase],
     ) -> Portfolio | None:
@@ -172,10 +189,20 @@ class RevisionService:
         still_referenced = exists(select(PortfolioRevision.id).where(
             PortfolioRevision.source_object_id == SourceObject.id,
         ))
-        self.db.execute(delete(SourceObject).where(
+        removable = select(SourceObject).where(
             SourceObject.id.in_(source_ids), SourceObject.user_id == self.user_id,
             ~still_referenced,
-        ))
+        )
+        keys = [source.storage_key for source in self.db.scalars(removable) if source.storage_key]
+        self.db.execute(delete(SourceObject).where(SourceObject.id.in_(
+            select(SourceObject.id).where(
+                SourceObject.id.in_(source_ids), SourceObject.user_id == self.user_id,
+                ~still_referenced,
+            )
+        )))
+        storage = DatabaseSourceStorage(self.db, user_id=self.user_id)
+        for key in keys:
+            storage.delete(key)
 
     def backfill(self, *, portfolio_id: int) -> PortfolioRevision | None:
         """Capture an owned legacy portfolio once; never invent original file bytes."""
@@ -247,12 +274,14 @@ class RevisionService:
             portfolio_id=portfolio_id, source_digest=sha256(content).hexdigest(),
             filename=filename, media_type=media_type, byte_size=len(content),
             idempotency_key=idempotency_key or f"upload:{uuid4().hex}", holdings=holdings,
+            source_content=content,
         )
 
     def accept(
         self, *, portfolio_id: int, source_digest: str, filename: str,
         media_type: str, byte_size: int, idempotency_key: str,
         holdings: list[HoldingBase],
+        source_content: bytes | None = None,
     ) -> PortfolioRevision:
         if not _DIGEST.fullmatch(source_digest):
             raise ValueError("Source digest must be lowercase SHA-256")
@@ -262,6 +291,10 @@ class RevisionService:
             raise ValueError("Invalid source metadata")
         if byte_size < 0 or not holdings:
             raise ValueError("Accepted revision requires a nonempty source")
+        if source_content is not None and (
+            len(source_content) != byte_size or sha256(source_content).hexdigest() != source_digest
+        ):
+            raise ValueError("Source bytes do not match metadata")
 
         if not self.db.in_transaction():
             raise ValueError("Revision acceptance requires a caller-owned transaction")
@@ -292,6 +325,11 @@ class RevisionService:
             )
             self.db.add(source)
             self.db.flush()
+
+        if source_content is not None and source.storage_key is None:
+            source.storage_key = DatabaseSourceStorage(
+                self.db, user_id=self.user_id,
+            ).put(source_content)
 
         number = 1 + (self.db.scalar(select(func.max(PortfolioRevision.number)).where(
             PortfolioRevision.portfolio_id == portfolio_id,

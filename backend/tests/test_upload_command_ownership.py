@@ -288,7 +288,13 @@ def test_upload_commands_create_and_activate_only_for_authenticated_owner(
             "TESTNEW,Synthetic holding,3,100,110,Technology\n"
         ).encode()
         assert source.sha256_digest == sha256(expected_csv).hexdigest()
-        assert source.storage_key is None
+        assert source.storage_key is not None
+        assert RevisionService(db, user_id=upload_accounts.users[account]).source_content(
+            portfolio_id=portfolio_id, revision_id=revision.id,
+        ) == expected_csv
+        assert RevisionService(db, user_id=upload_accounts.users[other]).source_content(
+            portfolio_id=portfolio_id, revision_id=revision.id,
+        ) is None
     if url.endswith("/v2/confirm"):
         assert response.json()["portfolio_id"] == portfolio_id
     else:
@@ -332,6 +338,11 @@ def test_refresh_backfills_legacy_holdings_then_accepts_new_revision(client, upl
         assert [row.number for row in revisions] == [1, 2]
         reader = RevisionService(db, user_id=owner)
         assert reader.get_active(portfolio_id=portfolio_id).id == revisions[1].id
+        assert reader.source_content(portfolio_id=portfolio_id, revision_id=revisions[0].id) is None
+        assert reader.source_content(portfolio_id=portfolio_id, revision_id=revisions[1].id) == (
+            b"ticker,name,quantity,average_cost,current_price,sector\n"
+            b"REFRESHED,Synthetic holding,3,100,110,Technology\n"
+        )
         assert reader.holdings(portfolio_id=portfolio_id, revision_id=revisions[0].id)[0].payload[
             "ticker"
         ] == "BASE_FIRST_1"
