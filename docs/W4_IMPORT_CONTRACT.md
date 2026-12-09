@@ -114,11 +114,16 @@ previewed rows instead of assuming every warning is an ISIN warning. V2 keeps
 its existing response schema through a thin adapter, and model-construction
 exceptions remain sanitized to the public invalid-row reason.
 
-The preview is still limited to the first six rows, while V2 can return an
-unbounded rejected-row list up to the file row cap. W4 still needs bounded
-whole-file diagnostics, explicit financial-field grammar and adversarial
-CSV/XLSX parity fixtures. The shared classifier does not make a later user
-mapping change equivalent to the original preview mapping.
+The preview is still limited to the first six rows. V2 already caps rejected
+and warning detail lists at 20 each while reporting the complete row counts;
+the UI now shows those totals, labels its first five displayed details and
+shows all warnings on each displayed row. Numeric parse failures no longer log
+or echo raw cell contents, rejected-row ticker labels are capped at 64
+characters, and very large finite numbers use short scientific notation in
+warnings. Canonical preview text fields and other public response surfaces
+still need explicit length limits. W4 also needs complete financial-field
+grammar and adversarial CSV/XLSX parity fixtures. A later user mapping change
+is not equivalent to the original preview mapping.
 
 ## Duplicate Position Slice
 
@@ -162,7 +167,8 @@ owner-scoped storage adapter before real-data use.
    asset-class, exchange/ticker resolution, lot aggregation and error-reporting rules. Add
    adversarial workbook fixtures and ingress resource limits.
 2. Expand the shared preview/confirm classifier with the remaining business
-   rules, adversarial CSV/XLSX fixtures and bounded whole-file diagnostics.
+   rules, adversarial CSV/XLSX fixtures and consistent diagnostic length limits
+   across preview and compatibility responses.
 3. Extend the verified V2 digest and retry-stable command contract to the
    canonical command and compatibility wrappers, with restart and failure
    recovery tests.

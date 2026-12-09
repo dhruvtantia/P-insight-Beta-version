@@ -968,13 +968,16 @@ export default function UploadPage() {
             {v2Result.warning_rows.length > 0 && (
               <div className="w-full rounded-lg border border-amber-100 bg-amber-50 px-4 py-3 text-left text-xs text-amber-800">
                 <p className="font-semibold mb-1">
-                  {v2Result.warning_rows.length} row(s) imported with warnings
+                  {v2Result.rows_valid_with_warning} row(s) imported with warnings
                 </p>
+                {v2Result.rows_valid_with_warning > 5 && (
+                  <p className="mb-1 text-amber-700">Showing the first {Math.min(5, v2Result.warning_rows.length)} rows</p>
+                )}
                 <ul className="space-y-1.5">
                   {v2Result.warning_rows.slice(0, 5).map((w, i) => (
                     <li key={i} className="flex items-start gap-2">
-                      <span className="font-mono font-semibold text-amber-700 shrink-0">{w.ticker}</span>
-                      <span className="text-amber-600">{w.warnings[0]}</span>
+                      <span className="font-mono font-semibold text-amber-700 max-w-[8rem] break-all">{w.ticker}</span>
+                      <span className="text-amber-600 min-w-0 break-words">{w.warnings.join('; ')}</span>
                     </li>
                   ))}
                 </ul>
@@ -985,15 +988,18 @@ export default function UploadPage() {
             {v2Result.rejected_rows.length > 0 && (
               <div className="w-full rounded-lg border border-red-100 bg-red-50 px-4 py-3 text-left text-xs text-red-800">
                 <p className="font-semibold mb-1">
-                  {v2Result.rejected_rows.length} row(s) could not be imported
+                  {v2Result.rows_invalid} row(s) could not be imported
                 </p>
+                {v2Result.rows_invalid > 5 && (
+                  <p className="mb-1 text-red-700">Showing the first {Math.min(5, v2Result.rejected_rows.length)} rows</p>
+                )}
                 <ul className="space-y-1.5">
                   {v2Result.rejected_rows.slice(0, 5).map((r, i) => (
                     <li key={i} className="flex items-start gap-2">
-                      <span className="font-mono font-semibold text-red-700 shrink-0">
+                      <span className="font-mono font-semibold text-red-700 max-w-[8rem] break-all">
                         {r.raw_ticker || `Row ${r.row_index + 2}`}
                       </span>
-                      <span className="text-red-600">{r.reasons.join('; ')}</span>
+                      <span className="text-red-600 min-w-0 break-words">{r.reasons.join('; ')}</span>
                     </li>
                   ))}
                 </ul>

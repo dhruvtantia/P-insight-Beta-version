@@ -74,7 +74,7 @@ def _clean_numeric(val) -> Optional[float]:
     try:
         number = float(text)
     except ValueError:
-        logger.warning("Could not parse numeric value: %r", val)
+        logger.debug("Could not parse numeric upload cell")
         return None
     return number if math.isfinite(number) else None
 
@@ -85,6 +85,12 @@ def invalid_optional_price(raw, parsed: float | None) -> bool:
     if raw is None or (isinstance(raw, float) and pd.isna(raw)):
         return False
     return str(raw).strip().lower() not in ("", "-", "n/a", "na", "none", "nan")
+
+
+def _format_warning_number(value: float, decimals: int) -> str:
+    if value >= 1_000_000_000_000:
+        return f"{value:.2e}"
+    return f"{value:,.{decimals}f}"
 
 
 # ─── Ticker normalisation ─────────────────────────────────────────────────────
@@ -290,11 +296,11 @@ def classify_import_row(
     if not ticker:
         errors.append("missing ticker")
     if qty is None or qty <= 0:
-        errors.append(f"invalid quantity ({get('quantity')!r})")
+        errors.append("invalid quantity")
     if avg_cost is None or avg_cost <= 0:
-        errors.append(f"invalid average_cost ({get('average_cost')!r})")
+        errors.append("invalid average_cost")
     if invalid_optional_price(raw_price, cur_price):
-        errors.append(f"invalid current_price ({raw_price!r})")
+        errors.append("invalid current_price")
 
     canonical: dict = {
         "ticker":        ticker,
@@ -327,15 +333,20 @@ def classify_import_row(
         if identifier_warning:
             warnings.append(identifier_warning)
         if qty > _WARN_LARGE_QTY:
-            warnings.append(f"Very large quantity {qty:,.0f} — please verify this is correct.")
+            warnings.append(
+                f"Very large quantity {_format_warning_number(qty, 0)} — please verify this is correct."
+            )
         if avg_cost > _WARN_LARGE_PRICE:
             warnings.append(
-                f"High unit price ₹{avg_cost:,.2f} — please verify "
+                f"High unit price ₹{_format_warning_number(avg_cost, 2)} — please verify "
                 f"(MRF, Shree Cement etc. are valid; most others are not this expensive)."
             )
 
+    raw_ticker_label = str(raw_ticker) if raw_ticker is not None else None
+    if raw_ticker_label is not None and len(raw_ticker_label) > 64:
+        raw_ticker_label = raw_ticker_label[:61] + "..."
     return ClassifiedImportRow(
         canonical=canonical, holding=holding, errors=tuple(errors),
         warnings=tuple(warnings),
-        raw_ticker=str(raw_ticker) if raw_ticker is not None else None,
+        raw_ticker=raw_ticker_label,
     )

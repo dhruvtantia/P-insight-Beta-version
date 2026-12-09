@@ -693,8 +693,8 @@ def build_v2_response(
         parts.append(f"{rows_invalid} row(s) could not be imported.")
     if rows_with_warning:
         parts.append(
-            f"{rows_with_warning} row(s) imported with warnings "
-            f"(e.g. ISIN tickers — check enrichment status)."
+            f"{rows_with_warning} row(s) imported with warnings. "
+            "Review their reasons and enrichment status."
         )
     parts.append("Enrichment running in background.")
 
