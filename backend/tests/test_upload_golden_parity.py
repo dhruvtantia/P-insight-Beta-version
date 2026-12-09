@@ -148,11 +148,11 @@ def test_invalid_optional_price_cannot_be_confirmed(client):
 
     with SessionLocal() as db:
         before = db.query(Portfolio).count()
-    confirm = client.post(
-        "/api/v1/upload/v2/confirm",
-        files=files,
-        data={"column_mapping": '{"ticker":"ticker","name":"name","quantity":"quantity","average_cost":"average_cost","current_price":"current_price"}'},
-    )
-    assert confirm.status_code == 422
+    data = {"column_mapping": '{"ticker":"ticker","name":"name","quantity":"quantity","average_cost":"average_cost","current_price":"current_price"}'}
+    for path in ("/api/v1/upload/v2/confirm", "/api/v1/upload/confirm"):
+        confirm = client.post(path, files=files, data=data)
+        assert confirm.status_code == 422
+        if path.endswith("/upload/confirm"):
+            assert "invalid values" in confirm.json()["detail"]
     with SessionLocal() as db:
         assert db.query(Portfolio).count() == before

@@ -71,7 +71,7 @@ async def confirm_legacy_upload(
             422,
             (
                 f"No valid rows could be parsed. "
-                f"{len(skipped)} row(s) had invalid required values. Check the column mapping."
+                f"{len(skipped)} row(s) had invalid values. Correct the source data or column mapping."
             ),
         )
     reject_duplicate_holdings(holdings)
