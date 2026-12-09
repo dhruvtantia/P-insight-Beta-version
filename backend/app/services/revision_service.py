@@ -53,11 +53,20 @@ def verify_active_projection(
         HoldingRevision.revision_id == revision.id,
     )))
     accepted_positions = Counter(
-        (row.payload.get("ticker"), row.payload.get("quantity"), row.payload.get("average_cost"))
+        (
+            row.payload.get("ticker"), row.payload.get("quantity"), row.payload.get("average_cost"),
+            row.payload.get("asset_class") or "Equity", row.payload.get("currency") or "INR",
+            row.payload.get("purchase_date"), row.payload.get("notes"),
+        )
         for row in accepted
     )
     visible_positions = Counter(
-        (row.ticker, row.quantity, row.average_cost) for row in holdings
+        (
+            row.ticker, row.quantity, row.average_cost,
+            row.asset_class or "Equity", row.currency or "INR",
+            row.purchase_date, row.notes,
+        )
+        for row in holdings
     )
     if accepted_positions != visible_positions:
         raise RevisionProjectionMismatch("Visible holdings differ from active revision")
