@@ -349,7 +349,9 @@ Mapped average-cost/current-price headers retain their original labels for
 validation. Parenthesized/bracketed three-letter currency-like tags, `Rs`/`Rs.`
 and `₹` are checked, including `/share`, `/unit`, `per share` and `per unit`
 forms (singular/plural). All annotations are checked, so adding `(INR)` after
-`(USD)` does not hide the foreign declaration. NSE/BSE exchange labels remain
+`(USD)` does not hide the foreign declaration. Nested, mismatched or unfinished
+parentheses/brackets on mapped price headers are rejected rather than letting
+an inner valid label hide an outer foreign label. NSE/BSE exchange labels remain
 allowed; other three-letter unit tags require a supported INR label. Non-INR
 Unicode currency symbols anywhere in a mapped price header are rejected.
 Ordinary non-currency annotations remain metadata. No conversion is performed,
@@ -373,8 +375,10 @@ accepted synthetic fixture as certification of a real file's currency.
 Evidence: 44 new cases failed before the fix, with 15 compatibility cases already
 passing. Expanded checks cover unmapped/custom-mapped declarations, multiple
 currency columns, both price fields, conflicting header annotations, valid INR
-CSV/XLSX parity and honest partial-import counts. 200 focused currency/ownership
-tests passed, then the full backend suite passed 1,144 tests (27 warnings),
+CSV/XLSX parity and honest partial-import counts. Self-review then added eight
+red cases proving nested/malformed annotations could hide currency metadata;
+those now fail closed. The final 213 focused currency/ownership tests passed,
+then the full backend suite passed 1,152 tests (27 warnings),
 including five HTTP header-cap checks. Ruff/diff checks passed. A disposable empty
 PostgreSQL rehearsal accepted INR-declared CSV/XLSX data, preserved revision and
 exact source bytes after a USD-declared refresh was rejected, returned correct

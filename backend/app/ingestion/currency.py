@@ -22,7 +22,19 @@ def is_currency_column(column: str) -> bool:
 
 
 def _header_supports_inr(header: str) -> bool:
-    if any(unicodedata.category(char) == 'Sc' and char != '₹' for char in header):
+    opening = None
+    for char in header:
+        if unicodedata.category(char) == 'Sc' and char != '₹':
+            return False
+        if char in '([':
+            if opening is not None:
+                return False  # Nested labels must not hide an outer currency.
+            opening = char
+        elif char in ')]':
+            if opening != {')': '(', ']': '['}[char]:
+                return False
+            opening = None
+    if opening is not None:
         return False
     for match in _ANNOTATION.finditer(header):
         label = next(part for part in match.groups() if part is not None).strip()

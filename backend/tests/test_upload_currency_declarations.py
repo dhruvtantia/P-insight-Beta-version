@@ -165,3 +165,17 @@ def test_header_length_cap_is_shared_by_every_upload_route(client, monkeypatch, 
     assert response.status_code == 413
     with SessionLocal() as db:
         assert (db.query(Portfolio).count(), db.query(Holding).count()) == before
+
+
+@pytest.mark.parametrize('extension', ['csv', 'xlsx'])
+@pytest.mark.parametrize('header', [
+    'Average Cost (USD (INR))', 'Average Cost [USD [INR]]',
+    'Average Cost (USD', 'Average Cost [USD) (INR]',
+])
+def test_malformed_annotations_cannot_hide_currency_metadata(extension, header):
+    frame = load_dataframe_from_upload(f'source.{extension}', currency_file(extension, value='INR', price_header=header))
+    mapping = detect_columns(list(frame.columns)).mapping
+    assert mapping['average_cost'] == header
+    assert 'currency' in preview_rows(frame, mapping)[0]['_error']
+    accepted, rejected, _ = classify_rows_v2(frame, mapping)
+    assert not accepted and len(rejected) == 1
