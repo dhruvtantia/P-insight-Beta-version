@@ -658,6 +658,79 @@ async def test_main_reads_verify_active_revision_and_owner():
             ).get_holdings()
 
 
+@pytest.mark.parametrize("field,value", [
+    ("currency", "USD"),
+    ("currency", None),
+    ("asset_class", "Fund"),
+    ("asset_class", None),
+    ("purchase_date", "2024-01-01"),
+    ("notes", "changed after acceptance"),
+])
+def test_immutable_position_metadata_drift_is_rejected(field, value):
+    user_id, _, _, _ = setup_portfolios()
+    with SessionLocal() as db:
+        portfolio = PortfolioManagerService(db, user_id=user_id).save_uploaded_portfolio(
+            [holding("OLD")], "old.csv", source_content=b"old-source",
+        )
+        portfolio_id = portfolio.id
+    with SessionLocal.begin() as db:
+        setattr(db.scalar(select(Holding).where(Holding.portfolio_id == portfolio_id)), field, value)
+    with SessionLocal() as db:
+        with pytest.raises(RevisionProjectionMismatch):
+            PortfolioReadService(db, user_id=user_id).get_portfolio_holdings(portfolio_id)
+
+
+def test_enrichment_fields_remain_mutable_under_revision_guard():
+    user_id, _, _, _ = setup_portfolios()
+    with SessionLocal() as db:
+        portfolio = PortfolioManagerService(db, user_id=user_id).save_uploaded_portfolio(
+            [holding("OLD")], "old.csv", source_content=b"old-source",
+        )
+        portfolio_id = portfolio.id
+    with SessionLocal.begin() as db:
+        visible = db.scalar(select(Holding).where(Holding.portfolio_id == portfolio_id))
+        visible.current_price = 120
+        visible.name = "Enriched name"
+        visible.sector = "Technology"
+        visible.industry = "Software"
+    with SessionLocal() as db:
+        assert PortfolioReadService(db, user_id=user_id).get_portfolio_holdings(portfolio_id)[0].name == "Enriched name"
+
+
+def test_null_source_classification_matches_persisted_defaults():
+    user_id, _, _, _ = setup_portfolios()
+    source_holding = holding("OLD").model_copy(update={"currency": None, "asset_class": None})
+    with SessionLocal() as db:
+        portfolio = PortfolioManagerService(db, user_id=user_id).save_uploaded_portfolio(
+            [source_holding], "old.csv", source_content=b"old-source",
+        )
+        portfolio_id = portfolio.id
+    with SessionLocal() as db:
+        visible = PortfolioReadService(db, user_id=user_id).get_portfolio_holdings(portfolio_id)
+        assert visible[0].currency == "INR"
+        assert visible[0].asset_class == "Equity"
+
+
+def test_legacy_backfilled_null_classification_remains_readable():
+    user_id, _, portfolio_id, _ = setup_portfolios()
+    with SessionLocal.begin() as db:
+        visible = Holding(
+            portfolio_id=portfolio_id, ticker="OLD", name="OLD", quantity=1,
+            average_cost=100,
+        )
+        db.add(visible)
+        db.flush()
+        visible.currency = None
+        visible.asset_class = None
+    with SessionLocal.begin() as db:
+        RevisionService(db, user_id=user_id).backfill(portfolio_id=portfolio_id)
+    with SessionLocal() as db:
+        rows = PortfolioReadService(db, user_id=user_id).get_portfolio_holdings(portfolio_id)
+        assert len(rows) == 1
+        assert rows[0].currency is None
+        assert rows[0].asset_class is None
+
+
 def test_superseded_history_cannot_replace_newer_history(monkeypatch):
     import pandas as pd
     import yfinance as yf
