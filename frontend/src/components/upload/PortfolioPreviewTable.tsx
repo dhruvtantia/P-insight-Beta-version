@@ -22,6 +22,7 @@ interface PreviewRow {
   average_cost?:  number | null
   current_price?: number | null
   sector?:        string | null
+  asset_class?:   string | null
   _error?:        string
   _errors?:       string[]
   _warning?:      string
@@ -61,6 +62,7 @@ export function PortfolioPreviewTable({ rows, rowCount }: PortfolioPreviewTableP
             <tr className="bg-slate-50 border-b border-slate-200">
               <th className="px-3 py-2.5 text-left font-semibold text-slate-500">Ticker</th>
               <th className="px-3 py-2.5 text-left font-semibold text-slate-500">Name</th>
+              <th className="px-3 py-2.5 text-left font-semibold text-slate-500">Asset Class</th>
               <th className="px-3 py-2.5 text-right font-semibold text-slate-500">Qty</th>
               <th className="px-3 py-2.5 text-right font-semibold text-slate-500">Avg Cost</th>
               <th className="px-3 py-2.5 text-right font-semibold text-slate-500">Current ₹</th>
@@ -95,6 +97,7 @@ export function PortfolioPreviewTable({ rows, rowCount }: PortfolioPreviewTableP
                   <td className="px-3 py-2 text-slate-600 max-w-[180px] truncate">
                     {row.name ?? <span className="text-slate-300 italic">—</span>}
                   </td>
+                  <td className="px-3 py-2 text-slate-600">{row.asset_class ?? '—'}</td>
                   <td className="px-3 py-2 text-right tabular-nums text-slate-700">
                     {row.quantity != null ? row.quantity.toLocaleString('en-IN') : '—'}
                   </td>

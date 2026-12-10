@@ -192,7 +192,7 @@ need multiple implementation/test loops and review corrections.
 | Area | Remaining acceptance work |
 | --- | --- |
 | Financial grammar | Decimal precision/rounding, magnitude limits and remaining currency/unit policy. Calendar grammar is implemented; business date cutoffs/timestamp policy still need explicit scope. Duplicate positions remain explicitly rejected, never silently aggregated. |
-| Asset/instrument policy | Supported asset classes (including honest ETF treatment), exchange/ticker/ISIN grammar and unsupported instrument behavior; provider resolution remains W6 work. |
+| Asset/instrument policy | Declared Equity/ETF handling is implemented below. Remaining declaration vocabularies, exchange/ticker/ISIN grammar and instrument eligibility need acceptance; provider resolution remains W6 work. |
 | Workbook/style policy | Row/column defaults, conditional styles and arbitrary format handling beyond direct-cell checks. Formula cells now follow the values-only policy below. |
 | Hostile files and ingress | Adversarial ZIP/XML/CSV fixtures, true decompression/coordinate/resource ceilings, multipart/body/time/memory limits before expensive parsing. |
 | Canonical retry parity | Extend the V2 digest/retry command to legacy confirm, compatibility upload and refresh through thin wrappers, preserving atomic revisions and safe conflicts. |
@@ -627,3 +627,47 @@ PostgreSQL rehearsal accepted valid CSV/XLSX mapping upload/refresh, rejected
 duplicate/oversized/private-label commands without changing revision/source,
 served correct portfolio values and denied another owner. Its container/database
 was removed. Exact-commit CI is recorded on draft PR #54; W4 remains incomplete.
+
+## Declared Asset-Class Slice (2026-12-09)
+
+Imports now preserve an explicit supported asset class instead of always writing
+Equity or treating an Asset Class column as sector data. Accepted classes are
+Equity and ETF. Case/space/hyphen variants are normalized: equity/equities and
+stock/stocks become Equity; ETF and exchange-traded fund become ETF. Blank or
+absent declarations retain the existing Equity assumption. This assumption is
+visible in the preview; it is not instrument verification.
+
+Recognized headers are asset_class, asset_type, security_type and instrument_type
+with case-insensitive whitespace/hyphen/underscore normalization. Parenthetical
+or bracketed decorations after those base labels do not hide declarations.
+These columns are reserved from fuzzy ticker/name/sector detection. All recognized
+source declarations and any explicitly mapped custom class column must resolve
+to the same supported class. Omitting a mapping does not hide Bond/Crypto/unknown
+classes; conflicting declarations are row errors. Invalid canonical class values
+are null and bounded errors do not echo the raw value. No class is inferred from
+a ticker, sector, fund category or broker execution product.
+
+The optional canonical asset_class mapping is supported across preview and all
+confirm/refresh/compatibility classifiers. Its default is excluded from the
+missing-provider-enrichment list: the UI must not imply that market data will
+supply a missing class. The mapping control and preview table now display asset
+class. Accepted holdings/revisions and owner-scoped reads retain ETF consistently.
+Older accepted revisions are not rewritten; provider enrichment/resolution and
+broader instrument eligibility remain separate unaccepted work.
+
+Evidence: 26 initial cases were red. Self-review added two red cases for decorated
+headers, now reserved and validated even when mapping is omitted. Final focused
+class/ownership checks passed 145 tests; all 1,402 backend tests passed (27
+warnings), Ruff/diff checks passed. Frontend checks used verified temporary Node
+24.19.0/pnpm 11.15.1, frozen dependencies: type-check, production build and lint
+passed (three existing hook warnings). Three production-component static-render
+regressions prove Equity/ETF preview text and class mapping/default guidance;
+they now run in CI. This is not a browser journey or W8 acceptance.
+
+A disposable empty PostgreSQL rehearsal accepted ETF-declared CSV/XLSX through
+upload/refresh, matched class in preview/revision/holding/portfolio reads, rejected
+unsupported Bond input without changing revision/source bytes, and denied another
+owner. Its container/database was removed. Exact-commit CI is recorded on draft
+PR #54. Unknown declaration vocabularies, actual instrument/exchange verification,
+remaining financial rules, workbook/ingress controls and retry/failure proof
+remain W4 gates; no deployment or real-data approval is implied.

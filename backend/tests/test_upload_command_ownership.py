@@ -462,7 +462,7 @@ def test_upload_persistence_rejects_unscoped_context_when_auth_enabled(upload_ac
     ('quantity', '9007199254740993'), ('purchase_date', '03/04/2024'), ('purchase_date', '2023-02-29'),
     ('currency', 'USD'), ('header', 'USD'), ('format', 'USD'),
     ('ticker', 'x' * 21), ('name', 'x' * 151), ('filename', 'x' * 252 + '.csv'),
-    ('formula', 'unverified'),
+    ('formula', 'unverified'), ('asset_class', 'Bond'),
 ])
 def test_invalid_financial_field_preserves_owner_data_and_sources(
     client, upload_accounts, url, bad_field, bad_value,
@@ -489,11 +489,12 @@ def test_invalid_financial_field_preserves_owner_data_and_sources(
     purchase_date = bad_value if bad_field == 'purchase_date' else '2024-04-15'
     cost_header = 'average_cost (USD)' if bad_field == 'header' else 'average_cost'
     currency = bad_value if bad_field == 'currency' else 'INR'
+    asset_class = bad_value if bad_field == 'asset_class' else 'Equity'
     ticker = bad_value if bad_field == 'ticker' else 'WRONG'
     name = bad_value if bad_field == 'name' else 'Synthetic'
     content = (
-        f'ticker,name,quantity,{cost_header},current_price,sector,purchase_date,Currency\n'
-        f'{ticker},{name},{quantity},{cost},110,Technology,{purchase_date},{currency}\n'
+        f'ticker,name,quantity,{cost_header},current_price,sector,purchase_date,Currency,Asset Class\n'
+        f'{ticker},{name},{quantity},{cost},110,Technology,{purchase_date},{currency},{asset_class}\n'
     ).encode()
     filename = bad_value if bad_field == 'filename' else 'same-name.csv'
     if bad_field in {'format', 'formula'}:
@@ -577,3 +578,20 @@ def test_invalid_mapping_command_preserves_existing_owner_portfolio(client, uplo
         assert reader.get_active(portfolio_id=portfolio_id).id == revision_id
         assert reader.source_content(portfolio_id=portfolio_id, revision_id=revision_id) == original
         assert (db.query(SourceObject).count(), db.query(SourceBlob).count()) == (source_count, blob_count)
+
+
+@pytest.mark.parametrize('url', COMMAND_URLS)
+def test_declared_etf_reaches_owned_revision_and_portfolio_read(client, upload_accounts, url):
+    owner = upload_accounts.users['first']
+    content = b'ticker,name,quantity,average_cost,current_price,sector,Asset Class\nSYNTH,Declared fund,3,100,110,Technology,ETF\n'
+    response = _post_upload(client, url, upload_accounts.headers('first'), content=content)
+    assert response.status_code == 200
+    with SessionLocal() as db:
+        portfolio = db.query(Portfolio).filter_by(user_id=owner, is_active=True).one()
+        revision = RevisionService(db, user_id=owner).get_active(portfolio_id=portfolio.id)
+        payload = RevisionService(db, user_id=owner).holdings(portfolio_id=portfolio.id, revision_id=revision.id)[0].payload
+        assert payload['asset_class'] == 'ETF'
+        assert db.query(Holding).filter_by(portfolio_id=portfolio.id).one().asset_class == 'ETF'
+    read = client.get('/api/v1/portfolio/?mode=uploaded', headers=upload_accounts.headers('first'))
+    assert read.status_code == 200
+    assert read.json()[0]['asset_class'] == 'ETF'

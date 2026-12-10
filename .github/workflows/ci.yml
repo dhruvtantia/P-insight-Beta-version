@@ -205,6 +205,9 @@ jobs:
       - name: Lint
         run: pnpm run lint
 
+      - name: Upload asset-class UI contract
+        run: pnpm run test:upload-asset-class
+
       - name: Frontend license inventory (not approval)
         run: pnpm run license:inventory "$RUNNER_TEMP/frontend-licenses.json"
 

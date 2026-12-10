@@ -21,6 +21,7 @@ from typing import Optional
 import pandas as pd
 from app.core.public_errors import FailureReason
 from app.ingestion.currency import currency_errors
+from app.ingestion.asset_class import classify_asset_class
 from app.ingestion.text import validate_import_text
 from app.ingestion.dates import parse_date as _clean_date
 from app.ingestion.numeric import parse_numeric as _clean_numeric
@@ -183,7 +184,7 @@ def normalize_to_holdings(
 def missing_optional_columns(column_mapping: dict[str, Optional[str]]) -> list[str]:
     """Return the list of optional canonical fields that were not detected."""
     from app.ingestion.column_detector import OPTIONAL_FIELDS
-    return [f for f in OPTIONAL_FIELDS if column_mapping.get(f) is None]
+    return [f for f in OPTIONAL_FIELDS if f != "asset_class" and column_mapping.get(f) is None]
 
 
 # ─── Shared row classifier ────────────────────────────────────────────────────
@@ -223,7 +224,8 @@ def classify_import_row(
     notes_val = get("notes")
     notes = str(notes_val).strip() if notes_val is not None else None
 
-    errors = list(currency_errors(raw, column_mapping))
+    asset_class, asset_errors = classify_asset_class(raw, column_mapping)
+    errors = list(currency_errors(raw, column_mapping)) + list(asset_errors)
     if not ticker:
         errors.append("missing ticker")
     if qty is None or qty <= 0:
@@ -250,6 +252,7 @@ def classify_import_row(
         "average_cost":  avg_cost,
         "current_price": cur_price,
         "sector":        sector,
+        "asset_class":   asset_class,
         "industry":      industry,
         "purchase_date": purchase_date,
         "notes":         notes,
@@ -264,7 +267,6 @@ def classify_import_row(
                 **canonical,
                 price_status="uploaded_current_price" if cur_price is not None else None,
                 price_source="uploaded_csv" if cur_price is not None else None,
-                asset_class="Equity",
                 currency="INR",
                 data_source="uploaded",
             )

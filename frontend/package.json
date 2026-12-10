@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint . --max-warnings 5",
     "test:lint": "node --test scripts/test-lint.mjs",
+    "test:upload-asset-class": "node --test scripts/test-upload-asset-class.mjs",
     "type-check": "tsc --noEmit",
     "test:toolchain": "node --test scripts/test-toolchain.mjs",
     "test:dependencies": "node --test scripts/test-dependency-audit.mjs",

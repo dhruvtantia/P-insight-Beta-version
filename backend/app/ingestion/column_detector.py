@@ -27,6 +27,7 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 from app.ingestion.currency import is_currency_column
+from app.ingestion.asset_class import is_asset_class_column
 
 # ─── Alias table ──────────────────────────────────────────────────────────────
 #
@@ -99,8 +100,9 @@ COLUMN_ALIASES: dict[str, list[str]] = {
         "category", "segment", "sub_sector",
         "gics_sector", "classification",
         # Broker / fund-specific
-        "asset_class", "product_type", "fund_category",
+        "product_type", "fund_category",
     ],
+    "asset_class": ["asset_class", "asset_type", "security_type", "instrument_type"],
     # ── New optional fields ────────────────────────────────────────────────────
     "industry": [
         "industry", "industry_name", "sub_industry",
@@ -128,6 +130,7 @@ CANONICAL_FIELDS_ORDER = [
     "average_cost",
     "name",           # optional — fallback to ticker if absent
     "current_price",  # optional — filled by enrichment or left as None
+    "asset_class",    # optional — defaults to Equity; supports declared ETF
     "sector",         # optional — filled by enrichment if absent
     "industry",       # optional — filled by enrichment if absent
     "purchase_date",  # optional — validated calendar date
@@ -139,7 +142,7 @@ CANONICAL_FIELDS_ORDER = [
 REQUIRED_FIELDS = {"ticker", "quantity", "average_cost"}
 
 # Optional fields — import proceeds without them; enrichment fills them post-import
-OPTIONAL_FIELDS = {"name", "current_price", "sector", "industry", "purchase_date", "notes"}
+OPTIONAL_FIELDS = {"name", "current_price", "sector", "industry", "purchase_date", "notes", "asset_class"}
 
 
 # ─── Normalisation helpers ────────────────────────────────────────────────────
@@ -235,12 +238,22 @@ def detect_columns(column_names: list[str]) -> DetectionResult:
 
     for field_name in CANONICAL_FIELDS_ORDER:
         aliases = COLUMN_ALIASES[field_name]
+        if field_name == "asset_class":
+            for original in column_names:
+                if is_asset_class_column(original) and original not in claimed:
+                    mapping[field_name] = original
+                    claimed.add(original)
+                    break
+            if mapping[field_name] is not None:
+                continue
 
         # Pass 1: exact match
         for alias in aliases:
             norm_alias = _normalise(alias)
             if norm_alias in norm_to_orig:
                 orig = norm_to_orig[norm_alias]
+                if is_asset_class_column(orig) and field_name != "asset_class":
+                    continue
                 if orig not in claimed:
                     mapping[field_name] = orig
                     claimed.add(orig)
@@ -251,6 +264,8 @@ def detect_columns(column_names: list[str]) -> DetectionResult:
 
         # Pass 2: substring containment (only for unclaimed columns)
         for norm_col, orig_col in norm_to_orig.items():
+            if is_asset_class_column(orig_col) and field_name != "asset_class":
+                continue
             if orig_col in claimed:
                 continue
             for alias in aliases:

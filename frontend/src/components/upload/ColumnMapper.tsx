@@ -32,10 +32,11 @@ const FIELD_META: Record<string, { label: string; required: boolean; description
   quantity:      { label: 'Quantity',           required: true,  description: 'Number of shares held' },
   average_cost:  { label: 'Average Cost',       required: true,  description: 'Average purchase price per share' },
   current_price: { label: 'Current Price',      required: false, description: 'Optional: latest market price' },
+  asset_class:   { label: 'Asset Class', required: false, description: 'Equity or ETF; blank/absent declarations default to Equity' },
   sector:        { label: 'Sector / Industry',  required: false, description: 'Optional: sector classification' },
 }
 
-const FIELD_ORDER = ['ticker', 'name', 'quantity', 'average_cost', 'current_price', 'sector']
+const FIELD_ORDER = ['ticker', 'name', 'quantity', 'average_cost', 'current_price', 'asset_class', 'sector']
 
 export function ColumnMapper({ columnNames, mapping, ambiguous, onChange }: ColumnMapperProps) {
   const claimedByOthers = (fieldKey: string) =>
