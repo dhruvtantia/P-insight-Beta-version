@@ -1,7 +1,8 @@
 # W7 portfolio read model and calculations
 
-Status: IMPLEMENTED; final regression and CI verification in progress. Stacked on
-verified W6. W4, W5 and W6 remain preserved as unmerged draft PRs.
+Status: LOCAL_VERIFIED. W7 implementation and regression acceptance are complete.
+Stacked on verified W6; W4, W5 and W6 remain preserved as unmerged draft PRs.
+Exact-head CI and review evidence are maintained on the separate W7 draft PR.
 
 ## Read boundary
 
@@ -138,3 +139,25 @@ counts for 100 positions. Frontend SSR/request/decimal checks, frozen-toolchain
 checks, production build, type checking, lint and generated contracts are required.
 CI retains only the allowlisted sanitized `.local-reports/w7.json`, including
 source identity and proof-process/database cleanup.
+
+## Local completion evidence — 2026-12-10
+
+Clean implementation `c7bab6085a640c4730d7aaed41f9125831095ede` passed the full
+W7 gate: **1,760 backend tests**, Ruff, all **18 W4**, **24 W5**, **15 W6** and
+**14 W7** PostgreSQL checks. All four native reports identify tested tree
+`23a1fa6e2b973d77d7b628181324fb21162018f6`, clean tracked source before/after
+and removed proof databases/processes. The 32 existing backend warnings remain.
+
+Pinned Node 24.19.0/pnpm 11.15.1 passed all **139 frontend regression checks**,
+including **35 upload/job/price/ledger UI and request checks**, production build,
+type checking and lint. Three existing hook warnings remain. Fourteen root
+license-tooling checks passed. Generated OpenAPI/TypeScript contracts and
+whitespace checks are current. W1 readiness, repeat seed, database/worker restart
+and outage checks passed on the refreshed implementation; W2 two-account
+identity isolation passed. The existing synthetic runtime volume was retained.
+
+CI repeats security, dependency, license, migration/startup, Linux resource and
+W1–W7 acceptance checks on the final PR head. Its exact commit/tree, results and
+downloaded report evidence belong on the PR to avoid stale SHA claims here.
+W8 browser journeys and W9 release acceptance remain open. No merge, deployment
+or external customer feed is enabled by this completion.
