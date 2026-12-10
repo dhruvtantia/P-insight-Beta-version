@@ -316,6 +316,12 @@ Exit criteria:
 
 ### W5 - Replace process-local background work with durable jobs
 
+**Implementation status (2026-12-10): LOCAL_VERIFIED.** The full W5 gate and
+regressions through W4 pass. See [W5_DURABLE_JOBS.md](W5_DURABLE_JOBS.md) for the
+queue/lease contract, repeatable crash matrix and completion evidence. The
+separate stacked draft PR retains review/CI evidence; W4 PR #54 remains unmerged.
+Live providers/read models/browser release remain W6–W9 work.
+
 **Goal:** make enrichment survive API restarts and become observable.
 
 Tasks:

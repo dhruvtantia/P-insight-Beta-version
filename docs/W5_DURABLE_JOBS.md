@@ -1,6 +1,8 @@
 # W5 durable jobs contract
 
-Status: BUILDING. Builds on verified W4; W4 PR #54 is preserved and unmerged.
+Status: LOCAL_VERIFIED. W5 implementation and regression acceptance are complete.
+Builds on verified W4; W4 PR #54 is preserved and unmerged. Exact-head CI and
+review evidence are maintained on the separate stacked W5 draft PR.
 
 The queue is PostgreSQL-backed, with an atomic transactional outbox. No hosted
 queue, Redis dependency, purchase or real customer data is introduced. Worker
@@ -103,3 +105,24 @@ It removes its own synthetic databases/processes. CI retains only the sanitized
 Frontend type-check, lint, build and `test:upload-asset-class` remain required.
 Live provider normalization/rights, financial read models and complete browser
 journeys remain W6, W7 and W8 respectively; no merge or deployment is implied.
+
+
+## Local completion evidence — 2026-12-10
+
+The clean committed implementation `ed43f940039da17957631a8529110e8793f8a121`
+passed the full W5 gate: **1,665 backend tests**, CI-scoped Ruff, all **18 W4**
+PostgreSQL import checks and all **24 W5** PostgreSQL process/crash checks.
+There are 32 existing-schema/Alembic deprecation warnings (the new migration
+rehearsal invokes that existing Alembic warning five additional times).
+Both native reports confirm tracked source stayed unchanged, with tested tree
+`90a2346e61d3f738054dbe453bf19730993eec45`; all proof databases/processes were removed.
+
+Pinned Node 24.19.0/pnpm 11.15.1 passed production build/type checking, lint and
+all 120 frontend regression checks, including 16 upload/job UI/request checks.
+Three existing hook warnings remain; W5 adds none. Fourteen root license-tooling
+checks also pass. W1's real worker readiness, repeat seed, database/worker restart
+and database-outage checks pass; the two-account W2 identity rehearsal passes.
+Generated API contracts and whitespace checks are current. CI additionally
+verifies Linux child/resource guards, dependencies, security and migration/startup
+on the exact PR head; its links and outcomes belong on the PR to avoid stale SHA
+claims in this file. No merge, hosted release or live provider operation is implied.
