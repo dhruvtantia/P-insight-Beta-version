@@ -413,3 +413,19 @@ def test_disabled_enqueue_refresh_supersedes_old_work(owned_job, monkeypatch):
     with SessionLocal() as db:
         assert db.get(DurableJob, job).state == 'superseded'
         assert db.scalar(select(func.count()).select_from(DurableJob)) == 1
+
+
+def test_restart_with_lower_attempt_budget_does_not_execute_an_extra_attempt(owned_job, monkeypatch):
+    clock = Clock()
+    lease = claim(clock)
+    with SessionLocal.begin() as db:
+        assert JobQueue(db, clock=clock).fail(lease)
+    clock.advance(settings.JOB_MAX_BACKOFF_SECONDS)
+    monkeypatch.setattr(settings, 'JOB_MAX_ATTEMPTS', 1)
+    assert claim(clock) is None
+    with SessionLocal() as db:
+        job = db.get(DurableJob, owned_job[-1])
+        assert job.state == 'failed' and job.reason == 'attempts_exhausted'
+        stage = db.scalar(select(JobStage).where(JobStage.job_id == job.id, JobStage.name == 'enrichment'))
+        assert stage.attempts == 1 and stage.state == 'failed'
+        assert db.scalar(select(func.count()).select_from(JobObservation)) == 0

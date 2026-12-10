@@ -126,3 +126,9 @@ Generated API contracts and whitespace checks are current. CI additionally
 verifies Linux child/resource guards, dependencies, security and migration/startup
 on the exact PR head; its links and outcomes belong on the PR to avoid stale SHA
 claims in this file. No merge, hosted release or live provider operation is implied.
+
+
+Follow-up restart hardening rechecks the current attempt budget before claiming
+a waiting retry. Lowering that budget across a worker restart fails the run
+without executing an extra attempt. All 44 focused job contracts pass; the PR
+records the final full-suite count and source identity after this additional case.

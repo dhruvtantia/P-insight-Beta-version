@@ -185,6 +185,11 @@ class JobQueue:
             stage = next((stage for stage in self.stages(job.id) if stage.state not in TERMINAL), None)
             if stage is None:
                 continue
+            # A restart may lower the configured budget while a retry waits.
+            # Never execute an additional attempt beyond that current limit.
+            if stage.attempts >= settings.JOB_MAX_ATTEMPTS:
+                self._failure(job, stage, 'attempts_exhausted', now)
+                continue
             stage.state, stage.started_at = 'running', now
             stage.attempts += 1
             job.state, job.lease_token = 'running', uuid4().hex
