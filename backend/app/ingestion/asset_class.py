@@ -8,7 +8,7 @@ _CLASSES = {'equity': 'Equity', 'equities': 'Equity', 'stock': 'Equity', 'stocks
 
 def is_asset_class_column(column: str) -> bool:
     base = re.split(r'[([]', column, maxsplit=1)[0]
-    return re.sub(r'[\s_-]+', '_', base.strip().lower()) in _HEADERS
+    return re.sub(r'[\s_\-./]+', '_', base.strip().lower()) in _HEADERS
 
 
 def classify_asset_class(raw, mapping: dict[str, str | None]) -> tuple[str | None, tuple[str, ...]]:

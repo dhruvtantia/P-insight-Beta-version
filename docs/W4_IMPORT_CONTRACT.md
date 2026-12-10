@@ -638,7 +638,7 @@ absent declarations retain the existing Equity assumption. This assumption is
 visible in the preview; it is not instrument verification.
 
 Recognized headers are asset_class, asset_type, security_type and instrument_type
-with case-insensitive whitespace/hyphen/underscore normalization. Parenthetical
+with case-insensitive whitespace/hyphen/underscore/period/slash normalization. Parenthetical
 or bracketed decorations after those base labels do not hide declarations.
 These columns are reserved from fuzzy ticker/name/sector detection. All recognized
 source declarations and any explicitly mapped custom class column must resolve
@@ -656,8 +656,9 @@ Older accepted revisions are not rewritten; provider enrichment/resolution and
 broader instrument eligibility remain separate unaccepted work.
 
 Evidence: 26 initial cases were red. Self-review added two red cases for decorated
-headers, now reserved and validated even when mapping is omitted. Final focused
-class/ownership checks passed 145 tests; all 1,402 backend tests passed (27
+headers, then two red separator cases to align detection and validation. All
+now reserve/validate declarations even when mapping is omitted. Final focused
+class/ownership checks passed 147 tests; all 1,404 backend tests passed (27
 warnings), Ruff/diff checks passed. Frontend checks used verified temporary Node
 24.19.0/pnpm 11.15.1, frozen dependencies: type-check, production build and lint
 passed (three existing hook warnings). Three production-component static-render

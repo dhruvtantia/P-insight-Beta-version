@@ -90,7 +90,7 @@ def test_default_class_is_not_claimed_as_a_missing_provider_enrichment_field():
     assert 'asset_class' not in missing_optional_columns({})
 
 
-@pytest.mark.parametrize('header', ['Asset Class (NSE)', 'Security Type [declared]'])
+@pytest.mark.parametrize('header', ['Asset Class (NSE)', 'Security Type [declared]', 'Asset.Class', 'Asset/Type'])
 def test_decorated_class_headers_are_reserved_and_cannot_bypass_validation(header):
     frame = load_dataframe_from_upload('source.csv', asset_file('csv', 'Bond', header))
     detected = detect_columns(list(frame.columns)).mapping
