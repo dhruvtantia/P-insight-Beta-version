@@ -194,7 +194,7 @@ need multiple implementation/test loops and review corrections.
 | Financial grammar | Decimal precision/rounding, magnitude limits and remaining currency/unit policy. Calendar grammar is implemented; business date cutoffs/timestamp policy still need explicit scope. Duplicate positions remain explicitly rejected, never silently aggregated. |
 | Asset/instrument policy | Declared Equity/ETF handling is implemented below. Remaining declaration vocabularies, exchange/ticker/ISIN grammar and instrument eligibility need acceptance; provider resolution remains W6 work. |
 | Workbook/style policy | Row/column defaults, conditional styles and arbitrary format handling beyond direct-cell checks. Formula cells now follow the values-only policy below. |
-| Hostile files and ingress | Adversarial ZIP/XML/CSV fixtures, true decompression/coordinate/resource ceilings, multipart/body/time/memory limits before expensive parsing. |
+| Hostile files and ingress | Archive identity/integrity preflight is implemented below. Further adversarial ZIP/XML/CSV fixtures, coordinate/resource ceilings, multipart/body/time/memory limits before expensive parsing remain open. |
 | Canonical retry parity | Extend the V2 digest/retry command to legacy confirm, compatibility upload and refresh through thin wrappers, preserving atomic revisions and safe conflicts. |
 | Diagnostics and final proof | Remaining API/error response bounds; consolidated failure, restart, ownership and concurrent-retry acceptance rehearsal, exact-commit CI and review evidence. |
 
@@ -672,3 +672,44 @@ owner. Its container/database was removed. Exact-commit CI is recorded on draft
 PR #54. Unknown declaration vocabularies, actual instrument/exchange verification,
 remaining financial rules, workbook/ingress controls and retry/failure proof
 remain W4 gates; no deployment or real-data approval is implied.
+
+## Workbook Archive Identity and Integrity Slice
+
+XLSX archive preflight now runs before any workbook XML or dataframe parser.
+Member-count and declared expanded-byte limits retain priority and return 413.
+The supported archive profile permits stored and DEFLATE members with unique
+exact names and canonical relative forward-slash paths. Duplicate names,
+absolute/drive/backslash paths, empty/dot/parent path components, control/NUL
+names, encrypted entries, unsupported compression and nonempty directory entries
+return the same bounded 422 file-read error without exposing member names.
+This validates the uploaded package; it does not extract members to disk.
+
+Every member is streamed to EOF in chunks of at most 64 KiB, including parts
+ignored by the workbook reader. The pass checks observed expanded bytes against
+the shared budget, verifies member size and lets the ZIP reader check CRC and
+local/central-header agreement. Corrupt ignored parts no longer pass simply
+because openpyxl never reads them. Intact ignored parts and empty directory
+entries remain supported. CRC is an integrity check, not source authentication.
+
+The tests cover all five HTTP upload paths and check rejection before either
+parser. Authenticated mutation checks compare all columns across portfolios,
+holdings, accepted revisions/holdings, source metadata/bytes and snapshots/
+holdings; archive rejection must leave all eight tables unchanged. Existing
+retry and ownership rejection checks now use this stronger state comparison.
+
+A disposable empty PostgreSQL rehearsal accepted a synthetic XLSX through
+preview, confirm and refresh, then rejected 13 invalid archive variants across
+all five routes (65 requests) without changing any of those tables or original
+source bytes. Owner reads retained the accepted values; another owner received
+404. The proof container/database was removed. This closes the scoped archive
+identity/integrity gap, not the remaining hostile-file/ingress gate: XML parser
+complexity, worksheet coordinates, broader adversarial fixtures and process/
+ingress time/memory ceilings still need acceptance.
+
+Verification: 25 initial regression cases were red; final focused archive/
+ownership checks passed 162 tests. The final full backend suite passed all
+1,451 tests (27 existing warnings), including the stronger eight-table state
+comparison. Ruff and diff checks passed. With the verified temporary Node
+24.19.0/pnpm 11.15.1 toolchain, frontend type-check, lint, all three upload UI
+render tests and the production build passed (three existing hook warnings).
+Exact-commit CI evidence is recorded on draft PR #54.

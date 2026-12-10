@@ -15,7 +15,9 @@ from app.core.config import settings
 from app.db.database import SessionLocal
 from app.models.portfolio import Holding, Portfolio
 from app.models.user import User
-from app.models.revision import PortfolioRevision, SourceObject
+from app.models.revision import PortfolioRevision, HoldingRevision, SourceObject
+from app.models.snapshot import Snapshot, SnapshotHolding
+from app.models.source_blob import SourceBlob
 from app.schemas.portfolio import HoldingBase
 from app.services import upload_confirm_service, upload_v2_service
 from app.services.portfolio_manager import PortfolioManagerService
@@ -95,10 +97,17 @@ def _database_state():
     with SessionLocal() as db:
         return {
             table: {
-                row.id: {column.name: getattr(row, column.name) for column in model.__table__.columns}
+                getattr(row, model.__mapper__.primary_key[0].name): {
+                    column.name: getattr(row, column.name) for column in model.__table__.columns
+                }
                 for row in db.query(model).all()
             }
-            for table, model in [("portfolios", Portfolio), ("holdings", Holding)]
+            for table, model in [
+                ("portfolios", Portfolio), ("holdings", Holding),
+                ("revisions", PortfolioRevision), ("revision_holdings", HoldingRevision),
+                ("sources", SourceObject), ("source_blobs", SourceBlob),
+                ("snapshots", Snapshot), ("snapshot_holdings", SnapshotHolding),
+            ]
         }
 
 
@@ -463,6 +472,7 @@ def test_upload_persistence_rejects_unscoped_context_when_auth_enabled(upload_ac
     ('currency', 'USD'), ('header', 'USD'), ('format', 'USD'),
     ('ticker', 'x' * 21), ('name', 'x' * 151), ('filename', 'x' * 252 + '.csv'),
     ('formula', 'unverified'), ('asset_class', 'Bond'),
+    ('archive', 'duplicate'), ('archive', 'crc'), ('archive', 'parent'),
 ])
 def test_invalid_financial_field_preserves_owner_data_and_sources(
     client, upload_accounts, url, bad_field, bad_value,
@@ -513,6 +523,9 @@ def test_invalid_financial_field_preserves_owner_data_and_sources(
         book.save(output)
         book.close()
         content, filename = output.getvalue(), 'styled.xlsx'
+    if bad_field == 'archive':
+        from tests.test_upload_archives import archive_file
+        content, filename = archive_file(bad_value), 'archive.xlsx'
     response = _post_upload(client, url, headers, content=content, filename=filename, column_mapping=json.dumps({
         **json.loads(MAPPING), 'purchase_date': 'purchase_date', 'average_cost': cost_header,
     }))

@@ -14,7 +14,7 @@ import re
 import tempfile
 from io import BytesIO, StringIO
 from pathlib import Path
-from zipfile import BadZipFile, ZipFile
+from zipfile import BadZipFile, ZIP_DEFLATED, ZIP_STORED, ZipFile
 
 import pandas as pd
 from fastapi import UploadFile
@@ -217,7 +217,8 @@ def _reject_xlsx_formulas(cells) -> None:
             )
 
 
-def _check_xlsx_size(content: bytes) -> None:
+def _check_xlsx_archive(content: bytes) -> None:
+    """Validate every ZIP member, including parts ignored by the workbook reader."""
     try:
         with ZipFile(BytesIO(content)) as archive:
             members = archive.infolist()
@@ -225,9 +226,45 @@ def _check_xlsx_size(content: bytes) -> None:
                 raise UploadServiceError(413, "Upload exceeds the workbook member limit.")
             if sum(member.file_size for member in members) > settings.UPLOAD_MAX_EXPANDED_BYTES:
                 raise UploadServiceError(413, "Upload exceeds the expanded workbook limit.")
-    except BadZipFile as exc:
+            names: set[str] = set()
+            for member in members:
+                name = member.filename
+                parts = name.removesuffix('/').split('/')
+                if (
+                    name in names or member.orig_filename != name
+                    or any(part in ('', '.', '..') for part in parts)
+                    or '\\' in name or ':' in name
+                    or any(ord(char) < 32 or ord(char) == 127 for char in name)
+                    or member.flag_bits & (0x1 | 0x40)
+                    or member.compress_type not in (ZIP_STORED, ZIP_DEFLATED)
+                    or (member.is_dir() and member.file_size != 0)
+                ):
+                    raise BadZipFile('Unsupported workbook archive metadata')
+                names.add(name)
+
+            expanded = 0
+            for member in members:
+                # Read by ZipInfo, never by an ambiguous name, without extracting
+                # files or retaining expanded payloads. EOF verifies each CRC.
+                with archive.open(member) as stream:
+                    member_bytes = 0
+                    while chunk := stream.read(min(
+                        64 * 1024, settings.UPLOAD_MAX_EXPANDED_BYTES - expanded + 1,
+                    )):
+                        expanded += len(chunk)
+                        member_bytes += len(chunk)
+                        if expanded > settings.UPLOAD_MAX_EXPANDED_BYTES:
+                            raise UploadServiceError(413, "Upload exceeds the expanded workbook limit.")
+                    if member_bytes != member.file_size:
+                        raise BadZipFile('Invalid workbook member size')
+    except UploadServiceError:
+        raise
+    except Exception as exc:
         raise UploadServiceError(422, FailureReason.FILE_READ.value) from exc
 
+
+def _check_xlsx_size(content: bytes) -> None:
+    _check_xlsx_archive(content)
     try:
         workbook = load_workbook(BytesIO(content), read_only=True, data_only=False)
     except Exception as exc:
