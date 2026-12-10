@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from hashlib import sha256
 import json
 import os
+import re
 from pathlib import Path
 import socket
 import subprocess
@@ -34,6 +35,26 @@ def free_port():
     with socket.socket() as bound:
         bound.bind(('127.0.0.1', 0))
         return bound.getsockname()[1]
+
+
+def checkout_identity(*, expected_commit=None, require_clean=False):
+    """Separate CI's untracked tool environments from changes to tested source."""
+    identity = {
+        'commit': run(['git', 'rev-parse', 'HEAD']).stdout.strip(),
+        'dirty': bool(run(['git', 'status', '--porcelain']).stdout.strip()),
+        'tracked_source_dirty': bool(run(['git', 'diff', '--name-only', 'HEAD']).stdout.strip()),
+        'tested_tree': run(['git', 'rev-parse', 'HEAD^{tree}']).stdout.strip(),
+    }
+    if require_clean and identity['tracked_source_dirty']:
+        raise RuntimeError('Acceptance requires unchanged tracked sources')
+    if expected_commit:
+        if not re.fullmatch(r'[0-9a-fA-F]{40}', expected_commit):
+            raise RuntimeError('Expected acceptance commit must be a full SHA')
+        expected_tree = run(['git', 'rev-parse', expected_commit + '^{tree}']).stdout.strip()
+        if expected_tree != identity['tested_tree']:
+            raise RuntimeError('Acceptance checkout differs from the expected source tree')
+        identity['expected_commit'] = expected_commit
+    return identity
 
 
 def main():
@@ -61,8 +82,8 @@ def main():
         report['checks'].append({'name': label, 'passed': True})
 
     try:
-        report['commit'] = run(['git', 'rev-parse', 'HEAD']).stdout.strip()
-        report['dirty'] = bool(run(['git', 'status', '--porcelain']).stdout.strip())
+        report.update(checkout_identity(expected_commit=os.environ.get('PINSIGHT_EXPECTED_COMMIT'),
+                                        require_clean=os.environ.get('CI') == 'true'))
         run(['docker', 'run', '--rm', '-d', '--name', name,
              '-e', 'POSTGRES_PASSWORD=synthetic-only', '-e', 'POSTGRES_DB=pinsight_w4_upgrade',
              '-p', '127.0.0.1::5432', 'postgres:16'])
@@ -371,6 +392,9 @@ def main():
         assert retry.status_code == 409
         assert httpx.get(first + '/api/v1/portfolio/?mode=uploaded', headers=other_headers).status_code == 200
         checked('last-reference deletion removes private bytes and retains only retry tombstones')
+        report['tracked_source_dirty_after'] = bool(run(['git', 'diff', '--name-only', 'HEAD']).stdout.strip())
+        if os.environ.get('CI') == 'true' and report['tracked_source_dirty_after']:
+            raise RuntimeError('Acceptance changed tracked source files')
         report['passed'] = True
     except Exception as error:
         report['failure_type'] = type(error).__name__

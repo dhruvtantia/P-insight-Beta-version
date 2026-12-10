@@ -116,6 +116,8 @@ jobs:
 
       - name: W4 standalone import acceptance (disposable PostgreSQL)
         working-directory: .
+        env:
+          PINSIGHT_EXPECTED_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
         run: python scripts/check_w4_import.py
 
       - name: Stop W1 runtime
