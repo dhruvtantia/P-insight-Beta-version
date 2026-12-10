@@ -458,7 +458,8 @@ def test_upload_persistence_rejects_unscoped_context_when_auth_enabled(upload_ac
 
 @pytest.mark.parametrize('url', COMMAND_URLS + ['refresh'])
 @pytest.mark.parametrize('bad_field,bad_value', [
-    ('average_cost', '$100'), ('purchase_date', '03/04/2024'), ('purchase_date', '2023-02-29'),
+    ('average_cost', '$100'), ('average_cost', '100.000000000000001'),
+    ('quantity', '9007199254740993'), ('purchase_date', '03/04/2024'), ('purchase_date', '2023-02-29'),
     ('currency', 'USD'), ('header', 'USD'), ('format', 'USD'),
     ('ticker', 'x' * 21), ('name', 'x' * 151), ('filename', 'x' * 252 + '.csv'),
     ('formula', 'unverified'),
@@ -484,6 +485,7 @@ def test_invalid_financial_field_preserves_owner_data_and_sources(
             portfolio_id=portfolio_id, revision_id=revision_id,
         )
     cost = bad_value if bad_field == 'average_cost' else '100'
+    quantity = bad_value if bad_field == 'quantity' else '3'
     purchase_date = bad_value if bad_field == 'purchase_date' else '2024-04-15'
     cost_header = 'average_cost (USD)' if bad_field == 'header' else 'average_cost'
     currency = bad_value if bad_field == 'currency' else 'INR'
@@ -491,7 +493,7 @@ def test_invalid_financial_field_preserves_owner_data_and_sources(
     name = bad_value if bad_field == 'name' else 'Synthetic'
     content = (
         f'ticker,name,quantity,{cost_header},current_price,sector,purchase_date,Currency\n'
-        f'{ticker},{name},3,{cost},110,Technology,{purchase_date},{currency}\n'
+        f'{ticker},{name},{quantity},{cost},110,Technology,{purchase_date},{currency}\n'
     ).encode()
     filename = bad_value if bad_field == 'filename' else 'same-name.csv'
     if bad_field in {'format', 'formula'}:

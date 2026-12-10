@@ -549,3 +549,44 @@ Exact-commit CI evidence is recorded on draft PR #54.
 This completes the formula-cell acceptance policy slice. Row/column default
 styles, conditional formats, arbitrary style metadata, hostile-file/ingress
 controls, financial rules, retry parity and final W4 acceptance remain open.
+
+## Numeric Conversion Preservation Slice (2026-12-09)
+
+The shared numeric parser now rejects a declared decimal when conversion would
+change its value in the current canonical floating-point representation. It
+compares the parsed Decimal to the canonical float's decimal round-trip string.
+For integral inputs, it also requires the binary float to represent the exact
+integer, so a short float representation cannot hide changed integer units.
+These checks apply to quantity, average cost and current price through the
+shared classifier, including direct numeric callers and CSV/XLSX text cells.
+
+For example, `9007199254740993`, `1000000000000000100` and
+`100.000000000000001` are rejected instead of silently changing. `0.1`, `0.125`,
+`1234.56`, representable integers and redundant trailing zeros retain their
+value. Some extreme but finite values that passed the previous finite-number
+guard (including `1e300`) now fail precision checks. A representable large value
+(`1e20`) still exercises the bounded warning path. Invalid numeric preview
+fields are null, and diagnostics do not echo their source value.
+
+This is a conversion guard, not a Decimal schema migration, exact decimal
+arithmetic or completion of the financial grammar. Binary fractions such as
+0.1 remain floating-point values, and aggregate calculation/rounding policy is
+not established here. Native XLSX numbers have already been interpreted by the
+workbook/dataframe reader; raw XLSX numeric-lexeme fidelity is not established by
+these text/native-parser checks. Explicit scale, magnitude and transport/storage
+precision rules remain W4 gates. Users must make any deliberate rounding in the
+source and review the resulting preview; the import does not silently round it.
+Previously accepted revisions are unchanged.
+
+Evidence: 38 initial cases were red before implementation, with seven compatible
+cases passing. Expanded tests cover integer representation beyond the initial
+examples. Final focused precision/ownership/diagnostic checks passed 161 tests;
+the full backend suite passed 1,335 tests (27 warnings), Ruff/diff checks passed.
+A baseline comparison against `b2b3dd7` confirmed changed integer units and a
+rounded average cost; the candidate rejects both. Authenticated rejection checks
+preserve holdings, revisions and source blobs across all four mutation routes.
+A disposable PostgreSQL rehearsal accepted precision-preserving CSV/XLSX values
+through upload/refresh, retained quantity 0.125 and the expected price, rejected
+a lossy decimal refresh without changing revision/source bytes, and denied
+another owner. Its container/database was removed. Exact-commit CI is recorded
+on draft PR #54; W4 remains incomplete.

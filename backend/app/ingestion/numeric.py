@@ -43,4 +43,9 @@ def parse_numeric(value, *, allow_inr: bool = False) -> float | None:
         return None
     if not math.isfinite(number) or (number == 0 and exact != 0):
         return None  # Nonzero source values must never underflow silently to zero.
+    if exact == exact.to_integral_value():
+        if Decimal.from_float(number) != exact:
+            return None  # Even a short float repr can conceal changed integer units.
+    if Decimal(str(number)) != exact:
+        return None  # Preserve the declared decimal through the canonical float repr.
     return number
