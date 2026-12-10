@@ -18,13 +18,14 @@ DEPRECATED route (no longer called by any UI path as of 2026-04-12):
                                                 status/data_date/last_updated per entry)
 """
 
+from app.core.provider_policy import external_provider_allowed
 import asyncio
 import logging
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
-from app.core.config import settings
+from app.core.config import settings as settings
 from app.core.public_errors import FailureReason, public_provider_result
 from app.data_providers.live_provider import (
     LiveAPIProvider,
@@ -66,10 +67,10 @@ async def get_live_quotes(
     Use this to enrich watchlist items or show a live price strip without
     reloading the entire portfolio.
     """
-    if not settings.LIVE_API_ENABLED:
+    if not external_provider_allowed():
         raise HTTPException(
             status_code=503,
-            detail="Live API mode is disabled. Set LIVE_API_ENABLED=true in .env to enable.",
+            detail="No customer-facing external feed is approved. Use stored portfolio data.",
         )
 
     ticker_list = [t.strip().upper() for t in tickers.split(",") if t.strip()]
@@ -158,10 +159,10 @@ async def get_live_fundamentals(
     No mock fallback is used — callers receive an explicit error rather than
     silently receiving fabricated data.
     """
-    if not settings.LIVE_API_ENABLED:
+    if not external_provider_allowed():
         raise HTTPException(
             status_code=503,
-            detail="Live API mode is disabled. Set LIVE_API_ENABLED=true in .env to enable.",
+            detail="No customer-facing external feed is approved. Use stored portfolio data.",
         )
 
     t = ticker.strip().upper()
@@ -335,7 +336,7 @@ async def get_live_indices() -> dict:
     Returns the most recent closing price and absolute / percentage change for
     NIFTY 50 (^NSEI) and SENSEX (^BSESN) from Yahoo Finance.
     """
-    if not settings.LIVE_API_ENABLED:
+    if not external_provider_allowed():
         return {
             "indices": [
                 {"symbol": sym, "name": label, "unavailable": True,
@@ -382,8 +383,11 @@ async def get_live_status() -> dict:
     Use this endpoint in the /debug page to inspect provider health without
     triggering any new data fetches.
     """
+    if not external_provider_allowed():
+        return {'live_api_enabled':False,'provider':'external','available':False,'cache':None,
+                'note':'No approved customer-facing external feed is enabled.'}
     base = {
-        "live_api_enabled": settings.LIVE_API_ENABLED,
+        "live_api_enabled": external_provider_allowed(),
         "yfinance_available": YFINANCE_AVAILABLE,
         "provider": "yfinance (Yahoo Finance)",
         "note": (
@@ -393,7 +397,7 @@ async def get_live_status() -> dict:
         ),
     }
 
-    if not settings.LIVE_API_ENABLED:
+    if not external_provider_allowed():
         return {**base, "cache": None}
 
     cache = LiveAPIProvider.cache_status()

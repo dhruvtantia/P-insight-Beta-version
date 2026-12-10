@@ -2,7 +2,7 @@
 
 import secrets
 import time
-from datetime import date, timedelta
+from datetime import date, timedelta, datetime, timezone
 from types import SimpleNamespace
 
 import jwt
@@ -21,6 +21,10 @@ from app.services.computation_cache import computation_generation
 from app.services.portfolio_manager import PortfolioManagerService
 from app.services.price_enrichment_service import persist_price_outcomes
 from app.services.upload_v2_service import pre_warm_uploaded_quant_cache
+
+
+# External adapters are exercised with mocked transports in this integration profile.
+pytestmark = pytest.mark.provider_integration
 
 
 def _history():
@@ -63,7 +67,7 @@ def cache_accounts(monkeypatch):
             for ticker in ["TESTA", "TESTB", "TESTC"]:
                 db.add(Holding(portfolio_id=portfolio.id, ticker=ticker, name=ticker,
                                quantity=1, average_cost=90, current_price=100,
-                               price_status="uploaded_current_price"))
+                               price_status="uploaded_current_price", price_timestamp=datetime.now(timezone.utc)))
         db.commit()
 
     def headers(account):

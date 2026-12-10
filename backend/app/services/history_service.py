@@ -40,12 +40,13 @@ IMPORTANT — honest labelling:
 
 from __future__ import annotations
 
+from app.core.provider_policy import external_provider_allowed
 import logging
 from typing import TYPE_CHECKING, Optional
 
 from sqlalchemy import func
 from app.core.public_errors import FailureReason, public_reason
-from app.core.config import settings
+from app.core.config import settings as settings
 from sqlalchemy.orm import Session
 from app.services.cache_service import HistoryBuildStatusStore
 
@@ -158,7 +159,7 @@ def build_and_store_portfolio_history(
                         "error": "superseded", "note": None}
         finally:
             check_db.close()
-    if not settings.LIVE_API_ENABLED:
+    if not external_provider_allowed():
         set_history_build_status(
             portfolio_id, "failed", error=FailureReason.MARKET_DISABLED.value,
             revision_id=expected_revision_id,

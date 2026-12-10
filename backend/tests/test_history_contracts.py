@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 CANONICAL_HISTORY_STATES = {"building", "complete", "failed", "not_started"}
 LEGACY_INTERNAL_STATES = {"pending", "done", "unknown"}
 
@@ -93,6 +95,7 @@ def test_since_purchase_uses_canonical_price_provenance(client):
                     current_price=110,
                     price_status="uploaded_current_price",
                     price_source="uploaded_csv",
+                    price_timestamp=datetime.now(timezone.utc),
                     sector="Tech",
                 ),
                 Holding(
@@ -117,8 +120,8 @@ def test_since_purchase_uses_canonical_price_provenance(client):
 
     assert response.status_code == 200
     by_ticker = {row["ticker"]: row for row in response.json()["holdings"]}
-    assert by_ticker["LIVE"]["price_source"] == "live"
-    assert by_ticker["LIVE"]["pnl"] == 20
+    assert by_ticker["LIVE"]["price_source"] == "unknown"
+    assert by_ticker["LIVE"]["pnl"] is None  # Legacy provider currency/as-of is unverified.
     assert by_ticker["UPLOADED"]["price_source"] == "uploaded_current_price"
     assert by_ticker["UPLOADED"]["pnl"] == 10
     assert by_ticker["MISSING"]["price_source"] == "missing"

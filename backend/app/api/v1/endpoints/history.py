@@ -43,7 +43,8 @@ from app.core.public_errors import FailureReason, public_reason
 
 from app.core.dependencies import DbSession, CurrentUserId, assert_portfolio_owned
 from app.services.feature_registry import require_feature
-from app.services.price_enrichment_service import canonical_price_status, has_trusted_current_price
+from app.market_data.read import observation_for, usable
+from app.market_data.contracts import Observation
 
 
 def _require_history_feature():
@@ -143,6 +144,7 @@ class SincePurchaseHolding(BaseModel):
     pnl:             Optional[float] = None   # current_value − invested
     pnl_pct:         Optional[float] = None   # pnl / invested × 100
     price_source:    str             # canonical price state for this holding
+    price_observation: Observation | None = None
 
 
 class SincePurchaseSummary(BaseModel):
@@ -153,7 +155,11 @@ class SincePurchaseSummary(BaseModel):
     winners:              int   # holdings with pnl > 0
     losers:               int   # holdings with pnl < 0
     flat:                 int   # holdings with no price or pnl ≈ 0
-    price_freshness_note: str   # honest label about when prices were last fetched
+    price_freshness_note: str
+    priced_holdings: int = 0
+    missing_holdings: int = 0
+    coverage_pct: float = 0
+    valuation_complete: bool = False
 
 
 class SincePurchaseResponse(BaseModel):
@@ -627,6 +633,8 @@ async def get_holdings_since_purchase(
         key=lambda holding: holding.ticker,
     )
 
+    if any(h.currency!='INR' for h in holdings_db):
+        raise HTTPException(422,'Since-purchase values require verified INR holdings.')
     result_holdings: list[SincePurchaseHolding] = []
     total_invested = 0.0
     total_current  = 0.0
@@ -635,17 +643,10 @@ async def get_holdings_since_purchase(
     for h in holdings_db:
         qty         = float(h.quantity or 0)
         avg_cost    = float(h.average_cost or 0)
-        cur_price   = float(h.current_price) if h.current_price is not None else None
-        price_status = canonical_price_status(
-            price_status=getattr(h, "price_status", None),
-            current_price=cur_price,
-            price_timestamp=getattr(h, "price_timestamp", None),
-        )
-        trusted_price = has_trusted_current_price(
-            price_status=price_status,
-            current_price=cur_price,
-            price_timestamp=getattr(h, "price_timestamp", None),
-        )
+        observation=observation_for(h)
+        cur_price=observation.value
+        price_status=observation.quality
+        trusted_price=usable(observation,h)
 
         invested      = avg_cost * qty
         current_value = cur_price * qty if trusted_price else None
@@ -673,6 +674,7 @@ async def get_holdings_since_purchase(
                 pnl=pnl,
                 pnl_pct=pnl_pct,
                 price_source=price_source,
+                price_observation=observation,
             )
         )
 
@@ -681,25 +683,15 @@ async def get_holdings_since_purchase(
         key=lambda x: (x.pnl is None, -(x.pnl or 0)),
     )
 
-    total_pnl     = (total_current - total_invested) if any_live_price else None
+    priced_count=sum(h.current_value is not None for h in result_holdings)
+    complete=bool(result_holdings) and priced_count==len(result_holdings)
+    total_pnl     = (total_current - total_invested) if complete else None
     total_pnl_pct = (total_pnl / total_invested * 100) if (total_pnl is not None and total_invested > 0) else None
     winners = sum(1 for h in result_holdings if h.pnl is not None and h.pnl > 0)
     losers  = sum(1 for h in result_holdings if h.pnl is not None and h.pnl < 0)
     flat    = len(result_holdings) - winners - losers
 
-    freshness_note = (
-        "Prices fetched from Yahoo Finance at upload time."
-        if any_live_price
-        else "No live prices available — P&L cannot be computed. Values show cost basis only."
-    )
-
-    # Attach upload date from portfolio for richer context
-    if portfolio.last_synced_at:
-        try:
-            synced_str = portfolio.last_synced_at.strftime("%d %b %Y")
-            freshness_note = f"Prices fetched from Yahoo Finance on {synced_str} (at upload)."
-        except AttributeError:
-            pass
+    freshness_note = 'Stored price provenance is shown per holding. Uploaded prices are user reports; unavailable inputs are excluded.'
 
     return SincePurchaseResponse(
         portfolio_id=portfolio_id,
@@ -713,5 +705,8 @@ async def get_holdings_since_purchase(
             losers=losers,
             flat=flat,
             price_freshness_note=freshness_note,
+            priced_holdings=priced_count, missing_holdings=len(result_holdings)-priced_count,
+            coverage_pct=round(100*priced_count/len(result_holdings),2) if result_holdings else 0,
+            valuation_complete=complete,
         ),
     )

@@ -1229,7 +1229,7 @@ function AIAdvisorSection() {
       {context && (
         <SubSection label="Context Payload (last built)">
           <KVRow label="portfolio"       value={context.portfolio_name} />
-          <KVRow label="total_value"     value={`₹${context.total_value.toLocaleString()}`} />
+          <KVRow label="total_value"     value={context.total_value == null ? 'Unavailable' : `₹${context.total_value.toLocaleString()}`} />
           <KVRow label="num_holdings"    value={context.num_holdings} />
           <KVRow label="sectors"         value={context.num_sectors} />
           <KVRow label="risk_profile"    value={context.risk_profile} />

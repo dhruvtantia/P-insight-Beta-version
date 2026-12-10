@@ -126,6 +126,12 @@ jobs:
           PINSIGHT_EXPECTED_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
         run: python scripts/check_w5_jobs.py
 
+      - name: W6 normalized provider acceptance (disposable PostgreSQL)
+        working-directory: .
+        env:
+          PINSIGHT_EXPECTED_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python scripts/check_w6_providers.py
+
       - name: Stop W1 runtime
         if: always()
         working-directory: .
@@ -159,6 +165,16 @@ jobs:
         with:
           name: w5-jobs-report-${{ github.run_attempt }}
           path: .local-reports/w5.json
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Retain sanitized W6 provider report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: w6-provider-report-${{ github.run_attempt }}
+          path: .local-reports/w6.json
           include-hidden-files: true
           if-no-files-found: warn
           retention-days: 14

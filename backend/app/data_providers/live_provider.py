@@ -24,6 +24,7 @@ To enable this provider:
   Restart the backend.
 """
 
+from app.core.provider_policy import external_provider_allowed
 import time
 import logging
 from typing import Optional
@@ -67,7 +68,7 @@ def _fetch_fmp_fundamentals(ticker: str) -> dict:
       TCS.NS  → query as TCS (FMP strips exchange suffix)
     If the company is listed in India but not on FMP, returns {}.
     """
-    if not settings.LIVE_API_ENABLED:
+    if not external_provider_allowed():
         return {}
     api_key = settings.FINANCIAL_MODELING_PREP_API_KEY
     if not api_key:
@@ -120,7 +121,7 @@ def _fetch_fmp_peers(ticker: str) -> list[str]:
     Returns NSE-qualified symbols (appending .NS) if they look like Indian equities.
     Only called when FINANCIAL_MODELING_PREP_API_KEY is configured.
     """
-    if not settings.LIVE_API_ENABLED:
+    if not external_provider_allowed():
         return []
     api_key = settings.FINANCIAL_MODELING_PREP_API_KEY
     if not api_key:
@@ -190,7 +191,7 @@ def _fetch_live_prices_batch(tickers: list[str]) -> dict[str, float]:
     Returns {ticker: price}. Missing tickers are omitted from the result.
     This is ~10× faster than calling yf.Ticker(t).fast_info per ticker.
     """
-    if not settings.LIVE_API_ENABLED or not YFINANCE_AVAILABLE or not tickers:
+    if not external_provider_allowed() or not YFINANCE_AVAILABLE or not tickers:
         return {}
 
     result: dict[str, float] = {}
@@ -282,7 +283,7 @@ def _fetch_fundamentals_single(ticker: str) -> dict:
 
     Returns {} on complete failure — caller handles this.
     """
-    if not settings.LIVE_API_ENABLED or not YFINANCE_AVAILABLE:
+    if not external_provider_allowed() or not YFINANCE_AVAILABLE:
         return {}
 
     variants = _resolve_ticker_variants(ticker)
@@ -542,7 +543,7 @@ def _fetch_newsapi_articles(
     - Raises NewsAPIProviderError on provider/network errors so callers can
       distinguish provider failure from a valid empty result
     """
-    if not settings.LIVE_API_ENABLED:
+    if not external_provider_allowed():
         return []
     api_key = settings.NEWS_API_KEY
     if not api_key:
@@ -651,7 +652,7 @@ class LiveAPIProvider(BaseDataProvider):
 
     @property
     def is_available(self) -> bool:
-        return settings.LIVE_API_ENABLED
+        return external_provider_allowed()
 
     # ─── Holdings ─────────────────────────────────────────────────────────────
 
@@ -790,7 +791,7 @@ class LiveAPIProvider(BaseDataProvider):
         Returns source="unavailable" with empty data[] if yfinance fails.
         Never falls back to mock data.
         """
-        if not settings.LIVE_API_ENABLED:
+        if not external_provider_allowed():
             return {
                 "ticker": ticker, "period": period, "interval": interval,
                 "data": [], "source": "unavailable",

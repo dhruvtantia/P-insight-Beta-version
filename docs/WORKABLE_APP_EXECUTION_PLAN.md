@@ -346,6 +346,11 @@ Exit criteria:
 
 ### W6 - Normalize providers and make data quality visible
 
+**Implementation status: implemented; final regression verification in progress.**
+See [W6_PROVIDER_QUALITY.md](W6_PROVIDER_QUALITY.md) and
+[provider rights/retention](PROVIDER_RIGHTS_AND_RETENTION.md). The W4/W5 drafts
+remain preserved; this stage enables no external customer-facing feed.
+
 **Goal:** ensure numbers have meaning and missing data is not disguised.
 
 Tasks:

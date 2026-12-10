@@ -15,10 +15,10 @@ Pipeline stages:
      Single session, single commit.  All holdings enter the DB with
      enrichment_status="pending".
 
-  3. [background] run_background_enrichment(portfolio_id, holdings, db_factory)
-     Runs enrich_holdings() + price batch fetch + DB-backed quant pre-warm
-     + history build — identical to what the old confirm endpoint did inline,
-     but now as a background task so the HTTP response is not blocked.
+  3. Revision acceptance writes W5 durable stages/outbox in its transaction.
+     The independent worker publishes W6 normalized observations under a lease.
+     run_background_enrichment is a legacy integration helper only; the API
+     never schedules it or calls providers during acceptance.
 
   4. get_enrichment_status(portfolio_id, db) → V2StatusResponse
      Reads current per-holding enrichment state from the DB for polling.
@@ -32,6 +32,7 @@ Downstream compatibility:
 
 from __future__ import annotations
 
+from app.core.provider_policy import external_provider_allowed
 import asyncio
 import logging
 from datetime import datetime, timezone
@@ -39,7 +40,7 @@ from typing import Optional
 
 from fastapi import BackgroundTasks
 from app.ingestion.metadata import upload_label
-from app.core.config import settings
+from app.core.config import settings as settings
 from app.core.public_errors import FailureReason
 
 from app.ingestion.column_detector import REQUIRED_FIELDS
@@ -168,7 +169,7 @@ async def pre_warm_uploaded_quant_cache(
     running. To avoid warming the shared "uploaded" quant cache with stale
     holdings, skip the job if this portfolio is no longer active.
     """
-    if not settings.LIVE_API_ENABLED:
+    if not external_provider_allowed():
         return
     db = db_factory()
     try:
@@ -283,7 +284,7 @@ async def run_background_enrichment(
             YFINANCE_AVAILABLE as _YF_OK,
             _fetch_live_prices_batch,
         )
-        if settings.LIVE_API_ENABLED and _YF_OK:
+        if external_provider_allowed() and _YF_OK:
             ticker_list = [h.ticker for h in enriched_holdings]
             try:
                 prices = await asyncio.wait_for(
@@ -300,7 +301,7 @@ async def run_background_enrichment(
                     "proceeding without live prices", portfolio_id,
                 )
                 price_failure_reason = "live price fetch timed out after 25s"
-        elif not settings.LIVE_API_ENABLED:
+        elif not external_provider_allowed():
             price_failure_reason = FailureReason.MARKET_DISABLED.value
         else:
             price_failure_reason = "yfinance is not installed"
@@ -326,7 +327,7 @@ async def run_background_enrichment(
                 requested_tickers=[h.ticker for h in enriched_holdings],
                 prices=prices,
                 failure_reason=price_failure_reason,
-                provider_attempted=settings.LIVE_API_ENABLED,
+                provider_attempted=external_provider_allowed(),
             )
         finally:
             db.close()
@@ -537,6 +538,13 @@ def get_enrichment_status(portfolio_id: int, db) -> V2StatusResponse:
         .all()
     )
 
+    from app.models.portfolio import Portfolio
+    from app.market_data.storage import current_observations, price_for
+    portfolio=db.get(Portfolio,portfolio_id)
+    grouped={}
+    for observation in current_observations(db,portfolio,kind='price'):
+        grouped.setdefault(observation.ticker,[]).append(observation)
+    observed_at=datetime.now(timezone.utc)
     status_list: list[HoldingEnrichmentStatus] = []
     counts = {"enriched": 0, "partial": 0, "pending": 0, "failed": 0}
 
@@ -552,13 +560,7 @@ def get_enrichment_status(portfolio_id: int, db) -> V2StatusResponse:
                 le_at = h.last_enriched_at.isoformat()
             except Exception:
                 pass
-        price_ts: Optional[str] = None
-        if h.price_timestamp:
-            try:
-                price_ts = h.price_timestamp.isoformat()
-            except Exception:
-                pass
-
+        price=price_for(db,portfolio,h,now=observed_at,observations=grouped.get(h.ticker,[]))
         status_list.append(HoldingEnrichmentStatus(
             ticker=h.ticker,
             normalized_ticker=h.normalized_ticker,
@@ -567,9 +569,10 @@ def get_enrichment_status(portfolio_id: int, db) -> V2StatusResponse:
             name_status=h.name_status,
             fundamentals_status=h.fundamentals_status or "pending",
             peers_status=h.peers_status or "pending",
-            price_status=h.price_status,
-            price_source=h.price_source,
-            price_timestamp=price_ts,
+            price_status=price.quality,
+            price_source=price.source,
+            price_timestamp=price.as_of.isoformat() if price.as_of else None,
+            price_observation=price,
             price_failure_reason=h.price_failure_reason,
             failure_reason=h.failure_reason,
             last_enriched_at=le_at,

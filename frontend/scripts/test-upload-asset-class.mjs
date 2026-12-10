@@ -17,6 +17,7 @@ const cache = new Map()
 function load(relative) {
   let filename = path.join(root, relative)
   if (!fs.existsSync(filename)) filename += fs.existsSync(filename + '.ts') ? '.ts' : '.tsx'
+  if (fs.existsSync(filename) && fs.statSync(filename).isDirectory()) filename = path.join(filename, 'index.ts')
   if (cache.has(filename)) return cache.get(filename).exports
   const testModule = { exports: {} }
   cache.set(filename, testModule)
@@ -159,4 +160,37 @@ test('uncertain durable retries preserve one command until acknowledged', async 
   await uploadApi.cancelJob(8)
   assert.match(calls[2].url, /\/upload\/jobs\/8\/cancel$/)
   assert.equal(calls[2].options.method, 'POST')
+})
+
+const { PriceObservation } = load('src/components/portfolio/PriceObservation.tsx')
+const { PortfolioSummaryCards } = load('src/components/modules/PortfolioSummaryCards.tsx')
+const { formatCurrency, formatPct } = load('src/constants/index.ts')
+for (const quality of ['missing', 'provider_failed', 'unsupported', 'unknown', 'stale', 'uploaded_current_price', 'synthetic']) {
+  test(`normalized price ${quality} preserves status and provenance`, () => {
+    const valued = ['stale', 'uploaded_current_price', 'synthetic'].includes(quality)
+    const markup = renderToStaticMarkup(React.createElement(PriceObservation, { observation: {
+      ticker: 'TCS', kind: 'price', metric: 'close', value: valued ? 120 : null,
+      quality, source: quality === 'uploaded_current_price' ? 'uploaded' : 'local_fixture',
+      currency: valued ? 'INR' : null, unit: 'INR/share', as_of: valued ? '2024-04-16T12:00:00Z' : null,
+      timestamp_kind: quality === 'uploaded_current_price' ? 'recorded' : 'market',
+    } }))
+    assert.match(markup, new RegExp(quality.replaceAll('_', ' ')))
+    assert.match(markup, /INR\/share/)
+    assert.match(markup, valued ? /2024-04-16T12:00:00.000Z/ : /Timestamp unavailable/)
+    if (!valued) assert.doesNotMatch(markup, /₹0/)
+    if (quality === 'uploaded_current_price') assert.match(markup, /Recorded/)
+  })
+}
+
+test('missing totals render unavailable while partial totals declare coverage', () => {
+  assert.equal(formatCurrency(null), '—')
+  assert.equal(formatPct(null), '—')
+  const markup = renderToStaticMarkup(React.createElement(PortfolioSummaryCards, { summary: {
+    total_value: 240, total_cost: 300, total_pnl: null, total_pnl_pct: null,
+    valuation_complete: false, num_holdings: 2, priced_holdings: 1, coverage_pct: 50,
+  } }))
+  assert.match(markup, /Available Value \(partial\)/)
+  assert.match(markup, /1\/2 holdings priced · 50% coverage/)
+  assert.match(markup, /Unavailable until all holdings have usable prices/)
+  assert.doesNotMatch(markup, /▼ Loss/)
 })

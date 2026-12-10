@@ -120,6 +120,7 @@ class Settings(BaseSettings):
     DEFAULT_DATA_MODE: Literal["uploaded", "live", "broker"] = "uploaded"
 
     # ─── Feature Flags ───────────────────────────────────────────────────────
+    EXTERNAL_PROVIDER_INTEGRATION_ENABLED: bool = False
     LIVE_API_ENABLED:          bool = True
     BROKER_SYNC_ENABLED:       bool = False
     AI_CHAT_ENABLED:           bool = False
@@ -174,6 +175,11 @@ class Settings(BaseSettings):
     JOB_BACKOFF_SECONDS: float = Field(default=2, gt=0, allow_inf_nan=False)
     JOB_MAX_BACKOFF_SECONDS: float = Field(default=60, gt=0, allow_inf_nan=False)
     JOB_MAX_RESULT_BYTES: int = Field(default=4 * 1024 * 1024, gt=0, le=16 * 1024 * 1024)
+    PROVIDER_MAX_INSTRUMENTS: int = Field(default=200, ge=1, le=1000)
+    PROVIDER_TIMEOUT_SECONDS: float = Field(default=2, gt=0, le=30, allow_inf_nan=False)
+    PROVIDER_MAX_ATTEMPTS: int = Field(default=2, ge=1, le=3)
+    PROVIDER_CONCURRENCY: int = Field(default=1, ge=1, le=4)
+    PROVIDER_REQUESTS_PER_SECOND: float = Field(default=100000, gt=0, le=1000000, allow_inf_nan=False)
     JOB_PROVIDER_MODE: Literal['offline', 'synthetic'] = 'offline'
 
     # ─── External API Keys (all optional) ────────────────────────────────────
@@ -228,6 +234,8 @@ class Settings(BaseSettings):
     def validate_runtime(self):
         deployed = self.APP_ENV in {"staging", "production"}
         errors = []
+        if self.EXTERNAL_PROVIDER_INTEGRATION_ENABLED and self.APP_ENV != 'test':
+            errors.append('External provider integrations are restricted to explicit tests; no customer feed is approved')
         if self.JOB_HEARTBEAT_SECONDS >= self.JOB_LEASE_SECONDS / 2:
             errors.append('JOB_HEARTBEAT_SECONDS must be less than half the lease duration')
         if self.JOB_MAX_BACKOFF_SECONDS < self.JOB_BACKOFF_SECONDS:

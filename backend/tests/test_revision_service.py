@@ -40,6 +40,10 @@ from app.services import upload_confirm_service
 from app.commands.backfill_portfolio_revisions import audit, inventory, main as backfill_main
 
 
+# External adapters are exercised with mocked transports in this integration profile.
+pytestmark = pytest.mark.provider_integration
+
+
 def holding(ticker):
     return HoldingBase(ticker=ticker, name=ticker, quantity=1, average_cost=100)
 

@@ -1,8 +1,13 @@
+import pytest
 import sys
 import types
 
 from app.api.v1.endpoints import market as market_endpoint
 from app.core.config import settings
+
+
+# Explicit mocked external adapter integration; the customer profile stays disabled.
+pytestmark = pytest.mark.provider_integration
 
 
 def test_market_overview_route_returns_expected_contract(client, monkeypatch):

@@ -3,10 +3,14 @@ import pytest
 from app.core.config import settings
 
 
+# External adapters are exercised with mocked transports in this integration profile.
+pytestmark = pytest.mark.provider_integration
+
+
 def test_news_contract_distinguishes_missing_key_from_empty(client, monkeypatch):
     monkeypatch.setattr(settings, "NEWS_API_KEY", "")
 
-    response = client.get("/api/v1/news/?mode=uploaded&tickers=TCS.NS")
+    response = client.get("/api/v1/news/?mode=live&tickers=TCS.NS")
 
     assert response.status_code == 200
     payload = response.json()
@@ -22,7 +26,7 @@ def test_news_contract_marks_empty_results_when_provider_returns_no_articles(cli
 
     monkeypatch.setattr(live_provider, "_fetch_newsapi_articles", lambda *_args, **_kwargs: [])
 
-    response = client.get("/api/v1/news/?mode=uploaded&tickers=TCS.NS")
+    response = client.get("/api/v1/news/?mode=live&tickers=TCS.NS")
 
     assert response.status_code == 200
     payload = response.json()
@@ -64,7 +68,7 @@ def test_news_contract_maps_successful_articles_to_canonical_tickers(client, mon
 
     monkeypatch.setattr(httpx, "get", fake_get)
 
-    response = client.get("/api/v1/news/?mode=uploaded&tickers=TCS.NS&event_type=earnings")
+    response = client.get("/api/v1/news/?mode=live&tickers=TCS.NS&event_type=earnings")
 
     assert response.status_code == 200
     payload = response.json()
@@ -85,7 +89,7 @@ def test_news_contract_marks_provider_failure_unavailable(client, monkeypatch):
 
     monkeypatch.setattr(live_provider, "_fetch_newsapi_articles", fail_fetch)
 
-    response = client.get("/api/v1/news/?mode=uploaded&tickers=TCS.NS")
+    response = client.get("/api/v1/news/?mode=live&tickers=TCS.NS")
 
     assert response.status_code == 200
     payload = response.json()
@@ -99,7 +103,7 @@ def test_news_contract_marks_provider_failure_unavailable(client, monkeypatch):
 @pytest.mark.parametrize(
     "path",
     [
-        "/api/v1/news/?mode=uploaded&tickers=TCS.NS&event_type=not_a_type",
+        "/api/v1/news/?mode=live&tickers=TCS.NS&event_type=not_a_type",
         "/api/v1/news/events?mode=uploaded&tickers=TCS.NS&event_type=not_a_type",
     ],
 )

@@ -25,12 +25,13 @@ Usage:
 
 from __future__ import annotations
 
+from app.core.provider_policy import external_provider_allowed
 import concurrent.futures
 import logging
 from dataclasses import dataclass, field
 from typing import Optional
 from app.core.public_errors import FailureReason, public_reason
-from app.core.config import settings
+from app.core.config import settings as settings
 
 from app.schemas.portfolio import HoldingBase
 
@@ -794,7 +795,7 @@ def enrich_holdings(
                 sector_source=h.sector,
                 name_source=h.name,
             )
-            if not settings.LIVE_API_ENABLED:
+            if not external_provider_allowed():
                 rec.fundamentals_status = "unavailable"
             records.append(rec)
 
@@ -810,7 +811,7 @@ def enrich_holdings(
             _fund_from_cache,
             _store_fund,
         )
-        yfinance_ok = YFINANCE_AVAILABLE and settings.LIVE_API_ENABLED
+        yfinance_ok = YFINANCE_AVAILABLE and external_provider_allowed()
     except ImportError:
         yfinance_ok = False
         _fetch_fundamentals_single = None  # type: ignore[assignment]
@@ -931,7 +932,7 @@ def enrich_holdings(
                 logger.warning("yfinance enrichment failed for %s: %s", h.ticker, exc)
 
         # ── Step 2: FMP ───────────────────────────────────────────────────────
-        if settings.LIVE_API_ENABLED and _fetch_fmp_fundamentals and (needs_sector or needs_name or needs_industry):
+        if external_provider_allowed() and _fetch_fmp_fundamentals and (needs_sector or needs_name or needs_industry):
             rec.attempted_sources.append("fmp")
             try:
                 fmp = _fetch_fmp_fundamentals(h.ticker)
@@ -997,7 +998,7 @@ def enrich_holdings(
 
         # No provider observation is not a successful fundamentals fetch.
         if rec.fundamentals_status == "pending" and (
-            "yfinance" in rec.attempted_sources or not settings.LIVE_API_ENABLED
+            "yfinance" in rec.attempted_sources or not external_provider_allowed()
         ):
             rec.fundamentals_status = "unavailable"
 

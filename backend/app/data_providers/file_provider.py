@@ -17,6 +17,7 @@ Fundamentals & Peers:
     is not installed or the network is unavailable.
 """
 
+from app.core.provider_policy import external_provider_allowed
 import logging
 from app.core.config import settings
 from app.core.public_errors import FailureReason, public_provider_result
@@ -120,7 +121,7 @@ class FileDataProvider(BaseDataProvider):
         bare Indian equity tickers.  Returns an explicit unavailable response
         (never raises) if yfinance is not installed or the fetch fails.
         """
-        if not settings.LIVE_API_ENABLED:
+        if not external_provider_allowed():
             return {"ticker": ticker, "period": period, "interval": interval,
                     "data": [], "source": "unavailable",
                     "note": FailureReason.MARKET_DISABLED.value}
@@ -179,7 +180,7 @@ class FileDataProvider(BaseDataProvider):
         fundamentals data.  Tries ".NS" / ".BO" variants for bare tickers.
         Returns explicit unavailable state (never raises) if yfinance fails.
         """
-        if not settings.LIVE_API_ENABLED:
+        if not external_provider_allowed():
             return {"ticker": ticker, "source": "unavailable",
                     "error": FailureReason.MARKET_DISABLED.value}
         try:
@@ -234,7 +235,7 @@ class FileDataProvider(BaseDataProvider):
         Returns real news from NewsAPI when NEWS_API_KEY is configured.
         Returns empty list otherwise — never returns fake articles.
         """
-        if settings.LIVE_API_ENABLED and settings.NEWS_API_KEY:
+        if external_provider_allowed() and settings.NEWS_API_KEY:
             from app.data_providers.live_provider import _fetch_newsapi_articles
             return _fetch_newsapi_articles(tickers, event_type)
         return []

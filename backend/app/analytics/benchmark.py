@@ -13,10 +13,11 @@ Mock mode:  Synthetic GBM series, seeded for reproducibility.
 Cache: in-process, 1-hour TTL for live data.
 """
 
+from app.core.provider_policy import external_provider_allowed
 import time
 import logging
 from app.core.public_errors import FailureReason
-from app.core.config import settings
+from app.core.config import settings as settings
 import numpy as np
 from datetime import date, timedelta
 from typing import Optional
@@ -97,7 +98,7 @@ def fetch_benchmark_live(period: str = "1y") -> dict:
     Returns source="unavailable" with empty data[] on any failure — does NOT
     fall back to synthetic / mock data.
     """
-    if not settings.LIVE_API_ENABLED:
+    if not external_provider_allowed():
         return {"ticker": BENCHMARK_TICKER, "name": BENCHMARK_NAME,
                 "period": period, "data": [], "source": "unavailable",
                 "error": FailureReason.MARKET_DISABLED.value}

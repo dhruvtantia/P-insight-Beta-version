@@ -93,7 +93,11 @@ async def test_stored_price_source_does_not_claim_missing_or_broker_prices_are_u
     stored.price_status = "broker_reported"
     stored.price_source = "broker_reported"
     db_session.commit()
-    assert (await provider.get_holdings())[0].data_source == "broker"
+    # A broker-origin number without verified currency/as-of stays unavailable.
+    projected=(await provider.get_holdings())[0]
+    assert projected.data_source == 'unavailable'
+    assert projected.current_price is None
+    assert projected.price_observation.quality == 'unknown'
 
 
 @pytest.mark.asyncio

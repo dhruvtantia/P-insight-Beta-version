@@ -87,8 +87,10 @@ def test_portfolio_full_marks_missing_price_as_partial_fallback(client):
     holding = payload["holdings"][0]
     assert holding["current_price"] is None
     assert holding["price_status"] == "missing"
-    assert holding["market_value"] == 300
-    assert holding["market_value_uses_fallback"] is True
+    assert holding["market_value"] is None
+    assert payload["summary"]["total_value"] is None
+    assert payload["summary"]["coverage_pct"] == 0
+    assert holding["market_value_uses_fallback"] is False
     assert holding["pnl"] is None
     assert payload["meta"]["partial_data"] is True
     assert payload["meta"]["lifecycle_state"] == "degraded"
@@ -139,10 +141,10 @@ def test_portfolio_full_marks_old_provider_price_stale_and_falls_back(client):
     assert response.status_code == 200
     payload = response.json()
     holding = payload["holdings"][0]
-    assert holding["current_price"] == 130
-    assert holding["price_status"] == "stale"
-    assert holding["market_value"] == 200
-    assert holding["market_value_uses_fallback"] is True
+    assert holding["current_price"] is None
+    assert holding["price_status"] == "unknown"  # No verified price currency in the legacy quote.
+    assert holding["market_value"] is None
+    assert holding["market_value_uses_fallback"] is False
     assert holding["pnl"] is None
-    assert payload["meta"]["price_coverage"]["stale"] == 1
+    assert payload["meta"]["price_coverage"]["unknown"] == 1
     assert payload["meta"]["lifecycle_state"] == "degraded"

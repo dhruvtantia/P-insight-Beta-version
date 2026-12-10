@@ -7,6 +7,7 @@ out of the route layer. V2 confirm remains the preferred fast path.
 
 from __future__ import annotations
 
+from app.core.provider_policy import external_provider_allowed
 import asyncio
 import logging
 from typing import Optional
@@ -15,7 +16,7 @@ from fastapi import BackgroundTasks
 
 from app.ingestion.metadata import upload_label
 from app.core.public_errors import FailureReason
-from app.core.config import settings
+from app.core.config import settings as settings
 from app.ingestion.column_detector import REQUIRED_FIELDS
 from app.ingestion.sector_enrichment import enrich_holdings as enrich_holdings
 from app.schemas.upload import ConfirmResponse
@@ -131,7 +132,7 @@ async def _fetch_and_persist_prices(
     portfolio_id: int, holdings: list, *, expected_user_id: int | None = None,
     expected_revision_id: int | None = None,
 ) -> list:
-    if not settings.LIVE_API_ENABLED:
+    if not external_provider_allowed():
         _persist_legacy_price_outcomes(
             portfolio_id, [holding.ticker for holding in holdings], {},
             FailureReason.MARKET_DISABLED.value,

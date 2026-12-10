@@ -13,6 +13,7 @@ from pydantic import BaseModel
 from typing import Optional, Literal
 from app.core.public_errors import SafeEnrichmentReason, SafePriceReason
 from app.schemas.jobs import DurableJobStatus
+from app.market_data.contracts import Observation
 
 EnrichmentOverall = Literal["in_progress", "done", "failed"]
 """
@@ -134,6 +135,7 @@ class HoldingEnrichmentStatus(BaseModel):
     name_status:         Optional[str] = None
     fundamentals_status: str = "pending"
     peers_status:        str = "pending"
+    price_observation: Observation | None = None
     price_status:        Optional[str] = None
     price_source:        Optional[str] = None
     price_timestamp:     Optional[str] = None
