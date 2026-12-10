@@ -181,6 +181,15 @@ def _check_csv_size(content: bytes) -> None:
         raise UploadServiceError(422, FailureReason.FILE_READ.value) from exc
 
 
+def _reject_xlsx_formulas(cells) -> None:
+    for cell in cells:
+        if cell.data_type == "f":
+            raise UploadServiceError(
+                422, f"Excel formulas are not supported at {cell.coordinate}. "
+                "Replace formulas with values before uploading.",
+            )
+
+
 def _check_xlsx_size(content: bytes) -> None:
     try:
         with ZipFile(BytesIO(content)) as archive:
@@ -208,22 +217,19 @@ def _check_xlsx_size(content: bytes) -> None:
         # A producer can understate dimensions. Scan a bounded acceptance grid
         # independently of that metadata so accepted cells cannot hide styles.
         sheet.reset_dimensions()
-        rows = sheet.iter_rows(
-            min_row=1, max_row=settings.UPLOAD_MAX_ROWS + 2,
-            max_col=settings.UPLOAD_MAX_COLUMNS + 1,
-        )
+        # Stream actual rows/columns and stop on the first observed limit breach.
+        # An explicit iteration endpoint could hide sparse uncached formulas.
+        rows = sheet.iter_rows(min_row=1)
         header_cells = next(rows, ())
-        header_width = max(sheet_columns, max((
-            index for index, cell in enumerate(header_cells, start=1) if cell.value is not None
-        ), default=0))
+        header_width = max(sheet_columns, len(header_cells))
         _check_table_size(0, header_width, header_width)
+        _reject_xlsx_formulas(header_cells)
         _validate_header_names([cell.value for cell in header_cells[:header_width]])
         observed_columns = header_width
         for row_number, cells in enumerate(rows, start=2):
-            observed_columns = max(observed_columns, max((
-                index for index, cell in enumerate(cells, start=1) if cell.value is not None
-            ), default=0))
+            observed_columns = max(observed_columns, len(cells))
             _check_table_size(row_number - 1, observed_columns, row_number * observed_columns)
+            _reject_xlsx_formulas(cells)
             if observed_columns > header_width:
                 raise UploadServiceError(422, "Every populated worksheet column must have a header.")
             for cell in cells:

@@ -193,7 +193,7 @@ need multiple implementation/test loops and review corrections.
 | --- | --- |
 | Financial grammar | Decimal precision/rounding, magnitude limits and remaining currency/unit policy. Calendar grammar is implemented; business date cutoffs/timestamp policy still need explicit scope. Duplicate positions remain explicitly rejected, never silently aggregated. |
 | Asset/instrument policy | Supported asset classes (including honest ETF treatment), exchange/ticker/ISIN grammar and unsupported instrument behavior; provider resolution remains W6 work. |
-| Workbook/formula policy | Row/column defaults, conditional styles, arbitrary format handling and formula/cached-result policy beyond the implemented direct-cell format checks. |
+| Workbook/style policy | Row/column defaults, conditional styles and arbitrary format handling beyond direct-cell checks. Formula cells now follow the values-only policy below. |
 | Hostile files and ingress | Adversarial ZIP/XML/CSV fixtures, true decompression/coordinate/resource ceilings, multipart/body/time/memory limits before expensive parsing. |
 | Canonical retry parity | Extend the V2 digest/retry command to legacy confirm, compatibility upload and refresh through thin wrappers, preserving atomic revisions and safe conflicts. |
 | Diagnostics and final proof | Remaining API/error response bounds; consolidated failure, restart, ownership and concurrent-retry acceptance rehearsal, exact-commit CI and review evidence. |
@@ -512,3 +512,40 @@ metadata and original bytes, created bounded portfolio/snapshot labels through
 successful refresh, rejected a 256-character filename without changing the
 revision/source, and denied another owner. Its container/database was removed.
 Exact-commit CI evidence is recorded on draft PR #54. W4 remains incomplete.
+
+## Values-Only XLSX Formula Policy (2026-12-09)
+
+XLSX uploads now require values-only cells. Typed Excel formulas in headers or
+data—including unmapped columns, shared/array formulas and formulas with stale
+or missing cached results—return 422 before dataframe parsing. The bounded error
+identifies the cell and asks the user to replace formulas with values. The server
+never evaluates or recalculates formulas and does not echo their contents.
+This policy applies to preview and every confirm/refresh/compatibility route.
+
+Literal text cells beginning with `=` remain literal text. CSV strings are also
+text, subject to the existing field grammar; this is not approval of future CSV
+export behavior or a general spreadsheet-execution feature. Existing accepted
+revisions are not rewritten, and older source objects are not recalculated.
+
+The actual worksheet scan now streams physical rows/columns and stops on the
+first observed resource-limit breach, instead of clipping iteration to a fixed
+rectangle that could hide sparse uncached formulas. Resource ceilings still take
+priority over formula diagnostics. Misleading dimensions cannot hide the tested
+sparse row/column cases. This remains a library-backed parser, not proof of all
+hostile XML/ZIP/coordinate encodings or deployment ingress/time/memory limits.
+
+Evidence: 19 initial formula cases were red before implementation, with one
+literal-text compatibility case passing. An additional sparse-column regression
+exposed the old clipped scan and now returns 413 before dataframe parsing.
+Final focused formula/ownership checks passed 116 tests; the complete backend
+suite passed 1,271 tests (27 warnings), Ruff and diff checks passed. A comparison
+against baseline `aaa8d4c` proved the same formula bytes previously yielded
+cached average cost 999 and now fail at C2. A disposable PostgreSQL rehearsal
+accepted values-only CSV/XLSX through upload and refresh, rejected a cached-formula
+refresh without changing revision/original source bytes, retained correct
+portfolio reads and denied another owner. Its container/database was removed.
+Exact-commit CI evidence is recorded on draft PR #54.
+
+This completes the formula-cell acceptance policy slice. Row/column default
+styles, conditional formats, arbitrary style metadata, hostile-file/ingress
+controls, financial rules, retry parity and final W4 acceptance remain open.

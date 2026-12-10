@@ -461,6 +461,7 @@ def test_upload_persistence_rejects_unscoped_context_when_auth_enabled(upload_ac
     ('average_cost', '$100'), ('purchase_date', '03/04/2024'), ('purchase_date', '2023-02-29'),
     ('currency', 'USD'), ('header', 'USD'), ('format', 'USD'),
     ('ticker', 'x' * 21), ('name', 'x' * 151), ('filename', 'x' * 252 + '.csv'),
+    ('formula', 'unverified'),
 ])
 def test_invalid_financial_field_preserves_owner_data_and_sources(
     client, upload_accounts, url, bad_field, bad_value,
@@ -493,7 +494,7 @@ def test_invalid_financial_field_preserves_owner_data_and_sources(
         f'{ticker},{name},3,{cost},110,Technology,{purchase_date},{currency}\n'
     ).encode()
     filename = bad_value if bad_field == 'filename' else 'same-name.csv'
-    if bad_field == 'format':
+    if bad_field in {'format', 'formula'}:
         from io import BytesIO
         from openpyxl import Workbook
         book = Workbook()
@@ -501,7 +502,10 @@ def test_invalid_financial_field_preserves_owner_data_and_sources(
                             'sector', 'purchase_date', 'Currency'])
         book.active.append(['WRONG', 'Synthetic', 3, 100, 110, 'Technology',
                             '2024-04-15', 'INR'])
-        book.active['D2'].number_format = '$0.00'
+        if bad_field == 'format':
+            book.active['D2'].number_format = '$0.00'
+        else:
+            book.active['D2'] = '=50+50'
         output = BytesIO()
         book.save(output)
         book.close()
