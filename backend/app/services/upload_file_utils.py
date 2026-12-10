@@ -25,6 +25,7 @@ from app.core.public_errors import FailureReason
 from app.ingestion.column_detector import OPTIONAL_FIELDS, REQUIRED_FIELDS
 from app.ingestion.normalizer import read_file_as_dataframe
 from app.ingestion.excel_formats import supported_excel_format
+from app.ingestion.metadata import validate_source_filename
 from app.schemas.portfolio import HoldingBase
 
 ALLOWED_EXTENSIONS = {".csv", ".xlsx"}
@@ -107,6 +108,10 @@ def upload_filename(filename: str | None) -> str:
 
 
 def validate_upload_filename(filename: str | None) -> str:
+    try:
+        validate_source_filename(filename or "")
+    except ValueError as exc:
+        raise UploadServiceError(422, "Invalid upload filename metadata.") from exc
     suffix = Path(filename or "").suffix.lower()
     if suffix not in ALLOWED_EXTENSIONS:
         raise UploadServiceError(

@@ -38,6 +38,7 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import BackgroundTasks
+from app.ingestion.metadata import upload_label
 from app.core.config import settings
 from app.core.public_errors import FailureReason
 
@@ -149,7 +150,7 @@ def persist_base_portfolio(
 
     # Auto-snapshot on upload
     try:
-        SnapshotService(db).capture(portfolio.id, label=f"Auto — upload ({filename})")
+        SnapshotService(db).capture(portfolio.id, label=upload_label("Auto — upload (", filename, ")", limit=200))
     except Exception as exc:
         logger.warning("Could not create upload snapshot: %s", exc)
 

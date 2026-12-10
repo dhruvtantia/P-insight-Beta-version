@@ -13,6 +13,7 @@ from typing import Optional
 
 from fastapi import BackgroundTasks
 
+from app.ingestion.metadata import upload_label
 from app.core.public_errors import FailureReason
 from app.core.config import settings
 from app.ingestion.column_detector import REQUIRED_FIELDS
@@ -156,7 +157,7 @@ def _persist_legacy_base_portfolio(
             portfolio = manager.save_uploaded_portfolio(
                 holdings, filename=filename, source_content=source_content,
             )
-            SnapshotService(db_session).capture(portfolio.id, label=f"Auto — upload ({filename})")
+            SnapshotService(db_session).capture(portfolio.id, label=upload_label("Auto — upload (", filename, ")", limit=200))
             return portfolio.id, portfolio.active_revision_id
         finally:
             db_session.close()

@@ -460,7 +460,7 @@ def test_upload_persistence_rejects_unscoped_context_when_auth_enabled(upload_ac
 @pytest.mark.parametrize('bad_field,bad_value', [
     ('average_cost', '$100'), ('purchase_date', '03/04/2024'), ('purchase_date', '2023-02-29'),
     ('currency', 'USD'), ('header', 'USD'), ('format', 'USD'),
-    ('ticker', 'x' * 21), ('name', 'x' * 151),
+    ('ticker', 'x' * 21), ('name', 'x' * 151), ('filename', 'x' * 252 + '.csv'),
 ])
 def test_invalid_financial_field_preserves_owner_data_and_sources(
     client, upload_accounts, url, bad_field, bad_value,
@@ -492,7 +492,7 @@ def test_invalid_financial_field_preserves_owner_data_and_sources(
         f'ticker,name,quantity,{cost_header},current_price,sector,purchase_date,Currency\n'
         f'{ticker},{name},3,{cost},110,Technology,{purchase_date},{currency}\n'
     ).encode()
-    filename = 'same-name.csv'
+    filename = bad_value if bad_field == 'filename' else 'same-name.csv'
     if bad_field == 'format':
         from io import BytesIO
         from openpyxl import Workbook
@@ -520,3 +520,26 @@ def test_invalid_financial_field_preserves_owner_data_and_sources(
     dashboard = client.get('/api/v1/portfolio/?mode=uploaded', headers=headers)
     assert dashboard.status_code == 200
     assert [holding['ticker'] for holding in dashboard.json()] == ['TESTNEW']
+
+
+@pytest.mark.parametrize('url', COMMAND_URLS)
+def test_maximum_filename_survives_upload_refresh_and_snapshot_labels(client, upload_accounts, url):
+    from app.models.snapshot import Snapshot
+    owner = upload_accounts.users['first']
+    filename = 'x' * 251 + '.csv'
+    response = _post_upload(client, url, upload_accounts.headers('first'), filename=filename)
+    assert response.status_code == 200
+    with SessionLocal() as db:
+        portfolio = db.query(Portfolio).filter_by(user_id=owner, is_active=True).one()
+        portfolio_id = portfolio.id
+        assert portfolio.upload_filename == filename
+        assert len(portfolio.name) == 100 and portfolio.name.endswith('…')
+    refreshed = _post_upload(client, f'/api/v1/portfolios/{portfolio_id}/refresh',
+                             upload_accounts.headers('first'), filename=filename)
+    assert refreshed.status_code == 200
+    with SessionLocal() as db:
+        assert db.get(Portfolio, portfolio_id).upload_filename == filename
+        labels = [row.label for row in db.query(Snapshot).filter_by(portfolio_id=portfolio_id)]
+        assert labels and all(len(label) <= 200 for label in labels)
+        assert any(label.startswith('Pre-refresh (') and '…' in label for label in labels)
+        assert any(label.startswith('Post-refresh (') and '…' in label for label in labels)

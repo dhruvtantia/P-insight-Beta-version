@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import select
 
 from app.core.config import settings
+from app.ingestion.metadata import upload_label, upload_portfolio_name, validate_source_filename
 from app.core.public_errors import FailureReason, public_reason
 from app.services.computation_cache import invalidate_private_computations
 from app.models.portfolio import Portfolio, Holding
@@ -167,7 +168,7 @@ class PortfolioManagerService:
             raise ValueError("Authenticated upload requires original source bytes")
 
         now = datetime.now(timezone.utc)
-        portfolio_name = name or f"Upload — {filename}"
+        portfolio_name = upload_portfolio_name(filename, name)
 
         # Deactivate only this tenant's other portfolios.
         self._scope(self.db.query(Portfolio)).update({Portfolio.is_active: False})
@@ -270,6 +271,7 @@ class PortfolioManagerService:
         """
         from app.services.snapshot_service import SnapshotService
 
+        validate_source_filename(filename)
         p = self.get_by_id(portfolio_id)
         if p is None:
             raise ValueError(f"Portfolio {portfolio_id} not found")
@@ -295,7 +297,7 @@ class PortfolioManagerService:
         now = datetime.now(timezone.utc)
 
         # 1. Pre-refresh snapshot (capture the "before" state)
-        pre_snap = snap_svc.capture(p.id, label=f"Pre-refresh ({filename})", commit=False)
+        pre_snap = snap_svc.capture(p.id, label=upload_label("Pre-refresh (", filename, ")", limit=200), commit=False)
         pre_snap_id = pre_snap.id
 
         revision_service = None
@@ -375,7 +377,7 @@ class PortfolioManagerService:
         # 4. Post-refresh snapshot
         post_snap_id: Optional[int] = None
         try:
-            post_snap = snap_svc.capture(p.id, label=f"Post-refresh ({filename})")
+            post_snap = snap_svc.capture(p.id, label=upload_label("Post-refresh (", filename, ")", limit=200))
             post_snap_id = post_snap.id
         except Exception as exc:
             logger.warning("Could not create post-refresh snapshot: %s", exc)

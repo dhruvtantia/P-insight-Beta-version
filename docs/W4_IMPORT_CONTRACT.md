@@ -183,26 +183,26 @@ At that slice, W3 recorded only a digest and metadata. The later Original
 Source Storage Slice below now retains the exact bytes through an owner-scoped
 transactional database adapter; hosted operational gates remain open.
 
-## Remaining W4 Gates
+## Remaining W4 Gates (current backlog)
 
-1. Finish decimal precision/magnitude, currency format metadata, asset-class,
-   instrument resolution, lot aggregation and error-reporting rules. Calendar
-   date grammar is implemented below; business cutoffs/timestamp policy remain
-   separate. Add adversarial workbook fixtures and ingress resource limits.
-2. Expand the shared preview/confirm classifier with the remaining business
-   rules, adversarial CSV/XLSX fixtures and consistent diagnostic length limits
-   across preview and compatibility responses.
-3. Extend the verified V2 digest and retry-stable command contract to the
-   canonical command and compatibility wrappers, with restart and failure
-   recovery tests.
-4. Original source bytes now use the local owner-scoped transactional database
-   adapter described below. Hosted storage operations, capacity, encryption,
-   backup/restore and India-residency evidence remain required before real data.
-5. Keep legacy routes as thin compatibility wrappers around the canonical
-   command, then prove restart, ownership, failure and concurrent retry paths.
+Six substantive work areas remain after the scoped slices below. These are
+work areas, not a promise of six commits or a completion percentage; each may
+need multiple implementation/test loops and review corrections.
 
-W5 separately owns durable enrichment jobs, outbox delivery and worker
-recovery. Neither W4 nor W5 is production-ready at this stage.
+| Area | Remaining acceptance work |
+| --- | --- |
+| Financial grammar | Decimal precision/rounding, magnitude limits and remaining currency/unit policy. Calendar grammar is implemented; business date cutoffs/timestamp policy still need explicit scope. Duplicate positions remain explicitly rejected, never silently aggregated. |
+| Asset/instrument policy | Supported asset classes (including honest ETF treatment), exchange/ticker/ISIN grammar and unsupported instrument behavior; provider resolution remains W6 work. |
+| Workbook/formula policy | Row/column defaults, conditional styles, arbitrary format handling and formula/cached-result policy beyond the implemented direct-cell format checks. |
+| Hostile files and ingress | Adversarial ZIP/XML/CSV fixtures, true decompression/coordinate/resource ceilings, multipart/body/time/memory limits before expensive parsing. |
+| Canonical retry parity | Extend the V2 digest/retry command to legacy confirm, compatibility upload and refresh through thin wrappers, preserving atomic revisions and safe conflicts. |
+| Diagnostics and final proof | Remaining API/error response bounds; consolidated failure, restart, ownership and concurrent-retry acceptance rehearsal, exact-commit CI and review evidence. |
+
+Original bytes now use owner-scoped transactional database storage. Hosted
+capacity, encryption, backup/restore, retention/export and India-only operational
+evidence remain prerequisites for real-data use; no hosted service is selected
+or provisioned here. W5 durable jobs/outbox/worker recovery and W6-W9 remain
+separate unaccepted stages. Keep PR #54 draft until W4 acceptance and review pass.
 
 ## Original Source Storage Slice (2026-12-09)
 
@@ -484,3 +484,31 @@ This closes mapped holding text bounds only. Filename/portfolio-name metadata,
 other response surfaces, financial precision/magnitude, instrument/asset-class
 policy, remaining workbook/ingress controls and legacy retry parity remain W4
 gates. No real-data or deployment acceptance is implied.
+
+## Upload Metadata Slice (2026-12-09)
+
+The shared filename boundary now permits up to 255 original Unicode characters
+and rejects empty/oversized filenames, path separators, ASCII controls and DEL
+with a bounded 422 error before parsing/persistence. This is upload metadata;
+filenames are never used as storage paths. Direct upload/refresh persistence
+also validates metadata before mutating existing data.
+
+The full accepted filename is preserved in portfolio/source metadata and upload
+responses. Generated portfolio names fit the existing 100-character column;
+auto-upload and pre/post-refresh snapshot labels fit 200 characters. Only the
+display portion of a generated label is shortened, with a visible ellipsis;
+original filenames, source bytes and financial values are not truncated. Short
+labels retain their previous text. An explicit upload name must be valid,
+nonblank and at most 100 trimmed characters before any portfolio deactivation.
+Generic create/rename and provider/broker naming policies are unchanged.
+
+Seven initial regression tests were red before implementation. All 102 focused
+metadata/ownership tests passed, then all 1,245 backend tests passed (27 warnings).
+Ruff/diff checks passed. Tests cover every HTTP upload route, invalid metadata
+preserving existing owner data, and 255-character filename upload/refresh and
+snapshot labels across all three upload commands. A disposable empty PostgreSQL
+rehearsal accepted maximum-length CSV/XLSX filenames, preserved their full source
+metadata and original bytes, created bounded portfolio/snapshot labels through
+successful refresh, rejected a 256-character filename without changing the
+revision/source, and denied another owner. Its container/database was removed.
+Exact-commit CI evidence is recorded on draft PR #54. W4 remains incomplete.
