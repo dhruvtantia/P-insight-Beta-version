@@ -26,7 +26,8 @@ import { useRouter }                       from 'next/navigation'
 import { ArrowUp, ArrowDown, ArrowUpDown,
          X, GitCompareArrows }            from 'lucide-react'
 import { TooltipHelp }                    from '@/components/common/TooltipHelp'
-import { formatCurrency, SECTOR_COLORS,
+import { formatPositionMoney, formatExactMoney, sumExactMoney, compareExactMoney, formatPositionPercent } from '@/lib/valuation'
+import { SECTOR_COLORS,
          DEFAULT_SECTOR_COLOR }           from '@/constants'
 import { cn }                             from '@/lib/utils'
 import type { Holding }                   from '@/types'
@@ -149,6 +150,13 @@ export function HoldingsTable({
       : holdings
 
     const sorted = [...list].sort((a, b) => {
+      if (sortKey === 'market_value' || sortKey === 'pnl') {
+        const key = sortKey === 'market_value' ? 'market_value_exact' : 'pnl_exact'
+        if (a[key] !== undefined && b[key] !== undefined) {
+          const comparison = compareExactMoney(a[key], b[key])
+          return sortDir === 'asc' ? comparison : -comparison
+        }
+      }
       const av = a[sortKey] ?? -Infinity
       const bv = b[sortKey] ?? -Infinity
       if (typeof av === 'string' && typeof bv === 'string') {
@@ -309,12 +317,12 @@ export function HoldingsTable({
 
                     {/* Quantity */}
                     <td className="px-4 py-3 text-xs text-slate-600 text-right tabular-nums">
-                      {h.quantity.toLocaleString('en-IN')}
+                      {h.quantity_exact ?? h.quantity.toLocaleString('en-IN', { maximumFractionDigits: 6 })}
                     </td>
 
                     {/* Avg Cost */}
                     <td className="px-4 py-3 text-xs text-slate-600 text-right tabular-nums">
-                      {h.currency === 'INR' ? formatCurrency(h.average_cost) : 'Unsupported currency'}
+                      {h.currency === 'INR' ? new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(h.average_cost) : 'Unsupported currency'}
                     </td>
 
                     {/* Current Price + data source indicator */}
@@ -324,7 +332,7 @@ export function HoldingsTable({
 
                     {/* Market Value */}
                     <td className="px-4 py-3 text-xs text-slate-800 text-right tabular-nums font-semibold">
-                      {h.market_value != null ? formatCurrency(h.market_value) : '—'}
+                      {formatPositionMoney(h.market_value_exact, h.market_value)}
                     </td>
 
                     {/* P&L ₹ */}
@@ -333,7 +341,7 @@ export function HoldingsTable({
                       pnlPositive ? 'text-emerald-600' : 'text-red-500'
                     )}>
                       {h.pnl != null
-                        ? (pnlPositive ? '+' : '') + formatCurrency(h.pnl)
+                        ? (pnlPositive ? '+' : '') + formatPositionMoney(h.pnl_exact, h.pnl)
                         : '—'}
                     </td>
 
@@ -346,7 +354,7 @@ export function HoldingsTable({
                         {h.pnl_pct != null ? (
                           <>
                             <span>{pnlPositive ? '▲' : '▼'}</span>
-                            <span>{Math.abs(h.pnl_pct).toFixed(2)}%</span>
+                            <span>{formatPositionPercent(h.pnl_pct_exact, h.pnl_pct)}</span>
                           </>
                         ) : '—'}
                       </span>
@@ -373,7 +381,7 @@ export function HoldingsTable({
                           />
                         )}
                         <span className="text-xs text-slate-600 tabular-nums w-10 text-right">
-                          {h.weight != null ? `${h.weight.toFixed(1)}%` : '—'}
+                          {h.weight != null ? `${h.weight.toFixed(4)}%` : '—'}
                         </span>
                         <div className="w-10 h-1.5 rounded-full bg-slate-100 overflow-hidden hidden sm:block">
                           <div
@@ -394,27 +402,22 @@ export function HoldingsTable({
             <tfoot>
               <tr className="border-t-2 border-slate-200 bg-slate-50/80">
                 <td colSpan={4} className="px-4 py-3 text-xs font-bold text-slate-700">
-                  Total · {holdings.length} holdings
+                  Displayed · {displayedHoldings.length} holdings · {displayedHoldings.filter(h => h.market_value_exact != null).length} priced
                 </td>
                 <td className="px-4 py-3" />
                 <td className="px-4 py-3" />
                 <td className="px-4 py-3" />
                 <td className="px-4 py-3 text-xs font-bold text-slate-800 text-right tabular-nums">
-                  {formatCurrency(holdings.reduce((s, h) => s + (h.market_value ?? 0), 0))}
+                  {formatExactMoney(sumExactMoney(displayedHoldings.map(h => h.market_value_exact)))}
                 </td>
                 <td className={cn(
                   'px-4 py-3 text-xs font-bold text-right tabular-nums',
-                  holdings.reduce((s, h) => s + (h.pnl ?? 0), 0) >= 0
-                    ? 'text-emerald-600'
-                    : 'text-red-500'
+                  'text-slate-700'
                 )}>
-                  {(() => {
-                    const totalPnl = holdings.reduce((s, h) => s + (h.pnl ?? 0), 0)
-                    return (totalPnl >= 0 ? '+' : '') + formatCurrency(totalPnl)
-                  })()}
+                  {formatExactMoney(sumExactMoney(displayedHoldings.map(h => h.pnl_exact), true))}
                 </td>
                 <td className="px-4 py-3" />
-                <td className="px-4 py-3 text-xs font-bold text-slate-600 text-right">100%</td>
+                <td className="px-4 py-3 text-xs font-bold text-slate-600 text-right">{displayedHoldings.every(h => h.weight != null) ? displayedHoldings.reduce((sum, h) => sum + (h.weight ?? 0), 0).toFixed(4) + '%' : '—'}</td>
               </tr>
             </tfoot>
           )}

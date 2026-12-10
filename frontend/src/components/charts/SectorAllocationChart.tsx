@@ -21,7 +21,8 @@
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Sector } from 'recharts'
 import { useState } from 'react'
 import { TooltipHelp } from '@/components/common/TooltipHelp'
-import { SECTOR_COLORS, DEFAULT_SECTOR_COLOR, formatCurrency } from '@/constants'
+import { SECTOR_COLORS, DEFAULT_SECTOR_COLOR } from '@/constants'
+import { formatPositionMoney, formatExactMoney, sumExactMoney } from '@/lib/valuation'
 import { cn } from '@/lib/utils'
 import type { SectorAllocation } from '@/types'
 
@@ -62,8 +63,8 @@ function CustomTooltip({ active, payload }: CustomTooltipProps) {
         <span className="font-semibold text-slate-800">{d.sector}</span>
       </div>
       <div className="space-y-0.5 text-slate-500">
-        <p>{formatCurrency(d.value)}</p>
-        <p className="font-semibold text-slate-700">{d.weight_pct.toFixed(1)}% of portfolio</p>
+        <p>{formatPositionMoney(d.value_exact, d.value)}</p>
+        <p className="font-semibold text-slate-700">{d.allocation_available === false ? '—' : d.weight_pct.toFixed(4) + '%'} of available value</p>
         <p>{d.num_holdings} {d.num_holdings === 1 ? 'holding' : 'holdings'}</p>
       </div>
     </div>
@@ -119,13 +120,13 @@ export function SectorAllocationChart({
   onSectorClick,
 }: SectorAllocationChartProps) {
   const [activeIndex, setActiveIndex] = useState<number | null>(null)
-  const totalValue = sectors.reduce((sum, s) => sum + s.value, 0)
+  const partial = sectors.some(s => s.valuation_complete === false)
 
   return (
     <div className="card overflow-hidden flex flex-col">
       {/* ── Header ─────────────────────────────────────────────────────────── */}
       <div className="flex items-center gap-2 px-5 py-4 border-b border-slate-100 shrink-0">
-        <h3 className="text-sm font-semibold text-slate-800">Sector Allocation</h3>
+        <h3 className="text-sm font-semibold text-slate-800">{partial ? 'Sector Allocation (available prices)' : 'Sector Allocation'}</h3>
         <TooltipHelp metric="sector_concentration" />
         {!loading && sectors.length > 0 && (
           <span className="ml-auto rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500">
@@ -135,6 +136,7 @@ export function SectorAllocationChart({
       </div>
 
       {/* ── Body ───────────────────────────────────────────────────────────── */}
+      {partial && <p className="px-5 pt-3 text-xs text-amber-700">Shares of available value; holdings without usable prices are excluded.</p>}
       {loading ? (
         <ChartSkeleton />
       ) : sectors.length === 0 ? (
@@ -193,10 +195,10 @@ export function SectorAllocationChart({
             {/* Centre label: total portfolio value */}
             <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
               <span className="text-[9px] font-medium text-slate-400 uppercase tracking-widest leading-none">
-                Total
+                {partial ? 'Available' : 'Total'}
               </span>
               <span className="text-[11px] font-bold text-slate-800 mt-1 leading-none tabular-nums">
-                {formatCurrency(totalValue)}
+                {formatExactMoney(sumExactMoney(sectors.map(s => s.value_exact)))}
               </span>
             </div>
           </div>
@@ -249,7 +251,7 @@ export function SectorAllocationChart({
                       'text-xs tabular-nums shrink-0 transition-colors',
                       isActive || isSelected ? 'text-slate-900 font-bold' : 'text-slate-500'
                     )}>
-                      {s.weight_pct.toFixed(1)}%
+                      {s.allocation_available === false ? '—' : s.weight_pct.toFixed(4) + '%'}
                     </span>
                   </li>
                 )

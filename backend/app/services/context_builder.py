@@ -22,16 +22,13 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass, field, asdict
 from datetime import datetime, timezone
-from typing import TYPE_CHECKING, Optional
+from typing import Optional
 
 from sqlalchemy.orm import Session
 
 from app.schemas.portfolio import RiskSnapshot, SectorAllocation
 from app.services.portfolio_service import PortfolioReadService
 from app.services.snapshot_service import SnapshotReadService
-
-if TYPE_CHECKING:
-    from app.models.portfolio import Holding
 
 logger = logging.getLogger(__name__)
 
@@ -162,18 +159,18 @@ class PortfolioContextBuilder:
         if not portfolio:
             raise ValueError(f"Portfolio {portfolio_id} not found")
 
-        holdings = self.portfolio_reader.get_portfolio_holdings(portfolio_id)
-        enriched = self.portfolio_reader.compute_holding_metrics(holdings)
+        bundle = self.portfolio_reader.read_bundle(portfolio_id=portfolio_id)
+        enriched = [h.model_dump() for h in bundle.holdings]
         source = portfolio.source or "unknown"
 
-        summary         = self.portfolio_reader.compute_summary_from_enriched(enriched, source)
-        sector_models   = self.portfolio_reader.compute_sector_allocation_from_enriched(enriched)
+        summary         = bundle.summary
+        sector_models   = bundle.sectors
         risk_snapshot   = self.portfolio_reader.compute_risk_snapshot(enriched, sector_models)
         top_holdings    = self._build_top_holdings_context(enriched)
         sectors         = self._build_sector_context(sector_models)
         risk            = self._build_risk_context(risk_snapshot, sectors)
         snap_ctx, recent = self._compute_snapshot_history(portfolio_id)
-        source_meta     = self._compute_source_metadata(holdings, source)
+        source_meta     = self._compute_source_metadata(enriched, source)
 
         return PortfolioContext(
             portfolio_id   = portfolio_id,
@@ -254,74 +251,28 @@ class PortfolioContextBuilder:
 
     def _compute_source_metadata(
         self,
-        holdings: list[Holding],
+        holdings: list[dict],
         portfolio_source: str,
     ) -> SourceMetadataCtx:
         """
         Compute data-quality statistics from the holdings' data_source field.
         Gracefully handles missing or null data_source values.
         """
-        live_count        = 0
-        db_only_count     = 0
-        unavailable_count = 0
-        mock_count        = 0
-
-        for h in holdings:
-            ds = getattr(h, "data_source", None) or ""
-            if ds == "live":
-                live_count += 1
-            elif ds == "db_only":
-                db_only_count += 1
-            elif ds == "unavailable":
-                unavailable_count += 1
-            elif ds in ("mock", "mock_fallback"):
-                mock_count += 1
-            # "uploaded" counts as db_only for quality purposes
-            elif ds == "uploaded":
-                db_only_count += 1
-
-        total = len(holdings)
-
-        # Build a plain-English note for the LLM
-        if portfolio_source == "live":
-            if unavailable_count == 0 and db_only_count == 0:
-                note = (
-                    f"All {total} holding prices are live from Yahoo Finance. "
-                    "Data is real-time (cached ≤60s)."
-                )
-            elif unavailable_count > 0:
-                note = (
-                    f"Live mode: {live_count}/{total} holdings have live prices. "
-                    f"{unavailable_count} ticker(s) could not be fetched from Yahoo Finance — "
-                    "their values use stored cost basis only. "
-                    "Portfolio totals may be understated."
-                )
-            else:
-                note = (
-                    f"Live mode: {live_count}/{total} holdings have live prices, "
-                    f"{db_only_count} use stored database prices (Yahoo Finance unavailable for those tickers)."
-                )
-        elif portfolio_source in ("mock", ""):
-            note = (
-                f"Mock mode: all {total} holdings use simulated data generated from "
-                "a seeded Geometric Brownian Motion model. This is for development only."
-            )
-        elif portfolio_source == "uploaded":
-            note = (
-                f"Uploaded mode: {total} holdings loaded from a user-uploaded CSV. "
-                "Prices reflect the upload timestamp unless live refresh has been run."
-            )
-        else:
-            note = f"Data mode: {portfolio_source}. {total} holdings in portfolio."
-
+        qualities = [h.get('price_observation', {}).get('quality', 'unknown') for h in holdings]
+        reported = qualities.count('uploaded_current_price')
+        synthetic = qualities.count('synthetic')
+        available = qualities.count('available')
+        unavailable = len(holdings) - reported - synthetic - available
+        note = (
+            f"Stored normalized prices: {reported} reported at file acceptance, "
+            f"{available} verified, {synthetic} synthetic and {unavailable} unavailable. "
+            "Unavailable prices are excluded from valuation; partial totals include coverage. "
+            "Reported timestamps describe recording time, not a verified market quote."
+        )
         return SourceMetadataCtx(
-            provider_mode     = portfolio_source or "unknown",
-            live_count        = live_count,
-            db_only_count     = db_only_count,
-            unavailable_count = unavailable_count,
-            mock_count        = mock_count,
-            total_holdings    = total,
-            data_quality_note = note,
+            provider_mode=portfolio_source or 'unknown', live_count=available,
+            db_only_count=reported, unavailable_count=unavailable, mock_count=synthetic,
+            total_holdings=len(holdings), data_quality_note=note,
         )
 
     def _compute_snapshot_history(

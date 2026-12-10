@@ -5,7 +5,8 @@ Handles portfolio data retrieval and file uploads.
 All routes use the data provider pattern via dependency injection.
 """
 
-from fastapi import APIRouter, Depends, UploadFile, File, Form
+from fastapi import APIRouter, Depends, UploadFile, File, Form, Query
+from typing import Annotated
 
 from app.core.dependencies import DbSession, DataProvider, CurrentUserId
 from app.services.portfolio_service import PortfolioService
@@ -15,7 +16,7 @@ from app.services.upload_file_utils import (
 )
 from app.schemas.portfolio import (
     PortfolioSummary,
-    ObservedHolding,
+    HoldingEnriched,
     SectorAllocation,
     PortfolioFullResponse,
     UploadResponse,
@@ -23,13 +24,24 @@ from app.schemas.portfolio import (
 
 router = APIRouter(prefix="/portfolio", tags=["Portfolio"])
 
+
+def read_selection(
+    portfolio_id: int | None = Query(None, ge=1),
+    revision_id: int | None = Query(None, ge=1),
+    expected_read_token: str | None = Query(None, pattern=r'^[a-f0-9]{64}$'),
+):
+    return dict(portfolio_id=portfolio_id, revision_id=revision_id, expected_read_token=expected_read_token)
+
+
+ReadSelection = Annotated[dict, Depends(read_selection)]
+
 @router.get(
     "/full",
     response_model=PortfolioFullResponse,
     summary="Get bundled portfolio intelligence",
     dependencies=[Depends(feature_dependency("portfolio_core"))],
 )
-async def get_portfolio_full(db: DbSession, provider: DataProvider, user_id: CurrentUserId = None):
+async def get_portfolio_full(db: DbSession, provider: DataProvider, selection: ReadSelection, user_id: CurrentUserId = None):
     """
     Bundled endpoint — returns holdings (with pre-computed metrics), summary,
     and sector allocation in a single response.
@@ -40,19 +52,19 @@ async def get_portfolio_full(db: DbSession, provider: DataProvider, user_id: Cur
     Replaces three separate calls to /portfolio/, /portfolio/summary, and
     /portfolio/sectors.  Old endpoints remain available for backward compatibility.
     """
-    service = PortfolioService(db, provider, user_id=user_id)
+    service = PortfolioService(db, provider, user_id=user_id, **selection)
     return await service.get_full()
 
 
 @router.get(
     "/",
-    response_model=list[ObservedHolding],
+    response_model=list[HoldingEnriched],
     summary="Get all holdings",
     dependencies=[Depends(feature_dependency("portfolio_core"))],
 )
-async def get_holdings(db: DbSession, provider: DataProvider, user_id: CurrentUserId = None):
+async def get_holdings(db: DbSession, provider: DataProvider, selection: ReadSelection, user_id: CurrentUserId = None):
     """Return all portfolio holdings from the active data source."""
-    service = PortfolioService(db, provider, user_id=user_id)
+    service = PortfolioService(db, provider, user_id=user_id, **selection)
     return await service.get_holdings()
 
 
@@ -62,9 +74,9 @@ async def get_holdings(db: DbSession, provider: DataProvider, user_id: CurrentUs
     summary="Get portfolio KPI summary",
     dependencies=[Depends(feature_dependency("portfolio_core"))],
 )
-async def get_summary(db: DbSession, provider: DataProvider, user_id: CurrentUserId = None):
+async def get_summary(db: DbSession, provider: DataProvider, selection: ReadSelection, user_id: CurrentUserId = None):
     """Return high-level portfolio metrics: total value, P&L, sector concentration."""
-    service = PortfolioService(db, provider, user_id=user_id)
+    service = PortfolioService(db, provider, user_id=user_id, **selection)
     return await service.get_summary()
 
 
@@ -74,9 +86,9 @@ async def get_summary(db: DbSession, provider: DataProvider, user_id: CurrentUse
     summary="Get sector allocation",
     dependencies=[Depends(feature_dependency("portfolio_core"))],
 )
-async def get_sector_allocation(db: DbSession, provider: DataProvider, user_id: CurrentUserId = None):
+async def get_sector_allocation(db: DbSession, provider: DataProvider, selection: ReadSelection, user_id: CurrentUserId = None):
     """Return portfolio allocation broken down by sector."""
-    service = PortfolioService(db, provider, user_id=user_id)
+    service = PortfolioService(db, provider, user_id=user_id, **selection)
     return await service.get_sector_allocation()
 
 

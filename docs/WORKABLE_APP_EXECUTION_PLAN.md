@@ -372,6 +372,11 @@ Exit criteria:
 
 ### W7 - Build the core read model and calculations
 
+**Implementation status: implemented; final regression verification in progress.**
+See [W7_PORTFOLIO_READ_MODEL.md](W7_PORTFOLIO_READ_MODEL.md) for the accepted-position
+ledger, decimal methodology, revision/observation pinning and concurrency proof.
+W4–W6 drafts remain preserved and unmerged.
+
 **Goal:** give the UI one trustworthy data bundle.
 
 Tasks:

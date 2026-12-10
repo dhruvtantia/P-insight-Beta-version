@@ -85,6 +85,57 @@
             "description": "Data source mode"
           },
           {
+            "name": "portfolio_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Portfolio Id"
+            }
+          },
+          {
+            "name": "revision_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Revision Id"
+            }
+          },
+          {
+            "name": "expected_read_token",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Expected Read Token"
+            }
+          },
+          {
             "name": "authorization",
             "in": "header",
             "required": false,
@@ -152,6 +203,57 @@
             "description": "Data source mode"
           },
           {
+            "name": "portfolio_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Portfolio Id"
+            }
+          },
+          {
+            "name": "revision_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Revision Id"
+            }
+          },
+          {
+            "name": "expected_read_token",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Expected Read Token"
+            }
+          },
+          {
             "name": "authorization",
             "in": "header",
             "required": false,
@@ -176,7 +278,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/ObservedHolding"
+                    "$ref": "#/components/schemas/HoldingEnriched"
                   },
                   "title": "Response Get Holdings Api V1 Portfolio  Get"
                 }
@@ -221,6 +323,57 @@
               "title": "Mode"
             },
             "description": "Data source mode"
+          },
+          {
+            "name": "portfolio_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Portfolio Id"
+            }
+          },
+          {
+            "name": "revision_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Revision Id"
+            }
+          },
+          {
+            "name": "expected_read_token",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Expected Read Token"
+            }
           },
           {
             "name": "authorization",
@@ -288,6 +441,57 @@
               "title": "Mode"
             },
             "description": "Data source mode"
+          },
+          {
+            "name": "portfolio_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Portfolio Id"
+            }
+          },
+          {
+            "name": "revision_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Revision Id"
+            }
+          },
+          {
+            "name": "expected_read_token",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Expected Read Token"
+            }
           },
           {
             "name": "authorization",
@@ -7492,6 +7696,104 @@
             "title": "Market Value Uses Fallback",
             "description": "True when market_value used average_cost because no trusted current_price was available",
             "default": false
+          },
+          "cost_basis": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Basis"
+          },
+          "quantity_exact": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity Exact"
+          },
+          "average_cost_exact": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Cost Exact"
+          },
+          "cost_basis_exact": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Basis Exact"
+          },
+          "market_value_exact": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Market Value Exact"
+          },
+          "pnl_exact": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pnl Exact"
+          },
+          "pnl_pct_exact": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pnl Pct Exact"
+          },
+          "available_weight_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Available Weight Pct"
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadProvenance"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -8177,235 +8479,6 @@
         ],
         "title": "ObservationPage"
       },
-      "ObservedHolding": {
-        "properties": {
-          "ticker": {
-            "type": "string",
-            "title": "Ticker",
-            "description": "Stock ticker symbol",
-            "example": "TCS.NS"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name",
-            "example": "Tata Consultancy Services"
-          },
-          "quantity": {
-            "type": "number",
-            "exclusiveMinimum": 0.0,
-            "title": "Quantity",
-            "example": 30
-          },
-          "average_cost": {
-            "type": "number",
-            "exclusiveMinimum": 0.0,
-            "title": "Average Cost",
-            "example": 3500.0
-          },
-          "current_price": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Current Price",
-            "example": 3820.0
-          },
-          "sector": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Sector",
-            "example": "Information Technology"
-          },
-          "industry": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Industry",
-            "example": "IT Services & Consulting"
-          },
-          "asset_class": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Asset Class",
-            "default": "Equity",
-            "example": "Equity"
-          },
-          "currency": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Currency",
-            "default": "INR",
-            "example": "INR"
-          },
-          "purchase_date": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Purchase Date",
-            "description": "Date of purchase (YYYY-MM-DD or as found in the file)",
-            "example": "2023-04-15"
-          },
-          "notes": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Notes",
-            "description": "Free-text user annotations from the uploaded file"
-          },
-          "data_source": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Data Source",
-            "example": "live"
-          },
-          "price_status": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Price Status",
-            "description": "Price state: live|stale|missing|fallback_average_cost|uploaded_current_price|broker_reported|provider_failed|pending|unknown"
-          },
-          "price_source": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Price Source",
-            "description": "Provider/source for the current price: yfinance|uploaded_csv|broker_reported|db_only|average_cost|unknown"
-          },
-          "price_timestamp": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Price Timestamp",
-            "description": "UTC timestamp when the price was fetched or recorded"
-          },
-          "price_failure_reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Price Failure Reason",
-            "description": "Reason the live provider could not supply a price"
-          },
-          "sector_status": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Sector Status",
-            "description": "Source that resolved this sector: from_file|yfinance|fmp|static_map|unknown"
-          },
-          "fundamentals_status": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Fundamentals Status",
-            "description": "Whether fundamentals were fetched at upload: fetched|unavailable|pending"
-          },
-          "enrichment_status": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Enrichment Status",
-            "description": "Overall enrichment quality: enriched|partial|failed|pending"
-          },
-          "price_observation": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Observation"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "type": "object",
-        "required": [
-          "ticker",
-          "name",
-          "quantity",
-          "average_cost"
-        ],
-        "title": "ObservedHolding"
-      },
       "OptimizationFullResponse": {
         "properties": {
           "current": {
@@ -8899,6 +8972,34 @@
             "type": "string",
             "title": "Lifecycle State",
             "default": "ready"
+          },
+          "revision_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision Id"
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadProvenance"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "deferred_features": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Deferred Features"
           }
         },
         "type": "object",
@@ -8908,6 +9009,55 @@
         ],
         "title": "PortfolioBundleMeta",
         "description": "Provenance and freshness metadata for a /portfolio/full response.\nGives the frontend a single authoritative source for portfolio identity\nrather than stitching it together from multiple store slices.\n\nCross-module alignment notes\n----------------------------\nincomplete     \u2014 mirrors the ``incomplete`` flag used by /analytics/ratios,\n                 /quant/full, and /peers/{ticker}.  True whenever the portfolio\n                 is not in a fully-usable state (enriching, degraded, or empty).\nlifecycle_state \u2014 single discriminated label for the portfolio state.\n                 'empty'     \u2192 no holdings; nothing to analyse.\n                 'enriching' \u2192 holdings exist but background enrichment is still\n                               running (fundamentals/sector data pending).\n                 'degraded'  \u2192 enrichment complete but some holdings are missing\n                               a current price (partial_data is True).\n                 'ready'     \u2192 enrichment complete and all holdings have prices."
+      },
+      "PortfolioConsistency": {
+        "properties": {
+          "holdings_value_exact": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holdings Value Exact"
+          },
+          "sectors_value_exact": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sectors Value Exact"
+          },
+          "summary_value_exact": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary Value Exact"
+          },
+          "reconciled": {
+            "type": "boolean",
+            "title": "Reconciled"
+          }
+        },
+        "type": "object",
+        "required": [
+          "holdings_value_exact",
+          "sectors_value_exact",
+          "summary_value_exact",
+          "reconciled"
+        ],
+        "title": "PortfolioConsistency"
       },
       "PortfolioContextPayload": {
         "properties": {
@@ -9273,6 +9423,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/PortfolioBundleMeta"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "consistency": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PortfolioConsistency"
               },
               {
                 "type": "null"
@@ -9815,6 +9975,11 @@
             "title": "Unsupported Currency Holdings",
             "default": 0
           },
+          "allocation_available": {
+            "type": "boolean",
+            "title": "Allocation Available",
+            "default": false
+          },
           "num_holdings": {
             "type": "integer",
             "title": "Num Holdings"
@@ -9834,6 +9999,60 @@
             "type": "string",
             "title": "Data Source",
             "default": "unknown"
+          },
+          "total_value_exact": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Value Exact"
+          },
+          "total_cost_exact": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Cost Exact"
+          },
+          "total_pnl_exact": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Pnl Exact"
+          },
+          "total_pnl_pct_exact": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Pnl Pct Exact"
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadProvenance"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -10075,6 +10294,166 @@
         },
         "type": "object",
         "title": "QuantMeta"
+      },
+      "ReadProvenance": {
+        "properties": {
+          "portfolio_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Portfolio Id"
+          },
+          "revision_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision Id"
+          },
+          "revision_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision Number"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "accepted_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted At"
+          },
+          "read_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Read At"
+          },
+          "price_as_of_min": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price As Of Min"
+          },
+          "price_as_of_max": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price As Of Max"
+          },
+          "sources": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Sources"
+          },
+          "qualities": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Qualities"
+          },
+          "position_source": {
+            "type": "string",
+            "enum": [
+              "accepted_revision",
+              "legacy_projection",
+              "empty"
+            ],
+            "title": "Position Source"
+          },
+          "source_kind": {
+            "type": "string",
+            "enum": [
+              "uploaded_file",
+              "broker_reported",
+              "legacy_db_snapshot",
+              "legacy_projection",
+              "empty",
+              "unknown"
+            ],
+            "title": "Source Kind",
+            "default": "unknown"
+          },
+          "methodology": {
+            "type": "string",
+            "const": "positions_decimal_v1",
+            "title": "Methodology",
+            "default": "positions_decimal_v1"
+          },
+          "rounding": {
+            "type": "string",
+            "const": "ROUND_HALF_UP",
+            "title": "Rounding",
+            "default": "ROUND_HALF_UP"
+          },
+          "money_decimals": {
+            "type": "integer",
+            "const": 2,
+            "title": "Money Decimals",
+            "default": 2
+          },
+          "allocation_decimals": {
+            "type": "integer",
+            "const": 4,
+            "title": "Allocation Decimals",
+            "default": 4
+          },
+          "read_token": {
+            "type": "string",
+            "title": "Read Token"
+          }
+        },
+        "type": "object",
+        "required": [
+          "read_at",
+          "position_source",
+          "read_token"
+        ],
+        "title": "ReadProvenance"
       },
       "RebalanceDelta": {
         "properties": {
@@ -10446,6 +10825,103 @@
           "num_holdings": {
             "type": "integer",
             "title": "Num Holdings"
+          },
+          "value_exact": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value Exact"
+          },
+          "weight_basis": {
+            "type": "string",
+            "const": "available_prices",
+            "title": "Weight Basis",
+            "default": "available_prices"
+          },
+          "valuation_complete": {
+            "type": "boolean",
+            "title": "Valuation Complete",
+            "default": false
+          },
+          "priced_holdings": {
+            "type": "integer",
+            "title": "Priced Holdings",
+            "default": 0
+          },
+          "missing_holdings": {
+            "type": "integer",
+            "title": "Missing Holdings",
+            "default": 0
+          },
+          "coverage_pct": {
+            "type": "number",
+            "title": "Coverage Pct",
+            "default": 0
+          },
+          "allocation_available": {
+            "type": "boolean",
+            "title": "Allocation Available",
+            "default": true
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadProvenance"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "price_sources": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Price Sources"
+          },
+          "price_qualities": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Price Qualities"
+          },
+          "price_as_of_min": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price As Of Min"
+          },
+          "price_as_of_max": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price As Of Max"
+          },
+          "classification_sources": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Classification Sources"
           }
         },
         "type": "object",

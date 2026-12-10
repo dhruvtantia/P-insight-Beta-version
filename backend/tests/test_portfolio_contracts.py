@@ -29,7 +29,7 @@ def test_portfolio_full_seeded_uploaded_contract(client, seed_uploaded_portfolio
     assert payload["summary"]["num_holdings"] == 2
     assert payload["summary"]["total_value"] > 0
     assert payload["sectors"]
-    assert payload["risk_snapshot"] is not None
+    assert payload["risk_snapshot"] is None  # Deferred methodology stays outside the R1 bundle.
     assert payload["fundamentals_summary"]["total_holdings"] == 2
     assert payload["meta"]["portfolio_id"] == portfolio.id
     assert payload["meta"]["portfolio_name"] == portfolio.name

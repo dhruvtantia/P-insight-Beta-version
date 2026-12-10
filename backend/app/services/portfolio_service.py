@@ -29,10 +29,10 @@ from app.market_data.read import observation_for, usable
 
 class PortfolioReadService:
     """
-    Read boundary for portfolio identity, holdings, and canonical derived metrics.
+    R1 uses read_bundle for a locked accepted-position decimal ledger.
 
-    Other modules should consume portfolio state through this service instead of
-    reimplementing summary, sector allocation, or concentration-risk math.
+    Identity/projection helpers and static calculations remain compatibility
+    boundaries for deferred analytics; they are not the R1 bundle methodology.
     """
 
     def __init__(self, db: Session, user_id: Optional[int] = None):
@@ -42,6 +42,20 @@ class PortfolioReadService:
         # portfolios, so no user can see another user's data.
         self.user_id = user_id
         self.repo = PortfolioRepository(db, user_id=user_id)
+
+    def read_bundle(self, *, portfolio_id=None, revision_id=None, expected_read_token=None, now=None):
+        from app.services.portfolio_read_model import read_current_bundle
+        from sqlalchemy.exc import OperationalError
+        from app.core.errors import PublicServiceError
+        try:
+            return read_current_bundle(
+                self.db, user_id=self.user_id, portfolio_id=portfolio_id,
+                revision_id=revision_id, expected_read_token=expected_read_token, now=now,
+            )
+        except OperationalError as error:
+            if getattr(error.orig, 'pgcode', None) in ('55P03', '57014'):
+                raise PublicServiceError(503, 'Portfolio is busy. Retry the read.', headers={'Retry-After': '1'}) from None
+            raise
 
     # ── Portfolio identity and holdings reads ────────────────────────────────
 
@@ -401,26 +415,43 @@ class PortfolioReadService:
 
 class PortfolioService:
 
-    def __init__(self, db: Session, provider: BaseDataProvider, user_id: Optional[int] = None):
+    def __init__(self, db: Session, provider: BaseDataProvider, user_id: Optional[int] = None,
+                 *, portfolio_id=None, revision_id=None, expected_read_token=None):
         self.db = db
         self.provider = provider
-        self.user_id = user_id
-        self.reader = PortfolioReadService(db, user_id=user_id)
+        provider_owner = getattr(provider, '_user_id', None)
+        if user_id is not None and provider_owner is not None and user_id != provider_owner:
+            raise ValueError('Portfolio provider owner does not match read owner')
+        self.user_id = user_id if user_id is not None else provider_owner
+        self.reader = PortfolioReadService(db, user_id=self.user_id)
         self.repo = self.reader.repo
+        self.read_options = dict(portfolio_id=portfolio_id if portfolio_id is not None else getattr(provider, '_portfolio_id', None), revision_id=revision_id, expected_read_token=expected_read_token)
+        if provider.mode_name != 'uploaded' and any(v is not None for v in self.read_options.values()):
+            from app.core.errors import PublicServiceError
+            raise PublicServiceError(422, 'Revision-scoped reads require uploaded mode.')
+
+    def _read_core(self):
+        return self.reader.read_bundle(**self.read_options)
 
     async def get_holdings(self) -> list[dict]:
         """Fetch holdings from the active data provider."""
+        if self.provider.mode_name == 'uploaded':
+            return [h.model_dump() for h in self._read_core().holdings]
         holdings = await self.provider.get_holdings()
         return self.reader.compute_holding_metrics(holdings)
 
     async def get_summary(self) -> PortfolioSummary:
         """Compute portfolio-level KPIs."""
+        if self.provider.mode_name == 'uploaded':
+            return self._read_core().summary
         holdings = await self.provider.get_holdings()
         enriched = self.reader.compute_holding_metrics(holdings)
         return self.reader.compute_summary_from_enriched(enriched, self.provider.mode_name)
 
     async def get_sector_allocation(self) -> list[SectorAllocation]:
         """Compute sector-level breakdown for pie/donut charts."""
+        if self.provider.mode_name == 'uploaded':
+            return self._read_core().sectors
         holdings = await self.provider.get_holdings()
         enriched = self.reader.compute_holding_metrics(holdings)
         return self.reader.compute_sector_allocation_from_enriched(enriched)
@@ -563,6 +594,11 @@ class PortfolioService:
         Risk snapshot is computed server-side here — eliminates the duplicated
         client-side computeRiskSnapshot() calls in dashboard and risk pages.
         """
+        if self.provider.mode_name == 'uploaded':
+            bundle = self._read_core()
+            return dict(holdings=[h.model_dump() for h in bundle.holdings], summary=bundle.summary,
+                        sectors=bundle.sectors, risk_snapshot=None, fundamentals_summary=bundle.fundamentals_summary,
+                        meta=bundle.meta, consistency=bundle.consistency)
         holdings = await self.provider.get_holdings()
         portfolio_id, portfolio_name = self._resolve_active_portfolio()
 
