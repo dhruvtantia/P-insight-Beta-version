@@ -24,6 +24,7 @@ from app.core.config import settings
 from app.core.public_errors import FailureReason
 from app.ingestion.column_detector import OPTIONAL_FIELDS, REQUIRED_FIELDS
 from app.ingestion.normalizer import read_file_as_dataframe
+from app.ingestion.excel_formats import supported_excel_format
 from app.schemas.portfolio import HoldingBase
 
 ALLOWED_EXTENSIONS = {".csv", ".xlsx"}
@@ -183,7 +184,7 @@ def _check_xlsx_size(content: bytes) -> None:
         raise UploadServiceError(422, FailureReason.FILE_READ.value) from exc
 
     try:
-        workbook = load_workbook(BytesIO(content), read_only=True, data_only=True)
+        workbook = load_workbook(BytesIO(content), read_only=True, data_only=False)
     except Exception as exc:
         raise UploadServiceError(422, FailureReason.FILE_READ.value) from exc
     try:
@@ -195,8 +196,33 @@ def _check_xlsx_size(content: bytes) -> None:
         if sheet_rows is None or sheet_columns is None:
             raise UploadServiceError(422, FailureReason.FILE_READ.value)
         _check_table_size(max(sheet_rows - 1, 0), sheet_columns, sheet_rows * sheet_columns)
-        header = list(next(sheet.iter_rows(min_row=1, max_row=1, values_only=True), ()))
-        _validate_header_names(header)
+        # A producer can understate dimensions. Scan a bounded acceptance grid
+        # independently of that metadata so accepted cells cannot hide styles.
+        sheet.reset_dimensions()
+        rows = sheet.iter_rows(
+            min_row=1, max_row=settings.UPLOAD_MAX_ROWS + 2,
+            max_col=settings.UPLOAD_MAX_COLUMNS + 1,
+        )
+        header_cells = next(rows, ())
+        header_width = max(sheet_columns, max((
+            index for index, cell in enumerate(header_cells, start=1) if cell.value is not None
+        ), default=0))
+        _check_table_size(0, header_width, header_width)
+        _validate_header_names([cell.value for cell in header_cells[:header_width]])
+        observed_columns = header_width
+        for row_number, cells in enumerate(rows, start=2):
+            observed_columns = max(observed_columns, max((
+                index for index, cell in enumerate(cells, start=1) if cell.value is not None
+            ), default=0))
+            _check_table_size(row_number - 1, observed_columns, row_number * observed_columns)
+            if observed_columns > header_width:
+                raise UploadServiceError(422, "Every populated worksheet column must have a header.")
+            for cell in cells:
+                if cell.value is not None and not supported_excel_format(cell.number_format):
+                    raise UploadServiceError(
+                        422, f"Unsupported Excel cell format at {cell.coordinate}. "
+                        "Use General, supported numeric/date, or simple INR formatting.",
+                    )
     except UploadServiceError:
         raise
     except Exception as exc:

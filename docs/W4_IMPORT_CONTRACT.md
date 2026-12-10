@@ -384,3 +384,65 @@ PostgreSQL rehearsal accepted INR-declared CSV/XLSX data, preserved revision and
 exact source bytes after a USD-declared refresh was rejected, returned correct
 portfolio values and denied another owner. Its container/database was removed.
 Exact-commit CI evidence is recorded on draft PR #54. W4 remains incomplete.
+
+## Direct XLSX Cell Format Slice (2026-12-09)
+
+XLSX preflight now checks the direct number-format code of every nonempty data
+cell in the bounded acceptance grid before dataframe parsing. A numeric `100`
+with a USD cell format is no longer silently accepted as an INR price. The
+check applies to the table independently of custom mappings, so selecting a
+different price column cannot hide an unsupported used format elsewhere.
+Unused style definitions and truly blank cells are not treated as numeric data.
+
+The pure format validator accepts a closed set defined in
+`backend/app/ingestion/excel_formats.py`:
+
+- General and text formats; common built-in non-currency numeric, scientific,
+  fraction and non-currency accounting formats; plain/grouped number patterns
+  with up to ten display decimal zeros and supported scientific exponents.
+- Simple rupee/quoted INR/quoted Rs prefixes and explicit INR locale-format
+  tokens such as `[$₹-en-IN]#,##0.00`. Locale tokens are not used to infer or
+  convert currency or to make residency claims.
+- Common built-in date/time formats and explicit ISO/Indian/English date display
+  formats. A native Excel date displayed as `dd/mm/yyyy` still normalizes to the
+  same ISO calendar date; the existing calendar/time validation is unchanged.
+
+Codes are bounded to 128 characters. Unapproved literal/conditional/complex
+custom formats, foreign currency, percentages and scaling formats are rejected
+with 422 and a bounded cell coordinate, without echoing the format string or
+cell value. Unknown formats should be changed to a supported format (such as
+General); the server does not render formats, evaluate formulas or convert
+financial units. Preflight inspects formula-cell formatting even when a cached
+result is missing; the existing dataframe reader still reads cached values.
+Full formula/cached-result acceptance policy remains open.
+
+Read-only worksheet dimensions are checked, then reset before a bounded scan of
+actual cells. This prevents understated dimensions from hiding accepted cells'
+formats or duplicate/blank headers. Observed row/cell/column limits are checked;
+populated columns require headers. The final dataframe shape check remains
+independent. This is not complete hostile-XML/ZIP/ingress resource protection.
+
+This slice covers direct cell formats. Row/column default styles, conditional
+formatting, arbitrary number-format languages and the complete workbook/formula
+policy remain unaccepted W4 gates. Textual currency-declaration vocabulary,
+precision/magnitude, asset class/instrument resolution, response bounds and
+legacy command parity also remain open. Previously accepted data is unchanged.
+
+Evidence: 17 initial cases were red before the fix; 12 compatibility cases
+already passed. Four additional cases protected common date-display formats.
+The malformed-dimension fixtures assert their XML was actually changed. A
+comparison against baseline `b084a03` proved the same USD-formatted bytes behind
+understated dimensions previously reached dataframe parsing and now fail at C2.
+Final focused format/ownership/input-bound checks passed 155 tests; the complete
+backend suite passed 1,194 tests (27 warnings), Ruff and diff checks passed.
+All five upload routes reject unsupported formats without creating holdings;
+authenticated checks also preserve prior holdings, revision and source bytes
+across all four mutation paths. A disposable PostgreSQL rehearsal accepted
+numeric INR-styled XLSX cells and localized date display alongside CSV, returned
+matching preview/portfolio values, rejected a USD-styled refresh without changing
+the revision/source, and denied another owner. The container/database was
+removed. Exact-commit CI is recorded on draft PR #54; W4 remains incomplete.
+
+References: [Excel formats change display, not the stored number](https://support.microsoft.com/en-us/excel/display-dates-times-currency-fractions-or-percentages),
+[openpyxl read-only dimensions](https://openpyxl.readthedocs.io/en/stable/optimized.html),
+[openpyxl styles](https://openpyxl.readthedocs.io/en/stable/styles.html).

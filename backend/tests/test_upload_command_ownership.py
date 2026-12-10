@@ -102,7 +102,8 @@ def _database_state():
         }
 
 
-def _post_upload(client, url, headers=None, ticker="TESTNEW", content=None, **extra_fields):
+def _post_upload(client, url, headers=None, ticker="TESTNEW", content=None,
+                 filename="same-name.csv", **extra_fields):
     csv = (
         "ticker,name,quantity,average_cost,current_price,sector\n"
         f"{ticker},Synthetic holding,3,100,110,Technology\n"
@@ -115,7 +116,7 @@ def _post_upload(client, url, headers=None, ticker="TESTNEW", content=None, **ex
     return client.post(
         url,
         headers=headers or {},
-        files={"file": ("same-name.csv", uploaded, "text/csv")},
+        files={"file": (filename, uploaded)},
         data=data,
     )
 
@@ -458,7 +459,7 @@ def test_upload_persistence_rejects_unscoped_context_when_auth_enabled(upload_ac
 @pytest.mark.parametrize('url', COMMAND_URLS + ['refresh'])
 @pytest.mark.parametrize('bad_field,bad_value', [
     ('average_cost', '$100'), ('purchase_date', '03/04/2024'), ('purchase_date', '2023-02-29'),
-    ('currency', 'USD'), ('header', 'USD'),
+    ('currency', 'USD'), ('header', 'USD'), ('format', 'USD'),
 ])
 def test_invalid_financial_field_preserves_owner_data_and_sources(
     client, upload_accounts, url, bad_field, bad_value,
@@ -488,7 +489,21 @@ def test_invalid_financial_field_preserves_owner_data_and_sources(
         f'ticker,name,quantity,{cost_header},current_price,sector,purchase_date,Currency\n'
         f'WRONG,Synthetic,3,{cost},110,Technology,{purchase_date},{currency}\n'
     ).encode()
-    response = _post_upload(client, url, headers, content=content, column_mapping=json.dumps({
+    filename = 'same-name.csv'
+    if bad_field == 'format':
+        from io import BytesIO
+        from openpyxl import Workbook
+        book = Workbook()
+        book.active.append(['ticker', 'name', 'quantity', cost_header, 'current_price',
+                            'sector', 'purchase_date', 'Currency'])
+        book.active.append(['WRONG', 'Synthetic', 3, 100, 110, 'Technology',
+                            '2024-04-15', 'INR'])
+        book.active['D2'].number_format = '$0.00'
+        output = BytesIO()
+        book.save(output)
+        book.close()
+        content, filename = output.getvalue(), 'styled.xlsx'
+    response = _post_upload(client, url, headers, content=content, filename=filename, column_mapping=json.dumps({
         **json.loads(MAPPING), 'purchase_date': 'purchase_date', 'average_cost': cost_header,
     }))
     assert response.status_code == 422
