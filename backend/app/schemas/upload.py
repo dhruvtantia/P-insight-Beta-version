@@ -37,6 +37,8 @@ class ConfirmResponse(BaseModel):
     """Result of the /confirm step returned after saving the normalised portfolio."""
 
     success:                 bool
+    portfolio_id:            int | None = None
+    revision_id:             int | None = None
     filename:                str
     rows_accepted:           int
     rows_rejected:           int

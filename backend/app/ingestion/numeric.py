@@ -49,3 +49,21 @@ def parse_numeric(value, *, allow_inr: bool = False) -> float | None:
     if Decimal(str(number)) != exact:
         return None  # Preserve the declared decimal through the canonical float repr.
     return number
+
+
+def parse_import_number(value, *, field: str) -> float | None:
+    """W4 units: shares to six decimals; INR/share to four; never round.
+
+    These are supported input limits, not market estimates. Canonical JSON and
+    database floats must round-trip the same declared decimal; exact portfolio
+    arithmetic is a separate read-model concern.
+    """
+    number = parse_numeric(value, allow_inr=field != 'quantity')
+    if number is None:
+        return None
+    exact = Decimal(str(number))
+    maximum = Decimal('1000000000000' if field == 'quantity' else '1000000000')
+    scale = 6 if field == 'quantity' else 4
+    if abs(exact) > maximum or exact.normalize().as_tuple().exponent < -scale:
+        return None
+    return number

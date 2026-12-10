@@ -53,13 +53,7 @@ from app.schemas.upload_v2 import (
 )
 from app.services.upload_file_utils import (
     UploadServiceError,
-    load_dataframe_from_upload,
     parse_column_mapping,
-    reject_duplicate_holdings,
-    upload_filename,
-    validate_column_mapping,
-    validate_import_command_id,
-    verify_preview_digest,
 )
 from app.services.revision_service import RevisionConflict, RevisionService, lock_current_import
 from app.models.user import User
@@ -482,70 +476,12 @@ async def confirm_upload_v2_file(
     Route handlers own HTTP concerns; this service owns row classification,
     base persistence, post-upload side-effect scheduling, and response assembly.
     """
-    col_map = _parse_v2_column_mapping(column_mapping)
-    df = load_dataframe_from_upload(filename, content)
-    if settings.AUTH_ENABLED and user_id is not None:
-        if source_digest is None or import_command_id is None:
-            raise UploadServiceError(422, "Preview digest and import command ID are required.")
-    verify_preview_digest(content, source_digest)
-    if df.empty:
-        raise UploadServiceError(422, "The uploaded file has no data rows.")
-    validate_column_mapping(col_map, list(df.columns))
-    validate_import_command_id(import_command_id)
-
-    total_rows = len(df)
-    accepted, rejected, warning_rows = classify_rows_v2(df, col_map)
-
-    if not accepted:
-        raise UploadServiceError(
-            422,
-            (
-                f"No valid rows could be parsed. "
-                f"{len(rejected)} row(s) had errors: "
-                f"{[row.reasons for row in rejected[:3]]}"
-            ),
-        )
-    reject_duplicate_holdings(accepted)
-
-    resolved_filename = upload_filename(filename)
-    portfolio_id, revision_id, replayed = _persist_v2_base_portfolio(
-        accepted, resolved_filename, user_id=user_id, source_content=content,
-        idempotency_key=import_command_id,
-    )
-
-    from app.db.database import SessionLocal
-    from app.services.post_upload_workflow import PostUploadWorkflow, UploadCompleted
-
-    if not replayed:
-        PostUploadWorkflow(
-            background_tasks=background_tasks,
-            db_factory=SessionLocal,
-            enrichment_task=enrichment_task,
-        ).run(UploadCompleted(
-            portfolio_id=portfolio_id,
-            holdings=list(accepted),
-            filename=resolved_filename,
-            user_id=user_id,
-            revision_id=revision_id,
-        ))
-
-    result = build_v2_response(
-        portfolio_id=portfolio_id,
-        filename=resolved_filename,
-        accepted=accepted,
-        rejected=rejected,
-        warning_rows=warning_rows,
-        total_rows=total_rows,
-    )
-
-    logger.info(
-        "V2 confirm: portfolio_id=%s, accepted=%d (warnings=%d), rejected=%d",
-        portfolio_id,
-        len(accepted),
-        len(warning_rows),
-        len(rejected),
-    )
-    return result
+    from app.services.import_command_service import execute_import
+    return (await execute_import(
+        filename=filename, content=content, column_mapping=column_mapping,
+        user_id=user_id, source_digest=source_digest, import_command_id=import_command_id,
+        background_tasks=background_tasks, enrichment_task=enrichment_task,
+    )).response
 
 
 def _parse_v2_column_mapping(column_mapping: str) -> dict[str, Optional[str]]:

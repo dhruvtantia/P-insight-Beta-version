@@ -136,7 +136,7 @@ def test_check_verifies_host_api_and_fails_closed(monkeypatch, tmp_path):
     assert '"passed": false' in (tmp_path / ".local-reports" / "w1.json").read_text()
 
 
-@pytest.mark.parametrize("stage,failed,expected", [("w1", False, 0), ("w1", True, 1), ("core", False, 1)])
+@pytest.mark.parametrize("stage,failed,expected", [("w1", False, 0), ("w1", True, 1), ("w4", False, 0), ("core", False, 1)])
 def test_gate_fails_closed_and_redacts_output(monkeypatch, tmp_path, stage, failed, expected):
     path = Path(__file__).resolve().parents[2] / "scripts/check_workable_core.py"
     spec = importlib.util.spec_from_file_location("gate_cli", path)
@@ -159,6 +159,12 @@ def test_w1_artifact_is_explicit_and_runtime_networks_are_scoped():
     artifact = next(s for s in ci["jobs"]["backend"]["steps"]
                     if s.get("name") == "Retain sanitized W1 report")
     assert artifact["with"]["path"].splitlines() == [".local-reports/w1.json", ".local-reports/gate-latest.json"]
+    w4_artifact = next(s for s in ci['jobs']['backend']['steps']
+                       if s.get('name') == 'Retain sanitized W4 import report')
+    assert w4_artifact['with']['path'] == '.local-reports/w4.json'
+    assert w4_artifact['uses'] == artifact['uses']
+    assert w4_artifact['with']['retention-days'] == 14
+    assert w4_artifact['if'] == 'always()'
     compose = yaml.safe_load((root / "compose.w1.yml").read_text())
     assert compose["networks"]["private"]["internal"] is True
     assert "ports" not in compose["services"]["postgres"]

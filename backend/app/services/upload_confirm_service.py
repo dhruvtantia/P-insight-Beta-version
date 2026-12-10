@@ -17,16 +17,11 @@ from app.ingestion.metadata import upload_label
 from app.core.public_errors import FailureReason
 from app.core.config import settings
 from app.ingestion.column_detector import REQUIRED_FIELDS
-from app.ingestion.normalizer import isin_warning, normalize_to_holdings
-from app.ingestion.sector_enrichment import enrich_holdings
+from app.ingestion.sector_enrichment import enrich_holdings as enrich_holdings
 from app.schemas.upload import ConfirmResponse
 from app.services.upload_file_utils import (
     UploadServiceError,
-    load_dataframe_from_upload,
     parse_column_mapping,
-    reject_duplicate_holdings,
-    upload_filename,
-    validate_column_mapping,
 )
 from app.services.upload_v2_service import pre_warm_uploaded_quant_cache
 from app.services.revision_service import lock_current_import
@@ -59,87 +54,28 @@ async def confirm_legacy_upload(
     column_mapping: str,
     background_tasks: BackgroundTasks,
     user_id: Optional[int],
+    source_digest: str | None = None,
+    import_command_id: str | None = None,
+    enrichment_task=None,
 ) -> ConfirmResponse:
-    col_map = _parse_legacy_column_mapping(column_mapping)
-    df = load_dataframe_from_upload(filename, content)
-    if df.empty:
-        raise UploadServiceError(422, "The uploaded file has no data rows.")
-    validate_column_mapping(col_map, list(df.columns))
-
-    holdings, skipped = normalize_to_holdings(df, col_map)
-    if not holdings:
-        raise UploadServiceError(
-            422,
-            (
-                f"No valid rows could be parsed. "
-                f"{len(skipped)} row(s) had invalid values. Correct the source data or column mapping."
-            ),
-        )
-    reject_duplicate_holdings(holdings)
-
-    resolved_filename = upload_filename(filename)
-    portfolio_id, revision_id = _persist_legacy_base_portfolio(
-        holdings, resolved_filename, user_id=user_id, source_content=content,
+    from app.services.import_command_service import execute_import
+    result = await execute_import(
+        filename=filename, content=content, column_mapping=column_mapping,
+        user_id=user_id, source_digest=source_digest, import_command_id=import_command_id,
+        background_tasks=background_tasks, enrichment_task=enrichment_task,
     )
-
-    holdings, enrich_records, enriched_count, enrichment_note = await asyncio.to_thread(
-        enrich_holdings, holdings
-    )
-    _patch_legacy_enrichment(
-        portfolio_id, enrich_records, expected_user_id=user_id,
-        expected_revision_id=revision_id,
-    )
-    holdings = await _fetch_and_persist_prices(
-        portfolio_id, holdings, expected_user_id=user_id,
-        expected_revision_id=revision_id,
-    )
-    _schedule_legacy_background_work(
-        background_tasks, portfolio_id, holdings, expected_user_id=user_id,
-        expected_revision_id=revision_id,
-    )
-
-    rows_fully_enriched = sum(1 for record in enrich_records if record.fully_enriched)
-    rows_partially_enriched = sum(1 for record in enrich_records if record.partially_enriched)
-    rows_sector_unknown = sum(1 for record in enrich_records if record.sector_status == "unknown")
-    rows_no_fundamentals = sum(
-        1 for record in enrich_records if record.fundamentals_status == "unavailable"
-    )
-    enrichment_details = [record.to_dict() for record in enrich_records]
-    isin_count = sum(1 for holding in holdings if isin_warning(holding.ticker))
-
-    logger.info(
-        "Upload confirmed: %d holdings, %d skipped, %d enriched "
-        "(fully=%d, partial=%d, unknown=%d, no_fundamentals=%d), portfolio_id=%s",
-        len(holdings),
-        len(skipped),
-        enriched_count,
-        rows_fully_enriched,
-        rows_partially_enriched,
-        rows_sector_unknown,
-        rows_no_fundamentals,
-        portfolio_id,
-    )
-
+    response = result.response
+    accepted_count = response.rows_valid + response.rows_valid_with_warning
+    isin_count = sum(any('ISIN' in warning for warning in row.warnings) for row in response.warning_rows)
     return ConfirmResponse(
-        success=True,
-        filename=resolved_filename,
-        rows_accepted=len(holdings),
-        rows_rejected=len(skipped),
-        skipped_details=skipped[:10],
-        rows_fully_enriched=rows_fully_enriched,
-        rows_partially_enriched=rows_partially_enriched,
-        rows_sector_unknown=rows_sector_unknown,
-        rows_no_fundamentals=rows_no_fundamentals,
-        enriched_count=enriched_count,
-        enrichment_note=enrichment_note,
-        enrichment_details=enrichment_details,
-        holdings_parsed=len(holdings),
-        message=(
-            f"Successfully imported {len(holdings)} holding(s)."
-            + (f" {len(skipped)} row(s) skipped." if skipped else " All rows imported.")
-            + (f" {isin_count} ISIN identifier(s) imported; price and fundamentals lookup may be unavailable."
-               if isin_count else "")
-        ),
+        success=True, portfolio_id=response.portfolio_id, revision_id=result.revision_id,
+        filename=response.filename, rows_accepted=accepted_count, rows_rejected=response.rows_invalid,
+        skipped_details=[{'row_index': row.row_index, 'raw_ticker': row.raw_ticker,
+                          'error': '; '.join(row.reasons)} for row in response.rejected_rows[:10]],
+        rows_fully_enriched=0, rows_partially_enriched=0, rows_sector_unknown=0,
+        rows_no_fundamentals=0, enriched_count=0, enrichment_note=None, enrichment_details=[],
+        holdings_parsed=accepted_count,
+        message=response.message + (' ISIN identifiers may not resolve to exchange symbols.' if isin_count else ''),
     )
 
 

@@ -1,0 +1,4 @@
+ticker,name,quantity,average_cost,current_price,purchase_date,notes,Asset Class,Currency,Exchange
+NSE:SYNTH,Synthetic fund,0.125,1234.5000,1300,2024-04-15,"Synthetic, multiline
+annotation",ETF,INR,NSE
+BSE:500001,Synthetic equity,3,100,110,2024-04-16,Synthetic only,Equity,INR,BSE

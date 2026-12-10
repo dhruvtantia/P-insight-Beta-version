@@ -21,6 +21,7 @@ from app.core.config import settings
 from app.ingestion.metadata import upload_label, upload_portfolio_name, validate_source_filename
 from app.core.public_errors import FailureReason, public_reason
 from app.services.computation_cache import invalidate_private_computations
+from app.services.import_lock import lock_import_owner
 from app.models.portfolio import Portfolio, Holding
 from app.repositories.portfolio_repository import PortfolioRepository
 from app.schemas.portfolio import HoldingBase
@@ -80,6 +81,7 @@ class PortfolioManagerService:
 
     def activate(self, portfolio_id: int) -> ActivateResponse:
         """Set portfolio_id as active. All others are deactivated."""
+        lock_import_owner(self.db, user_id=self.user_id)
         target = self.get_by_id(portfolio_id)
         if target is None:
             raise ValueError(f"Portfolio {portfolio_id} not found")
@@ -115,12 +117,18 @@ class PortfolioManagerService:
     # ─── Delete ───────────────────────────────────────────────────────────────
 
     def delete(self, portfolio_id: int) -> DeleteResponse:
+        lock_import_owner(self.db, user_id=self.user_id)
         p = self.get_by_id(portfolio_id)
         if p is None:
             return DeleteResponse(
                 success=False, deleted_id=portfolio_id, message="Portfolio not found"
             )
         was_active = p.is_active
+        from app.models.import_command import ImportCommand
+        self.db.query(ImportCommand).filter(
+            ImportCommand.portfolio_id == p.id,
+            ImportCommand.user_id == self.user_id,
+        ).update({ImportCommand.portfolio_id: None, ImportCommand.revision_id: None, ImportCommand.result: {}})
         if p.user_id is not None:
             from app.services.revision_service import RevisionService
 
@@ -155,6 +163,7 @@ class PortfolioManagerService:
         *,
         source_content: bytes | None = None,
         idempotency_key: str | None = None,
+        commit: bool = True,
     ) -> Portfolio:
         """
         Persist a confirmed upload as a Portfolio + holdings in the DB.
@@ -235,13 +244,16 @@ class PortfolioManagerService:
                 portfolio_id=p.id, filename=filename, content=source_content,
                 holdings=holdings, idempotency_key=idempotency_key,
             )
-        self.db.commit()
-        invalidate_private_computations()
-        self.db.refresh(p)
+        if commit:
+            self.db.commit()
+            invalidate_private_computations()
+            self.db.refresh(p)
+        else:
+            self.db.flush()
 
         logger.info(
-            "Saved uploaded portfolio '%s' (id=%s) with %d holdings",
-            p.name, p.id, len(db_holdings),
+            "Saved uploaded portfolio id=%s with %d holdings",
+            p.id, len(db_holdings),
         )
         return p
 
@@ -257,6 +269,8 @@ class PortfolioManagerService:
         source_media_type: str | None = None,
         expected_revision_id: int | None = None,
         check_expected_revision: bool = False,
+        idempotency_key: str | None = None,
+        commit: bool = True,
     ) -> tuple[Portfolio, Optional[int], Optional[int]]:
         """
         Replace an existing uploaded portfolio's holdings with new data.
@@ -369,22 +383,21 @@ class PortfolioManagerService:
             revision_service.accept_upload(
                 portfolio_id=p.id, filename=filename, content=source_content,
                 holdings=holdings, media_type=source_media_type,
+                idempotency_key=idempotency_key,
             )
-        self.db.commit()
-        invalidate_private_computations()
-        self.db.refresh(p)
-
-        # 4. Post-refresh snapshot
-        post_snap_id: Optional[int] = None
-        try:
-            post_snap = snap_svc.capture(p.id, label=upload_label("Post-refresh (", filename, ")", limit=200))
-            post_snap_id = post_snap.id
-        except Exception as exc:
-            logger.warning("Could not create post-refresh snapshot: %s", exc)
+        self.db.flush()
+        # Both snapshots, accepted revision, holdings and source share the same
+        # transaction; a failed post-snapshot cannot leave partial acceptance.
+        post_snap = snap_svc.capture(p.id, label=upload_label("Post-refresh (", filename, ")", limit=200), commit=False)
+        post_snap_id = post_snap.id
+        if commit:
+            self.db.commit()
+            invalidate_private_computations()
+            self.db.refresh(p)
 
         logger.info(
-            "Refreshed portfolio '%s' (id=%s): %d holdings from '%s'",
-            p.name, p.id, len(new_holdings), filename,
+            "Refreshed portfolio id=%s: %d holdings",
+            p.id, len(new_holdings),
         )
         return p, pre_snap_id, post_snap_id
 
@@ -495,6 +508,7 @@ class PortfolioManagerService:
             source=p.source,
             data_classification=p.data_classification,
             is_active=p.is_active,
+            active_revision_id=p.active_revision_id,
             description=p.description,
             upload_filename=p.upload_filename,
             num_holdings=num_holdings,

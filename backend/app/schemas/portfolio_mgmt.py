@@ -23,6 +23,7 @@ class PortfolioMeta(BaseModel):
     source:          str           # "mock" | "uploaded" | "manual" | "broker"
     data_classification: Literal["synthetic", "user_supplied", "broker_reported", "unknown"]
     is_active:       bool
+    active_revision_id: Optional[int] = None
     description:     Optional[str]      = None
     upload_filename: Optional[str]      = None
     num_holdings:    int                = 0

@@ -28,15 +28,18 @@ interface ColumnMapperProps {
 
 const FIELD_META: Record<string, { label: string; required: boolean; description: string }> = {
   ticker:        { label: 'Ticker / Symbol',   required: true,  description: 'Stock symbol or NSE/BSE code' },
-  name:          { label: 'Company Name',       required: true,  description: 'Full company or security name' },
-  quantity:      { label: 'Quantity',           required: true,  description: 'Number of shares held' },
-  average_cost:  { label: 'Average Cost',       required: true,  description: 'Average purchase price per share' },
+  name:          { label: 'Company Name',       required: false, description: 'Optional; defaults to the ticker' },
+  quantity:      { label: 'Quantity',           required: true,  description: 'Shares or units; up to 6 decimal places' },
+  average_cost:  { label: 'Average Cost',       required: true,  description: 'INR per share or unit; up to 4 decimal places' },
   current_price: { label: 'Current Price',      required: false, description: 'Optional: latest market price' },
   asset_class:   { label: 'Asset Class', required: false, description: 'Equity or ETF; blank/absent declarations default to Equity' },
   sector:        { label: 'Sector / Industry',  required: false, description: 'Optional: sector classification' },
+  industry:      { label: 'Industry', required: false, description: 'Optional: industry classification' },
+  purchase_date: { label: 'Purchase Date', required: false, description: 'Optional: unambiguous calendar date; YYYY-MM-DD recommended' },
+  notes:         { label: 'Notes', required: false, description: 'Optional: annotations up to 2,000 characters' },
 }
 
-const FIELD_ORDER = ['ticker', 'name', 'quantity', 'average_cost', 'current_price', 'asset_class', 'sector']
+const FIELD_ORDER = ['ticker', 'name', 'quantity', 'average_cost', 'current_price', 'asset_class', 'sector', 'industry', 'purchase_date', 'notes']
 
 export function ColumnMapper({ columnNames, mapping, ambiguous, onChange }: ColumnMapperProps) {
   const claimedByOthers = (fieldKey: string) =>

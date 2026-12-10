@@ -45,7 +45,7 @@ def test_row_diagnostics_do_not_echo_long_source_values(caplog):
 
 
 def test_warning_for_extreme_finite_quantity_stays_short():
-    row = pd.Series({"ticker": "TEST", "quantity": "1e20", "average_cost": "100"})
+    row = pd.Series({"ticker": "TEST", "quantity": "1e12", "average_cost": "100"})
     result = classify_import_row(row, {field: field for field in row.index})
     assert result.holding is not None
     assert result.warnings and all(len(warning) <= 256 for warning in result.warnings)

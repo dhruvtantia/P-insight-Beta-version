@@ -1,9 +1,11 @@
 """Declared Equity/ETF import policy; no instrument/provider inference."""
 import re
 
-_HEADERS = {'asset_class', 'asset_type', 'security_type', 'instrument_type'}
+_HEADERS = {'asset_class', 'asset_type', 'security_type', 'instrument_type',
+            'security_class', 'instrument_class', 'fund_category'}
 _CLASSES = {'equity': 'Equity', 'equities': 'Equity', 'stock': 'Equity', 'stocks': 'Equity',
-            'etf': 'ETF', 'exchange traded fund': 'ETF'}
+            'eq': 'Equity', 'equity share': 'Equity', 'equity shares': 'Equity',
+            'etf': 'ETF', 'exchange traded fund': 'ETF', 'exchange traded funds': 'ETF'}
 
 
 def is_asset_class_column(column: str) -> bool:

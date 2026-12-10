@@ -30,6 +30,7 @@ import {
 import { UploadDropzone } from '@/components/upload/UploadDropzone'
 import { ColumnMapper, type ColumnMappingState } from '@/components/upload/ColumnMapper'
 import { PortfolioPreviewTable } from '@/components/upload/PortfolioPreviewTable'
+import { ImportRetryNotice } from '@/components/upload/ImportRetryNotice'
 import { useDataModeStore } from '@/store/dataModeStore'
 import { cn } from '@/lib/utils'
 import { uploadApi } from '@/services/api'
@@ -564,11 +565,15 @@ export default function UploadPage() {
   const [pollingTimedOut, setPollingTimedOut] = useState(false)
   const [errorMsg,        setErrorMsg]       = useState<string | null>(null)
   const [loading,         setLoading]        = useState(false)
+  const [confirmFailed,   setConfirmFailed]  = useState(false)
 
   // ── Step 1: file selected → call /parse ─────────────────────────────────────
 
   const handleFile = useCallback(async (f: File) => {
     setFile(f)
+    setParseResult(null)
+    setMapping({})
+    setConfirmFailed(false)
     setErrorMsg(null)
     setLoading(true)
 
@@ -610,10 +615,11 @@ export default function UploadPage() {
   }, [file, mapping])
 
   // ── Step 3 → 4: confirm import (V2 fast path) ───────────────────────────────
-  // Calls /upload/v2/confirm — returns in < 2 s; enrichment runs in background.
+  // Keep the reviewed file, mapping, digest and command ID for safe retries.
 
   const handleConfirm = useCallback(async () => {
     if (!file || !parseResult) return
+    setConfirmFailed(false)
     setLoading(true)
     setStep('importing')
 
@@ -629,6 +635,7 @@ export default function UploadPage() {
       setStep('done')
     } catch (e) {
       setErrorMsg(e instanceof Error ? e.message : 'Import failed')
+      setConfirmFailed(true)
       setStep('error')
     } finally {
       setLoading(false)
@@ -639,6 +646,7 @@ export default function UploadPage() {
 
   const handleReset = useCallback(() => {
     setStep('drop')
+    setConfirmFailed(false)
     setFile(null)
     setParseResult(null)
     setMapping({})
@@ -653,7 +661,7 @@ export default function UploadPage() {
   // ── Poll enrichment status after V2 import ─────────────────────────────────
 
   useEffect(() => {
-    if (step !== 'done' || !v2Result?.portfolio_id) return
+    if (step !== 'done' || !v2Result?.portfolio_id || !v2Result.enrichment_started) return
 
     let cancelled = false
     let timer: ReturnType<typeof setTimeout> | null = null
@@ -695,7 +703,7 @@ export default function UploadPage() {
       cancelled = true
       if (timer) clearTimeout(timer)
     }
-  }, [step, v2Result?.portfolio_id])
+  }, [step, v2Result?.portfolio_id, v2Result?.enrichment_started])
 
   // ── Required fields check ───────────────────────────────────────────────────
   // name / sector / current_price are optional — enrichment fills them post-import
@@ -716,7 +724,7 @@ export default function UploadPage() {
           Import your holdings from a broker CSV or Excel export. Columns are
           auto-detected. Only <strong>ticker</strong>, <strong>quantity</strong>,
           and <strong>average cost</strong> are required — sector and company
-          name are filled automatically.
+          name are optional. Missing names use the ticker; enrichment may remain unavailable.
         </p>
       </div>
 
@@ -724,7 +732,7 @@ export default function UploadPage() {
         <StepIndicator current={step} />
 
         {/* ── STEP: drop ──────────────────────────────────────────────────── */}
-        {(step === 'drop' || step === 'error') && (
+        {(step === 'drop' || (step === 'error' && !confirmFailed)) && (
           <>
             <UploadDropzone
               onFile={handleFile}
@@ -758,6 +766,11 @@ export default function UploadPage() {
           </>
         )}
 
+        {step === 'error' && confirmFailed && (
+          <ImportRetryNotice message={errorMsg ?? 'Import response unavailable'}
+            onRetry={handleConfirm} onReset={handleReset} disabled={loading} />
+        )}
+
         {/* ── STEP: mapping ────────────────────────────────────────────────── */}
         {step === 'mapping' && parseResult && (
           <>
@@ -768,7 +781,7 @@ export default function UploadPage() {
                 <p className="mt-0.5">
                   Review the mapping below. Required fields must be mapped;
                   optional fields (sector, company name, current price) can be
-                  left unmapped — they will be filled automatically after import.
+                  left unmapped. Missing enrichment can remain unavailable.
                 </p>
               </div>
             </div>
@@ -975,11 +988,11 @@ export default function UploadPage() {
               )}
             </div>
 
-            <V2EnrichmentStatusPanel
+            {v2Result.enrichment_started ? <V2EnrichmentStatusPanel
               status={v2Status}
               pollingError={pollingError}
               pollingTimedOut={pollingTimedOut}
-            />
+            /> : <p className="text-sm text-slate-500">Enrichment has not been started. Your imported holdings are available.</p>}
 
             {/* Warnings detail */}
             {v2Result.warning_rows.length > 0 && (

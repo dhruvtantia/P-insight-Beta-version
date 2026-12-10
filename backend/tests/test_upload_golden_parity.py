@@ -152,8 +152,7 @@ def test_invalid_optional_price_cannot_be_confirmed(client):
     for path in ("/api/v1/upload/v2/confirm", "/api/v1/upload/confirm"):
         confirm = client.post(path, files=files, data=data)
         assert confirm.status_code == 422
-        if path.endswith("/upload/confirm"):
-            assert "invalid values" in confirm.json()["detail"]
+        assert confirm.json()["detail"] == 'No valid rows could be parsed.'
     with SessionLocal() as db:
         assert db.query(Portfolio).count() == before
 

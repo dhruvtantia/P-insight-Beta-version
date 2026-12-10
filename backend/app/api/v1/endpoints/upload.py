@@ -81,6 +81,8 @@ async def confirm_upload(
     user_id: CurrentUserId,
     file: UploadFile = File(...),
     column_mapping: str = Form(..., description="JSON object: canonical_field → original_column_name"),
+    source_digest: str | None = Form(None),
+    import_command_id: str | None = Form(None),
 ) -> ConfirmResponse:
     """
     Step 2 of the upload wizard.
@@ -99,6 +101,9 @@ async def confirm_upload(
             column_mapping=column_mapping,
             background_tasks=background_tasks,
             user_id=user_id,
+            source_digest=source_digest,
+            import_command_id=import_command_id,
+            enrichment_task=run_background_enrichment,
         )
     except UploadServiceError as exc:
         _raise_upload_error(exc)

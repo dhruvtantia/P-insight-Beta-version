@@ -37,7 +37,7 @@ def archive_file(kind=None, *, compression=ZIP_DEFLATED):
                 target.writestr(name, source.read(name))
         # Even parts ignored by openpyxl must pass archive preflight.
         target.writestr('customXml/', b'')
-        target.writestr(extra_name, b'synthetic ignored part', compress_type=(
+        target.writestr(extra_name, b'<synthetic>ignored part</synthetic>', compress_type=(
             ZIP_BZIP2 if kind == 'compression' else ZIP_DEFLATED if kind == 'deflate-crc' else ZIP_STORED
         ))
     content = bytearray(output.getvalue())

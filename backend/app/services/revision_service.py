@@ -310,7 +310,11 @@ class RevisionService:
         ))
         if previous is not None:
             source = self.db.get(SourceObject, previous.source_object_id)
-            if previous.portfolio_id != portfolio_id or source.sha256_digest != source_digest:
+            rows = self.holdings(portfolio_id=previous.portfolio_id, revision_id=previous.id)
+            if (previous.portfolio_id != portfolio_id or source is None
+                    or source.sha256_digest != source_digest
+                    or [row.payload for row in rows] != [holding.model_dump(mode='json') for holding in holdings]
+                    or portfolio.active_revision_id != previous.id):
                 raise RevisionConflict("Idempotency key already used for another source")
             return previous
 

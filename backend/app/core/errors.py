@@ -3,7 +3,8 @@
 import logging
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.exception_handlers import http_exception_handler
+from fastapi.exception_handlers import http_exception_handler, request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -15,6 +16,19 @@ class PublicServiceError(HTTPException):
 
 
 def install_error_handlers(app: FastAPI) -> None:
+    @app.exception_handler(RequestValidationError)
+    async def safe_upload_validation(request: Request, exc: RequestValidationError):
+        from app.core.upload_boundary import is_upload_request
+        if not is_upload_request(request.scope):
+            return await request_validation_exception_handler(request, exc)
+        allowed = {'body', 'path', 'file', 'column_mapping', 'source_digest',
+                   'import_command_id', 'expected_revision_id', 'portfolio_id'}
+        return JSONResponse(status_code=422, content={'detail': [
+            {'loc': [part if part in allowed else 'field' for part in error['loc']],
+             'msg': 'Invalid upload request field.', 'type': 'value_error'}
+            for error in exc.errors()[:20]
+        ]})
+
     @app.exception_handler(StarletteHTTPException)
     async def safe_http_error(request: Request, exc: StarletteHTTPException):
         if exc.status_code < 500 or isinstance(exc, PublicServiceError):

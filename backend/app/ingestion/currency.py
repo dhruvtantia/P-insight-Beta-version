@@ -14,14 +14,23 @@ _CURRENCY_LABEL = re.compile(
     re.IGNORECASE,
 )
 _ERROR = 'unsupported currency declaration; only INR imports are supported'
+_PRICE_HEADER_WORDS = {'INR', 'NSE', 'BSE', 'AVG', 'BUY', 'PER', 'LTP', 'CMP',
+                       'MKT', 'WAP', 'NAV', 'RAW', 'CSV', 'XLS', 'API'}
 
 
 def is_currency_column(column: str) -> bool:
-    name = re.sub(r'[\s_-]+', '_', column.strip().lower())
+    base = re.split(r'[([]', column, maxsplit=1)[0]
+    name = re.sub(r'[\s_./-]+', '_', base.strip().lower())
     return name in _CURRENCY_COLUMNS
 
 
 def _header_supports_inr(header: str) -> bool:
+    words = re.sub(r'([a-z])([A-Z])', r'\1 \2', header)
+    words = re.sub(r'([A-Z]+)([A-Z][a-z])', r'\1 \2', words)
+    if any(word.upper() not in _PRICE_HEADER_WORDS for word in re.findall(
+        r'(?<![A-Za-z])[A-Za-z]{3}(?![A-Za-z])', words,
+    )):
+        return False  # Unknown currency-like qualifiers must not become INR.
     opening = None
     for char in header:
         if unicodedata.category(char) == 'Sc' and char != '₹':

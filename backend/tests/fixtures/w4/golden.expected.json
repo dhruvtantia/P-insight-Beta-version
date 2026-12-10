@@ -1,0 +1,24 @@
+[
+  {
+    "ticker": "SYNTH",
+    "name": "Synthetic fund",
+    "quantity": 0.125,
+    "average_cost": 1234.5,
+    "current_price": 1300,
+    "purchase_date": "2024-04-15",
+    "notes": "Synthetic, multiline\nannotation",
+    "asset_class": "ETF",
+    "currency": "INR"
+  },
+  {
+    "ticker": "500001.BO",
+    "name": "Synthetic equity",
+    "quantity": 3,
+    "average_cost": 100,
+    "current_price": 110,
+    "purchase_date": "2024-04-16",
+    "notes": "Synthetic only",
+    "asset_class": "Equity",
+    "currency": "INR"
+  }
+]

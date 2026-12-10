@@ -1,9 +1,10 @@
 """Upload metadata bounds; source names are preserved, display labels are bounded."""
+from app.ingestion.text import unsupported_character
 
 
 def validate_source_filename(filename: str) -> None:
     if (not filename or len(filename) > 255
-            or any(ord(char) < 32 or ord(char) == 127 or char in '/\\' for char in filename)):
+            or any(ord(char) < 32 or unsupported_character(char) or char in '/\\' for char in filename)):
         raise ValueError('Invalid upload filename metadata.')
 
 

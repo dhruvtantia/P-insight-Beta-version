@@ -3,6 +3,7 @@
 import argparse
 from datetime import datetime, timezone
 import json
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -12,14 +13,16 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--stage", choices=["w1", "core"], default="core")
+    parser.add_argument("--stage", choices=["w1", "w4", "core"], default="core")
     args = parser.parse_args()
     now = datetime.now(timezone.utc)
     report = {"started": now.isoformat(), "stage": args.stage, "passed": False, "checks": []}
     commands = [
         ("backend-lint", [sys.executable, "-m", "ruff", "check", "app", "tests", "scripts", "../scripts"], ROOT / "backend"),
         ("backend-tests", [sys.executable, "-m", "pytest", "tests", "-q"], ROOT / "backend"),
-        ("runtime", [sys.executable, "scripts/local_runtime.py", "check"], ROOT),
+        ("runtime" if args.stage != 'w4' else 'W0-W4 import acceptance',
+         [sys.executable, "scripts/local_runtime.py", "check"] if args.stage != 'w4'
+         else [sys.executable, "scripts/check_w4_import.py"], ROOT),
     ]
     try:
         report["commit"] = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
@@ -27,14 +30,20 @@ def main():
         for name, command, cwd in commands:
             # Raw test output may include private paths or failure inputs. Persist status only.
             result = subprocess.run(command, cwd=cwd, capture_output=True, timeout=900)
-            report["checks"].append({"name": name, "exit_code": result.returncode})
+            check = {"name": name, "exit_code": result.returncode}
+            if name == 'backend-tests':
+                output = result.stdout.decode(errors='replace') if isinstance(result.stdout, bytes) else result.stdout
+                check['counts'] = {label: int(count) for count, label in re.findall(
+                    r'(\d+) (passed|failed|skipped|warnings?)\b', output or '',
+                )}
+            report["checks"].append(check)
             print(f"{name}: {'PASS' if result.returncode == 0 else 'FAIL'}", flush=True)
             if result.returncode:
                 break
         else:
-            report["passed"] = args.stage == "w1"
+            report["passed"] = args.stage in {"w1", "w4"}
             if args.stage == "core":
-                report["blocked"] = "W2-W9 browser, ownership and durable-job acceptance not implemented"
+                report["blocked"] = "W5-W9 durable jobs, providers, read model and browser/release acceptance remain open"
     except (OSError, subprocess.SubprocessError):
         report["blocked"] = "Required tool failed or timed out; run the documented check separately"
     finally:

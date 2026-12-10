@@ -12,15 +12,16 @@ from app.ingestion.normalizer import classify_import_row, missing_optional_colum
 from app.schemas.upload import ParseResponse
 from app.schemas.upload_v2 import RejectedRow, WarningRow
 from app.services.upload_file_utils import (
-    UploadServiceError, compute_source_digest, load_dataframe_from_upload, parse_column_mapping,
+    UploadServiceError, compute_source_digest, parse_column_mapping,
     reject_duplicate_holdings, validate_column_mapping,
 )
+from app.services.upload_parser import load_dataframe_isolated
 
 
 async def parse_upload_file(
     filename: str | None, content: bytes, column_mapping: str | None = None,
 ) -> ParseResponse:
-    df = load_dataframe_from_upload(filename, content)
+    df = await load_dataframe_isolated(filename, content)
     if df.empty or len(df.columns) == 0:
         raise UploadServiceError(422, "The uploaded file is empty.")
 

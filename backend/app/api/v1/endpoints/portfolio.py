@@ -5,14 +5,13 @@ Handles portfolio data retrieval and file uploads.
 All routes use the data provider pattern via dependency injection.
 """
 
-from fastapi import APIRouter, Depends, UploadFile, File, HTTPException
+from fastapi import APIRouter, Depends, UploadFile, File, Form
 
-from app.core.public_errors import FailureReason
 from app.core.dependencies import DbSession, DataProvider, CurrentUserId
 from app.services.portfolio_service import PortfolioService
 from app.services.feature_registry import feature_dependency
 from app.services.upload_file_utils import (
-    UploadServiceError, load_dataframe_from_upload, read_bounded_upload, reject_duplicate_holdings,
+    UploadServiceError, read_bounded_upload,
 )
 from app.schemas.portfolio import (
     PortfolioSummary,
@@ -90,7 +89,11 @@ async def get_sector_allocation(db: DbSession, provider: DataProvider, user_id: 
         Depends(feature_dependency("upload_import")),
     ],
 )
-async def upload_portfolio(db: DbSession, user_id: CurrentUserId, file: UploadFile = File(...)):
+async def upload_portfolio(
+    db: DbSession, user_id: CurrentUserId, file: UploadFile = File(...),
+    column_mapping: str | None = Form(None), source_digest: str | None = Form(None),
+    import_command_id: str | None = Form(None),
+):
     """
     Upload an Excel (.xlsx) or CSV (.csv) portfolio file.
 
@@ -99,33 +102,19 @@ async def upload_portfolio(db: DbSession, user_id: CurrentUserId, file: UploadFi
 
     After upload, switch Data Mode to 'uploaded' to use this data.
     """
+    from app.services.import_command_service import execute_import
+    from app.core.errors import PublicServiceError
     try:
-        content = await read_bounded_upload(file)
-        df = load_dataframe_from_upload(file.filename, content)
-        if df.empty:
-            raise UploadServiceError(422, "The uploaded file is empty.")
-        from app.ingestion.column_detector import detect_columns
-        from app.ingestion.normalizer import normalize_to_holdings
-
-        mapping = detect_columns(list(df.columns)).mapping
-        holdings, _skipped = normalize_to_holdings(df, mapping)
-        if not holdings:
-            raise UploadServiceError(422, "No valid rows could be parsed.")
-        reject_duplicate_holdings(holdings)
-    except UploadServiceError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from None
-
-    try:
-        from app.services.portfolio_manager import PortfolioManagerService
-        PortfolioManagerService(db, user_id=user_id).save_uploaded_portfolio(
-            holdings, filename=file.filename or "upload", source_content=content,
+        result = await execute_import(
+            filename=file.filename, content=await read_bounded_upload(file),
+            column_mapping=column_mapping, user_id=user_id, source_digest=source_digest,
+            import_command_id=import_command_id,
         )
-    except Exception:
-        raise HTTPException(status_code=500, detail=FailureReason.SAVE_FAILED.value) from None
-
+    except UploadServiceError as error:
+        raise PublicServiceError(status_code=error.status_code, detail=error.detail) from None
+    response = result.response
+    accepted = response.rows_valid + response.rows_valid_with_warning
     return UploadResponse(
-        success=True,
-        filename=file.filename,
-        holdings_parsed=len(holdings),
-        message=f"Successfully parsed {len(holdings)} holdings. Switch to 'Uploaded' mode to view.",
+        success=True, filename=response.filename, holdings_parsed=accepted,
+        message=f"Successfully parsed {accepted} holdings. Switch to 'Uploaded' mode to view.",
     )

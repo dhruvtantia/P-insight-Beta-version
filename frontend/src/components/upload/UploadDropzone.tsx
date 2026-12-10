@@ -114,6 +114,11 @@ export function UploadDropzone({ onFile, disabled = false, error = null }: Uploa
             {' '}· CSV or single-sheet Excel (.xlsx)
           </p>
           <p className="mt-2 text-[11px] text-slate-300">Max 10 MiB</p>
+          <p className="mt-2 max-w-lg text-xs text-slate-500">
+            INR equities and ETFs only. Use a plain values table without formulas,
+            merged cells or conditional formatting. Quantities support 6 decimal
+            places and unit prices 4; extra precision is rejected without rounding.
+          </p>
         </div>
 
         {/* Drag overlay icon */}

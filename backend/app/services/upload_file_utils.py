@@ -11,8 +11,8 @@ import csv
 import json
 from hashlib import sha256
 import re
-import tempfile
 from io import BytesIO, StringIO
+from decimal import Decimal
 from pathlib import Path
 from zipfile import BadZipFile, ZIP_DEFLATED, ZIP_STORED, ZipFile
 
@@ -24,23 +24,20 @@ from pydantic import TypeAdapter
 from app.core.config import settings
 from app.core.public_errors import FailureReason
 from app.ingestion.column_detector import OPTIONAL_FIELDS, REQUIRED_FIELDS
+from app.ingestion.currency import is_currency_column
+from app.ingestion.asset_class import is_asset_class_column
+from app.ingestion.identifiers import is_exchange_column
+from app.ingestion.units import is_unit_column
 from app.ingestion.normalizer import read_file_as_dataframe
 from app.ingestion.excel_formats import supported_excel_format
 from app.ingestion.metadata import validate_source_filename
+from app.ingestion.errors import UploadServiceError as UploadServiceError
+from app.ingestion.xlsx_xml import WorkbookXMLBudget, WorkbookXMLInspector
 from app.schemas.portfolio import HoldingBase
 
 ALLOWED_EXTENSIONS = {".csv", ".xlsx"}
 _COLUMN_MAPPING = TypeAdapter(dict[str, str | None])
 _SOURCE_DIGEST = re.compile(r"[0-9a-f]{64}\Z")
-
-
-class UploadServiceError(Exception):
-    """Typed service error that endpoints convert into HTTPException."""
-
-    def __init__(self, status_code: int, detail: str):
-        super().__init__(detail)
-        self.status_code = status_code
-        self.detail = detail
 
 
 _MAX_MAPPING_BYTES = 32 * 1024
@@ -93,6 +90,12 @@ def validate_column_mapping(mapping: dict[str, str | None], columns: list[str]) 
         )
 
     selected_columns = [name for name in mapping.values() if name is not None]
+    for field, name in mapping.items():
+        if name is not None and (
+            is_currency_column(name) or is_exchange_column(name) or is_unit_column(name)
+            or (is_asset_class_column(name) and field != 'asset_class')
+        ):
+            raise UploadServiceError(422, 'Declaration metadata cannot be mapped to a different holding field.')
     if len(selected_columns) != len(set(selected_columns)):
         raise UploadServiceError(422, "A file column cannot be mapped to more than one field.")
 
@@ -180,7 +183,7 @@ def _validate_header_names(values: list[object]) -> None:
 
 def _check_csv_size(content: bytes) -> None:
     try:
-        reader = csv.reader(StringIO(content.decode("utf-8-sig"), newline=""), strict=True)
+        reader = csv.reader(StringIO(content.decode(settings.UPLOAD_CSV_ENCODING), newline=""), strict=True)
         header_seen = False
         columns = 0
         header: list[str] = []
@@ -199,12 +202,18 @@ def _check_csv_size(content: bytes) -> None:
                 inconsistent_width |= bool(row) and len(row) != columns
             cells += len(row)
             _check_table_size(rows, max(columns, len(row)), cells)
+            if any(len(cell) > settings.UPLOAD_MAX_CELL_CHARACTERS for cell in row):
+                raise UploadServiceError(413, 'Upload exceeds the cell-text length limit.')
         _validate_header_names(header)
         if contains_nul:
             raise UploadServiceError(422, "Upload contains unsupported NUL characters.")
         if inconsistent_width:
             raise UploadServiceError(422, "CSV rows must have the same number of cells as the header.")
-    except (UnicodeDecodeError, csv.Error) as exc:
+    except csv.Error as exc:
+        if str(exc).startswith('field larger than field limit'):
+            raise UploadServiceError(413, 'Upload exceeds the cell-text length limit.') from None
+        raise UploadServiceError(422, FailureReason.FILE_READ.value) from exc
+    except UnicodeDecodeError as exc:
         raise UploadServiceError(422, FailureReason.FILE_READ.value) from exc
 
 
@@ -217,7 +226,7 @@ def _reject_xlsx_formulas(cells) -> None:
             )
 
 
-def _check_xlsx_archive(content: bytes) -> None:
+def _check_xlsx_archive(content: bytes) -> dict[str, str]:
     """Validate every ZIP member, including parts ignored by the workbook reader."""
     try:
         with ZipFile(BytesIO(content)) as archive:
@@ -227,6 +236,7 @@ def _check_xlsx_archive(content: bytes) -> None:
             if sum(member.file_size for member in members) > settings.UPLOAD_MAX_EXPANDED_BYTES:
                 raise UploadServiceError(413, "Upload exceeds the expanded workbook limit.")
             names: set[str] = set()
+            budget = WorkbookXMLBudget()
             for member in members:
                 name = member.filename
                 parts = name.removesuffix('/').split('/')
@@ -238,6 +248,8 @@ def _check_xlsx_archive(content: bytes) -> None:
                     or member.flag_bits & (0x1 | 0x40)
                     or member.compress_type not in (ZIP_STORED, ZIP_DEFLATED)
                     or (member.is_dir() and member.file_size != 0)
+                    or name.lower().startswith(('xl/externallinks/', 'xl/macrosheets/'))
+                    or name.lower().endswith('vbaproject.bin')
                 ):
                     raise BadZipFile('Unsupported workbook archive metadata')
                 names.add(name)
@@ -247,6 +259,10 @@ def _check_xlsx_archive(content: bytes) -> None:
                 # Read by ZipInfo, never by an ambiguous name, without extracting
                 # files or retaining expanded payloads. EOF verifies each CRC.
                 with archive.open(member) as stream:
+                    inspector = (
+                        WorkbookXMLInspector(member.filename, budget, _check_table_size)
+                        if member.filename.lower().endswith(('.xml', '.rels')) else None
+                    )
                     member_bytes = 0
                     while chunk := stream.read(min(
                         64 * 1024, settings.UPLOAD_MAX_EXPANDED_BYTES - expanded + 1,
@@ -255,8 +271,13 @@ def _check_xlsx_archive(content: bytes) -> None:
                         member_bytes += len(chunk)
                         if expanded > settings.UPLOAD_MAX_EXPANDED_BYTES:
                             raise UploadServiceError(413, "Upload exceeds the expanded workbook limit.")
+                        if inspector:
+                            inspector.feed(chunk)
                     if member_bytes != member.file_size:
                         raise BadZipFile('Invalid workbook member size')
+                    if inspector:
+                        inspector.feed(b'', final=True)
+            return budget.numbers
     except UploadServiceError:
         raise
     except Exception as exc:
@@ -264,13 +285,13 @@ def _check_xlsx_archive(content: bytes) -> None:
 
 
 def _check_xlsx_size(content: bytes) -> None:
-    _check_xlsx_archive(content)
+    raw_numbers = _check_xlsx_archive(content)
     try:
         workbook = load_workbook(BytesIO(content), read_only=True, data_only=False)
     except Exception as exc:
         raise UploadServiceError(422, FailureReason.FILE_READ.value) from exc
     try:
-        if len(workbook.sheetnames) != 1 or len(workbook.worksheets) != 1:
+        if len(workbook.sheetnames) != settings.UPLOAD_MAX_WORKSHEETS or len(workbook.worksheets) != settings.UPLOAD_MAX_WORKSHEETS:
             raise UploadServiceError(422, "Upload one worksheet at a time.")
         sheet = workbook.worksheets[0]
         sheet_rows = sheet.max_row
@@ -297,6 +318,13 @@ def _check_xlsx_size(content: bytes) -> None:
             if observed_columns > header_width:
                 raise UploadServiceError(422, "Every populated worksheet column must have a header.")
             for cell in cells:
+                raw_number = raw_numbers.get(cell.coordinate) if cell.value is not None else None
+                if cell.value is not None and cell.is_date and raw_number is not None:
+                    serial = Decimal(raw_number)
+                    if serial != serial.to_integral_value() or serial == 60:
+                        raise UploadServiceError(422, f'Invalid native Excel calendar date at {cell.coordinate}. Use YYYY-MM-DD text.')
+                if isinstance(cell.value, str) and len(cell.value) > settings.UPLOAD_MAX_CELL_CHARACTERS:
+                    raise UploadServiceError(413, 'Upload exceeds the cell-text length limit.')
                 if cell.value is not None and not supported_excel_format(cell.number_format):
                     raise UploadServiceError(
                         422, f"Unsupported Excel cell format at {cell.coordinate}. "
@@ -322,16 +350,11 @@ def load_dataframe_from_upload(filename: str | None, content: bytes) -> pd.DataF
     else:
         _check_xlsx_size(content)
 
-    tmp = tempfile.NamedTemporaryFile(delete=False, suffix=suffix)
-    try:
-        tmp.write(content)
-        tmp.flush()
-        tmp_path = Path(tmp.name)
-    finally:
-        tmp.close()
+    source = BytesIO(content)
+    source.name = 'source' + suffix
 
     try:
-        dataframe = read_file_as_dataframe(tmp_path)
+        dataframe = read_file_as_dataframe(source)
         rows, columns = dataframe.shape
         _check_table_size(rows, columns, (rows + 1) * columns)
         _validate_header_names(list(dataframe.columns))
@@ -341,4 +364,4 @@ def load_dataframe_from_upload(filename: str | None, content: bytes) -> pd.DataF
     except Exception as exc:
         raise UploadServiceError(422, FailureReason.FILE_READ.value) from exc
     finally:
-        tmp_path.unlink(missing_ok=True)
+        source.close()

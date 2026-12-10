@@ -11,8 +11,7 @@
  *      → auto-creates pre- and post-refresh snapshots
  *      → replaces holdings in place
  *
- * Architecture-ready for broker sync: swap step 1 for a broker auth flow
- * and step 4 for `portfolioMgmtApi.refresh(id, brokerData, mapping)`.
+ * Broker adapters have a separate backend contract; this panel imports files.
  */
 
 'use client'
@@ -25,6 +24,8 @@ import {
 import { UploadDropzone }                     from '@/components/upload/UploadDropzone'
 import { ColumnMapper, type ColumnMappingState } from '@/components/upload/ColumnMapper'
 import { PortfolioPreviewTable }              from '@/components/upload/PortfolioPreviewTable'
+import { ImportRetryNotice } from '@/components/upload/ImportRetryNotice'
+import type { ApiParseResponse } from '@/generated/api-contracts'
 import { portfolioMgmtApi, uploadApi }       from '@/services/api'
 import { cn }                                from '@/lib/utils'
 import type { PortfolioMeta } from '@/types'
@@ -33,14 +34,7 @@ import type { PortfolioMeta } from '@/types'
 
 type Step = 'drop' | 'mapping' | 'preview' | 'refreshing' | 'done' | 'error'
 
-interface ParseResult {
-  column_names:     string[]
-  detected_mapping: ColumnMappingState
-  ambiguous_fields: string[]
-  high_confidence:  boolean
-  preview_rows:     Array<Record<string, unknown>>
-  row_count:        number
-}
+type ParseResult = ApiParseResponse
 
 // ─── Step indicator ────────────────────────────────────────────────────────────
 
@@ -90,7 +84,7 @@ export interface PortfolioRefreshPanelProps {
   className?:  string
 }
 
-const REQUIRED = ['ticker', 'name', 'quantity', 'average_cost']
+const REQUIRED = ['ticker', 'quantity', 'average_cost']
 
 export function PortfolioRefreshPanel({
   portfolio,
@@ -105,10 +99,16 @@ export function PortfolioRefreshPanel({
   const [doneMsg,      setDoneMsg]      = useState<string>('')
   const [errorMsg,     setErrorMsg]     = useState<string | null>(null)
   const [loading,      setLoading]      = useState(false)
+  const [confirmFailed, setConfirmFailed] = useState(false)
+  const [expectedRevision, setExpectedRevision] = useState<number | undefined>()
 
   // Step 1 → parse
   const handleFile = useCallback(async (f: File) => {
     setFile(f)
+    setParseResult(null)
+    setMapping({})
+    setConfirmFailed(false)
+    setExpectedRevision(portfolio.active_revision_id ?? undefined)
     setErrorMsg(null)
     setLoading(true)
     try {
@@ -122,15 +122,33 @@ export function PortfolioRefreshPanel({
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [portfolio.active_revision_id])
+
+  const handlePreview = useCallback(async () => {
+    if (!file) return
+    setLoading(true)
+    setErrorMsg(null)
+    try {
+      const data = await uploadApi.parse(file, mapping)
+      setParseResult(data)
+      setMapping(data.detected_mapping)
+      setStep('preview')
+    } catch (error) {
+      setErrorMsg(error instanceof Error ? error.message : 'Preview unavailable')
+    } finally {
+      setLoading(false)
+    }
+  }, [file, mapping])
 
   // Step 3 → refresh
   const handleRefresh = useCallback(async () => {
     if (!file || !parseResult) return
+    setConfirmFailed(false)
     setLoading(true)
     setStep('refreshing')
     try {
-      const result = await portfolioMgmtApi.refresh(portfolio.id, file, mapping)
+      const result = await portfolioMgmtApi.refresh(portfolio.id, file, mapping,
+        parseResult.source_digest, parseResult.import_command_id, expectedRevision)
       setDoneMsg(result.message)
       // Fetch updated portfolio meta
       const updated = await portfolioMgmtApi.getById(portfolio.id)
@@ -138,14 +156,17 @@ export function PortfolioRefreshPanel({
       onSuccess?.(updated)
     } catch (e) {
       setErrorMsg(e instanceof Error ? e.message : 'Refresh failed')
+      setConfirmFailed(true)
       setStep('error')
     } finally {
       setLoading(false)
     }
-  }, [file, parseResult, mapping, portfolio.id, onSuccess])
+  }, [file, parseResult, mapping, portfolio.id, onSuccess, expectedRevision])
 
   const reset = useCallback(() => {
     setStep('drop')
+    setConfirmFailed(false)
+    setExpectedRevision(undefined)
     setFile(null)
     setParseResult(null)
     setMapping({})
@@ -154,6 +175,7 @@ export function PortfolioRefreshPanel({
 
   const missingRequired = REQUIRED.filter((f) => !mapping[f])
   const canProceed = missingRequired.length === 0
+  const importable = (parseResult?.rows_valid ?? 0) + (parseResult?.rows_valid_with_warning ?? 0)
 
   return (
     <div className={cn('rounded-xl border border-slate-200 bg-white', className)}>
@@ -180,7 +202,7 @@ export function PortfolioRefreshPanel({
         <StepIndicator current={step} />
 
         {/* Step: drop */}
-        {(step === 'drop' || step === 'error') && (
+        {(step === 'drop' || (step === 'error' && !confirmFailed)) && (
           <>
             <div className="rounded-lg border border-amber-100 bg-amber-50 px-3 py-2 text-xs text-amber-700 flex items-start gap-2">
               <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
@@ -217,8 +239,8 @@ export function PortfolioRefreshPanel({
                 <RotateCcw className="h-3 w-3" /> Start over
               </button>
               <button
-                onClick={() => setStep('preview')}
-                disabled={!canProceed}
+                onClick={handlePreview}
+                disabled={!canProceed || loading}
                 className={cn(
                   'flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all',
                   canProceed
@@ -229,6 +251,7 @@ export function PortfolioRefreshPanel({
                 Preview <ArrowRight className="h-3.5 w-3.5" />
               </button>
             </div>
+            {errorMsg && <p role="alert" className="text-xs text-red-600">{errorMsg}</p>}
           </>
         )}
 
@@ -242,10 +265,16 @@ export function PortfolioRefreshPanel({
             <div className="rounded-lg border border-indigo-100 bg-indigo-50 px-3 py-2 text-xs text-indigo-700">
               <p className="font-semibold mb-0.5">What happens next</p>
               <p>
-                {parseResult.row_count} row{parseResult.row_count !== 1 ? 's' : ''} will be imported.
+                {importable} row{importable !== 1 ? 's' : ''} can be imported; {parseResult.rows_invalid ?? 0} will be rejected.
                 A <span className="font-semibold">pre-refresh snapshot</span> is saved automatically.
               </p>
             </div>
+            {parseResult.rejected_rows.length > 0 && <div className="text-xs text-red-700">
+              <p>Rejected rows (showing up to 5 of {parseResult.rows_invalid}):</p>
+              <ul>{parseResult.rejected_rows.slice(0, 5).map(row => <li key={row.row_index}>
+                Data row {row.row_index + 1}: {row.reasons.join('; ')}
+              </li>)}</ul>
+            </div>}
             <div className="flex items-center justify-between pt-2 border-t border-slate-100">
               <button
                 onClick={() => setStep(parseResult.high_confidence ? 'drop' : 'mapping')}
@@ -255,16 +284,20 @@ export function PortfolioRefreshPanel({
               </button>
               <button
                 onClick={handleRefresh}
+                disabled={loading || importable === 0}
                 className="flex items-center gap-2 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 transition-colors"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
-                Re-import {parseResult.row_count} holding{parseResult.row_count !== 1 ? 's' : ''}
+                Re-import {importable} holding{importable !== 1 ? 's' : ''}
               </button>
             </div>
           </>
         )}
 
         {/* Step: refreshing */}
+        {step === 'error' && confirmFailed && <ImportRetryNotice
+          message={errorMsg ?? 'Refresh response unavailable'} onRetry={handleRefresh}
+          onReset={reset} disabled={loading} />}
         {step === 'refreshing' && (
           <div className="flex flex-col items-center gap-3 py-8 text-center">
             <div className="h-10 w-10 rounded-full border-4 border-indigo-400 border-t-transparent animate-spin" />

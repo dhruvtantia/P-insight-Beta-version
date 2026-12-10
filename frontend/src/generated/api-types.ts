@@ -1710,6 +1710,10 @@ export interface components {
              * @description JSON object: canonical_field → original_column_name
              */
             column_mapping: string;
+            /** Source Digest */
+            source_digest?: string | null;
+            /** Import Command Id */
+            import_command_id?: string | null;
         };
         /** Body_confirm_upload_v2_api_v1_upload_v2_confirm_post */
         Body_confirm_upload_v2_api_v1_upload_v2_confirm_post: {
@@ -1750,11 +1754,23 @@ export interface components {
              * @description JSON: canonical_field → original_column_name
              */
             column_mapping: string;
+            /** Source Digest */
+            source_digest?: string | null;
+            /** Import Command Id */
+            import_command_id?: string | null;
+            /** Expected Revision Id */
+            expected_revision_id?: number | null;
         };
         /** Body_upload_portfolio_api_v1_portfolio_upload_post */
         Body_upload_portfolio_api_v1_portfolio_upload_post: {
             /** File */
             file: string;
+            /** Column Mapping */
+            column_mapping?: string | null;
+            /** Source Digest */
+            source_digest?: string | null;
+            /** Import Command Id */
+            import_command_id?: string | null;
         };
         /**
          * BrokerConnectionMeta
@@ -1898,6 +1914,10 @@ export interface components {
         ConfirmResponse: {
             /** Success */
             success: boolean;
+            /** Portfolio Id */
+            portfolio_id?: number | null;
+            /** Revision Id */
+            revision_id?: number | null;
             /** Filename */
             filename: string;
             /** Rows Accepted */
@@ -3231,6 +3251,8 @@ export interface components {
             data_classification: "synthetic" | "user_supplied" | "broker_reported" | "unknown";
             /** Is Active */
             is_active: boolean;
+            /** Active Revision Id */
+            active_revision_id?: number | null;
             /** Description */
             description?: string | null;
             /** Upload Filename */

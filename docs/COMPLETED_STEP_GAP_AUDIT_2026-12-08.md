@@ -1,6 +1,17 @@
 # Completed-Step Gap Audit (2026-12-08)
 
-Updated 2026-12-09 after the W3 follow-up merged.
+Historical audit, updated 2026-12-10 with the W4 completion follow-up below.
+
+## W4 completion follow-up
+
+The original W4 findings below are historical. The current supported profile,
+resource controls, compatibility command parity, private source lifecycle and
+acceptance matrix are now implemented in [W4_IMPORT_CONTRACT.md](W4_IMPORT_CONTRACT.md).
+The stage-specific runner now supports `--stage w4`, produces a sanitized
+disposable PostgreSQL report and retains its evidence in CI. The full-core gate
+remains fail-closed for W5–W9. Final exact-head verification is recorded in
+[M5.md](features/M5.md) and draft PR #54. Browser, durable-job and hosted-operation
+acceptance have not been relabelled as completed W4 work.
 
 Scope: previously accepted W0-W3 controls and the implemented slices of draft
 W4 PR #54. This is not an audit of W5-W9 or a production-readiness claim.

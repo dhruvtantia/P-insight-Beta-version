@@ -18,6 +18,7 @@ from app.models.user import User
 from app.models.revision import PortfolioRevision, HoldingRevision, SourceObject
 from app.models.snapshot import Snapshot, SnapshotHolding
 from app.models.source_blob import SourceBlob
+from app.models.import_command import ImportCommand
 from app.schemas.portfolio import HoldingBase
 from app.services import upload_confirm_service, upload_v2_service
 from app.services.portfolio_manager import PortfolioManagerService
@@ -107,6 +108,7 @@ def _database_state():
                 ("revisions", PortfolioRevision), ("revision_holdings", HoldingRevision),
                 ("sources", SourceObject), ("source_blobs", SourceBlob),
                 ("snapshots", Snapshot), ("snapshot_holdings", SnapshotHolding),
+                ("commands", ImportCommand),
             ]
         }
 
@@ -119,7 +121,7 @@ def _post_upload(client, url, headers=None, ticker="TESTNEW", content=None,
     ).encode()
     uploaded = csv if content is None else content
     data = {"column_mapping": MAPPING, **extra_fields}
-    if url.endswith("/v2/confirm"):
+    if any(url.endswith(suffix) for suffix in ('/confirm', '/upload', '/refresh')):
         data.setdefault("source_digest", sha256(uploaded).hexdigest())
         data.setdefault("import_command_id", secrets.token_hex(16))
     return client.post(

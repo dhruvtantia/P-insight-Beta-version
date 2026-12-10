@@ -13,7 +13,6 @@ Handles real-world messiness:
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
@@ -22,14 +21,17 @@ import pandas as pd
 from app.core.public_errors import FailureReason
 from app.ingestion.currency import currency_errors
 from app.ingestion.asset_class import classify_asset_class
-from app.ingestion.text import validate_import_text
+from app.ingestion.text import validate_import_text, unsupported_character
 from app.ingestion.dates import parse_date as _clean_date
-from app.ingestion.numeric import parse_numeric as _clean_numeric
+from app.ingestion.numeric import parse_numeric, parse_import_number
+from app.ingestion.identifiers import normalize_identifier, valid_indian_isin
+from app.ingestion.units import unit_errors
 
 from app.schemas.portfolio import HoldingBase
 
 _WARN_LARGE_QTY = 500_000
 _WARN_LARGE_PRICE = 200_000
+_clean_numeric = parse_numeric  # Compatibility for pure numeric callers.
 
 
 @dataclass(frozen=True)
@@ -70,21 +72,8 @@ def _format_warning_number(value: float, decimals: int) -> str:
 # ─── Ticker normalisation ─────────────────────────────────────────────────────
 
 # Strip common broker-injected exchange prefixes: "NSE:TCS" → "TCS"
-_EXCHANGE_PREFIX_RE = re.compile(
-    r"^(?:NSE|BSE|NSE/BSE|BSE/NSE)[:/]",
-    re.IGNORECASE,
-)
-
-# ISIN pattern: 2 uppercase letters + 10 alphanumeric chars (total 12)
-# e.g. INE009A01021 (Infosys), INE002A01018 (Reliance)
-_ISIN_RE = re.compile(r"^[A-Z]{2}[A-Z0-9]{10}$")
-
-
 def _is_isin(val: str) -> bool:
-    """Return True if val looks like an ISIN (not a ticker symbol)."""
-    return bool(_ISIN_RE.match(val)) and val[:2] in (
-        "IN", "US", "GB", "AU", "HK", "SG", "JP", "DE", "FR", "CA"
-    )
+    return valid_indian_isin(val)
 
 
 def isin_warning(ticker: str | None) -> str | None:
@@ -98,31 +87,14 @@ def isin_warning(ticker: str | None) -> str | None:
 
 
 def _clean_ticker(val) -> Optional[str]:
-    """
-    Upper-case, strip, and normalise a raw ticker cell.
-
-    Handles:
-      - Exchange prefixes:  "NSE:TCS" → "TCS",  "BSE/INFY" → "INFY"
-      - Bloomberg suffix:   "TCS IN" is left as-is (enrichment handles variants)
-      - Whitespace and case: always stripped and upper-cased
-
-    Does NOT add exchange suffixes (.NS / .BO) — that is the enrichment layer's job.
-    """
-    if val is None or (isinstance(val, float) and pd.isna(val)):
-        return None
-    text = str(val).strip().upper()
-    if not text or text in ("NAN", "NONE", "N/A", "NA", "-"):
-        return None
-    # Strip exchange prefix (NSE:, BSE:, NSE/, BSE/)
-    text = _EXCHANGE_PREFIX_RE.sub("", text).strip()
-    return text or None
+    return normalize_identifier(val)[0]
 
 
 # ─── File parsing ─────────────────────────────────────────────────────────────
 
-def read_file_as_dataframe(filepath: str | Path) -> pd.DataFrame:
+def read_file_as_dataframe(filepath) -> pd.DataFrame:
     """Read CSV or Excel into a DataFrame. Raises ValueError for unsupported types."""
-    path = Path(filepath)
+    path = Path(getattr(filepath, 'name', filepath))
     if path.suffix.lower() == ".csv":
         df = pd.read_csv(filepath, dtype=str, keep_default_na=False)
     elif path.suffix.lower() in {".xlsx", ".xls"}:
@@ -203,14 +175,14 @@ def classify_import_row(
         return v
 
     raw_ticker = get("ticker")
-    ticker = _clean_ticker(raw_ticker)
+    ticker, identifier_errors = normalize_identifier(raw_ticker, raw, column_mapping)
     name_val = get("name")
     name = str(name_val).strip() if name_val is not None else (ticker or "Unknown")
 
-    qty      = _clean_numeric(get("quantity"))
-    avg_cost = _clean_numeric(get("average_cost"), allow_inr=True)
+    qty      = parse_import_number(get("quantity"), field="quantity")
+    avg_cost = parse_import_number(get("average_cost"), field="average_cost")
     raw_price = get("current_price")
-    cur_price = _clean_numeric(raw_price, allow_inr=True)
+    cur_price = parse_import_number(raw_price, field="current_price")
 
     sector_val = get("sector")
     sector = str(sector_val).strip() if sector_val is not None else None
@@ -225,7 +197,8 @@ def classify_import_row(
     notes = str(notes_val).strip() if notes_val is not None else None
 
     asset_class, asset_errors = classify_asset_class(raw, column_mapping)
-    errors = list(currency_errors(raw, column_mapping)) + list(asset_errors)
+    declared_currency_errors = currency_errors(raw, column_mapping)
+    errors = list(declared_currency_errors) + list(unit_errors(raw, column_mapping)) + list(asset_errors) + list(identifier_errors)
     if not ticker:
         errors.append("missing ticker")
     if qty is None or qty <= 0:
@@ -253,6 +226,7 @@ def classify_import_row(
         "current_price": cur_price,
         "sector":        sector,
         "asset_class":   asset_class,
+        "currency":      None if declared_currency_errors else "INR",
         "industry":      industry,
         "purchase_date": purchase_date,
         "notes":         notes,
@@ -267,7 +241,6 @@ def classify_import_row(
                 **canonical,
                 price_status="uploaded_current_price" if cur_price is not None else None,
                 price_source="uploaded_csv" if cur_price is not None else None,
-                currency="INR",
                 data_source="uploaded",
             )
         except Exception:
@@ -288,7 +261,9 @@ def classify_import_row(
             )
 
     raw_ticker_label = str(raw_ticker) if raw_ticker is not None else None
-    if raw_ticker_label is not None and len(raw_ticker_label) > 64:
+    if raw_ticker_label is not None:
+        raw_ticker_label = ''.join('?' if unsupported_character(char) else char for char in raw_ticker_label[:64])
+    if raw_ticker is not None and len(str(raw_ticker)) > 64:
         raw_ticker_label = raw_ticker_label[:61] + "..."
     return ClassifiedImportRow(
         canonical=canonical, holding=holding, errors=tuple(errors),

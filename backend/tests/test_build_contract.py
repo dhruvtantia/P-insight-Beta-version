@@ -198,7 +198,7 @@ def test_license_artifacts_are_explicit_sanitized_reports_not_broad_uploads():
     for job, files in expected.items():
         uploads = [step for step in steps(job)
                    if step.get("uses", "").startswith("actions/upload-artifact@")
-                   and step.get("name") != "Retain sanitized W1 report"]
+                   and step.get("name") not in {"Retain sanitized W1 report", "Retain sanitized W4 import report"}]
         assert len(uploads) == 1
         step = uploads[0]
         assert step["uses"] == "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9"
