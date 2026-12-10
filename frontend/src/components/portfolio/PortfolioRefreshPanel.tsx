@@ -24,6 +24,7 @@ import {
 import { UploadDropzone }                     from '@/components/upload/UploadDropzone'
 import { ColumnMapper, type ColumnMappingState } from '@/components/upload/ColumnMapper'
 import { PortfolioPreviewTable }              from '@/components/upload/PortfolioPreviewTable'
+import { DurableJobPanel } from '@/components/upload/DurableJobPanel'
 import { ImportRetryNotice } from '@/components/upload/ImportRetryNotice'
 import type { ApiParseResponse } from '@/generated/api-contracts'
 import { portfolioMgmtApi, uploadApi }       from '@/services/api'
@@ -322,6 +323,7 @@ export function PortfolioRefreshPanel({
               </span>
               A pre-refresh and post-refresh snapshot were created automatically so you can track what changed.
             </div>
+            <DurableJobPanel portfolioId={portfolio.id} />
             <button
               onClick={reset}
               className="text-xs text-indigo-600 hover:text-indigo-800 font-medium transition-colors"

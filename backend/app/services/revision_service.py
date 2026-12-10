@@ -167,11 +167,15 @@ class RevisionService:
         """Remove a deleted portfolio's revisions without deleting shared sources."""
         if not self.db.in_transaction():
             raise ValueError("Revision removal requires a caller-owned transaction")
+        from app.services.import_lock import lock_import_owner
+        lock_import_owner(self.db, user_id=self.user_id)
         portfolio = self.db.scalar(select(Portfolio).where(
             Portfolio.id == portfolio_id, Portfolio.user_id == self.user_id,
         ).with_for_update())
         if portfolio is None:
             raise ValueError("Portfolio not found")
+        from app.services.durable_jobs import remove_portfolio_jobs
+        remove_portfolio_jobs(self.db, portfolio_id)
         rows = list(self.db.execute(select(
             PortfolioRevision.id, PortfolioRevision.source_object_id,
         ).where(
@@ -298,6 +302,8 @@ class RevisionService:
 
         if not self.db.in_transaction():
             raise ValueError("Revision acceptance requires a caller-owned transaction")
+        from app.services.import_lock import lock_import_owner
+        lock_import_owner(self.db, user_id=self.user_id)
         portfolio = self.db.scalar(select(Portfolio).where(
             Portfolio.id == portfolio_id, Portfolio.user_id == self.user_id,
         ).with_for_update())
@@ -350,4 +356,15 @@ class RevisionService:
             for index, holding in enumerate(holdings)
         ])
         portfolio.active_revision_id = revision.id
+        # The accepted revision and its work receipt are one atomic decision.
+        # Refresh also invalidates the previous revision's history projection.
+        from app.core.config import settings
+        from app.models.history import PortfolioHistory
+        from app.services.durable_jobs import JobQueue
+        self.db.flush()
+        self.db.execute(delete(PortfolioHistory).where(PortfolioHistory.portfolio_id == portfolio_id))
+        queue = JobQueue(self.db)
+        queue.supersede(portfolio_id, revision.id)
+        if settings.UPLOAD_SCHEDULE_ENRICHMENT:
+            queue.enqueue(portfolio_id=portfolio_id, revision_id=revision.id, user_id=self.user_id)
         return revision

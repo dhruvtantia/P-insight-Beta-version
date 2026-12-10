@@ -12,6 +12,7 @@ from __future__ import annotations
 from pydantic import BaseModel
 from typing import Optional, Literal
 from app.core.public_errors import SafeEnrichmentReason, SafePriceReason
+from app.schemas.jobs import DurableJobStatus
 
 EnrichmentOverall = Literal["in_progress", "done", "failed"]
 """
@@ -80,8 +81,8 @@ class V2ConfirmResponse(BaseModel):
     Response from POST /upload/v2/confirm.
 
     Returned immediately after the base portfolio is persisted to the DB.
-    Enrichment (sector, name, current_price, fundamentals) runs as a background
-    task — portfolio is usable at once without waiting for it.
+    The revision and durable job/outbox commit together. An independent worker
+    starts enrichment after acceptance; the portfolio is immediately usable.
 
     Downstream contract:
       All accepted holdings are in the DB with enrichment_status="pending"
@@ -106,10 +107,12 @@ class V2ConfirmResponse(BaseModel):
     warning_rows:  list[WarningRow]    # accepted-but-flagged rows
 
     # ── Enrichment staging ────────────────────────────────────────────────────
-    # enrichment_started is always True — the background task fires immediately.
-    # enrichment_complete is always False at response time — poll /v2/status/{id}.
-    enrichment_started:  bool = True
+    # Acceptance queues work atomically; a worker starts it after commit.
+    enrichment_started:  bool = False
     enrichment_complete: bool = False
+    job_queued: bool = False
+    job_id: int | None = None
+    revision_id: int | None = None
 
     # ── Downstream availability ────────────────────────────────────────────────
     # Always True — the base portfolio is immediately usable even before enrichment.
@@ -146,7 +149,8 @@ class V2StatusResponse(BaseModel):
 
     Returns current per-holding enrichment state from the DB.
     Frontend can poll this endpoint after V2 confirm to show enrichment progress.
-    enrichment_complete becomes True once no holdings remain in "pending" state.
+    For durable imports, completion follows the terminal job state, including
+    cancellation or supersession. Legacy imports use holding counts.
     """
     portfolio_id:        int
     total_holdings:      int
@@ -157,6 +161,7 @@ class V2StatusResponse(BaseModel):
     enrichment_complete: bool   # True when pending == 0
     overall:             EnrichmentOverall  # spec-required: "in_progress"|"done"|"failed"
     holdings:            list[HoldingEnrichmentStatus]
+    job: DurableJobStatus | None = None
 
 
 # ─── Canonical holding contract (documentation) ───────────────────────────────
@@ -187,4 +192,4 @@ class V2StatusResponse(BaseModel):
 #   failure_reason:      None       → set if enrichment fails
 #
 # This maps directly to the existing HoldingBase schema (schemas/portfolio.py)
-# and Holding ORM model (models/portfolio.py). No DB migration required.
+# and Holding ORM model (models/portfolio.py). W5 job persistence is separate.

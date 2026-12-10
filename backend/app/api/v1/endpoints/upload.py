@@ -34,6 +34,7 @@ from fastapi import (
 from app.core.dependencies import DbSession, CurrentUserId
 from app.core.errors import PublicServiceError
 from app.schemas.upload import ConfirmResponse, ParseResponse
+from app.schemas.jobs import DurableJobStatus, RetryJobRequest
 from app.schemas.upload_v2 import V2ConfirmResponse, V2StatusResponse
 from app.services.job_status_service import JobStatusNotFoundError, JobStatusService
 from app.services.upload_confirm_service import confirm_legacy_upload
@@ -50,6 +51,42 @@ router = APIRouter(
     tags=["Upload"],
     dependencies=[Depends(feature_dependency("upload_import"))],
 )
+
+
+@router.get('/jobs/{job_id}', response_model=DurableJobStatus)
+def get_durable_job(job_id: int, db: DbSession, user_id: CurrentUserId):
+    from app.services.durable_jobs import JobQueue
+    from app.services.durable_job_status import status
+    job = JobQueue(db).owned(job_id, user_id=user_id)
+    if job is None:
+        raise HTTPException(404, 'Job not found')
+    return status(db, job)
+
+
+@router.post('/jobs/{job_id}/cancel', response_model=DurableJobStatus)
+def cancel_durable_job(job_id: int, db: DbSession, user_id: CurrentUserId):
+    from app.services.durable_jobs import JobQueue
+    from app.services.durable_job_status import status
+    job = JobQueue(db).cancel(job_id, user_id=user_id)
+    if job is None:
+        raise HTTPException(404, 'Job not found')
+    db.commit()
+    return status(db, job)
+
+
+@router.post('/jobs/{job_id}/retry', response_model=DurableJobStatus)
+def retry_durable_job(job_id: int, body: RetryJobRequest,
+                      db: DbSession, user_id: CurrentUserId):
+    from app.services.durable_jobs import JobQueue, JobConflict
+    from app.services.durable_job_status import status
+    try:
+        job = JobQueue(db).retry(job_id, user_id=user_id, command_id=body.command_id)
+    except JobConflict as exc:
+        raise HTTPException(409, str(exc)) from None
+    if job is None:
+        raise HTTPException(404, 'Job not found')
+    db.commit()
+    return status(db, job)
 
 
 def _raise_upload_error(exc: UploadServiceError) -> None:

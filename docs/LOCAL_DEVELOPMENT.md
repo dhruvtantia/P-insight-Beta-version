@@ -22,7 +22,7 @@ python3 scripts/local_runtime.py stop
 ```
 
 `up` builds the image, starts the database, migrates it, seeds fixtures, then
-starts API and worker runtime separately. `check` proves repeat seeding and
+starts API and the durable W5 worker separately (default provider mode: offline). `check` proves repeat seeding and
 database/worker restart. API readiness is at http://localhost:58000/readiness.
 This is a diagnostic endpoint, NOT the web application. No login UI yet.
 

@@ -23,7 +23,7 @@ from app.services.upload_file_utils import (
     UploadServiceError,
     parse_column_mapping,
 )
-from app.services.upload_v2_service import pre_warm_uploaded_quant_cache
+from app.services.upload_v2_service import pre_warm_uploaded_quant_cache as pre_warm_uploaded_quant_cache
 from app.services.revision_service import lock_current_import
 
 logger = logging.getLogger(__name__)
@@ -235,40 +235,10 @@ def _schedule_legacy_background_work(
     *, expected_user_id: int | None = None,
     expected_revision_id: int | None = None,
 ) -> None:
-    try:
-        from app.db.database import SessionLocal
-
-        background_tasks.add_task(
-            pre_warm_uploaded_quant_cache,
-            SessionLocal,
-            portfolio_id,
-            "1y",
-            expected_user_id=expected_user_id,
-            expected_revision_id=expected_revision_id,
-        )
-    except Exception as exc:
-        logger.warning("Could not schedule quant pre-warm (non-fatal): %s", exc)
-
-    try:
-        from app.db.database import SessionLocal as HistorySessionLocal
-        from app.services.history_service import (
-            build_and_store_portfolio_history,
-            set_history_build_status,
-        )
-
-        set_history_build_status(portfolio_id, "pending", revision_id=expected_revision_id)
-        background_tasks.add_task(
-            build_and_store_portfolio_history,
-            portfolio_id,
-            list(holdings),
-            HistorySessionLocal,
-            expected_user_id=expected_user_id,
-            expected_revision_id=expected_revision_id,
-        )
-        logger.info(
-            "Scheduled portfolio history build for portfolio_id=%s (%d tickers)",
-            portfolio_id,
-            len(holdings),
-        )
-    except Exception as exc:
-        logger.warning("Could not schedule portfolio history build (non-fatal): %s", exc)
+    # Compatibility entry point only: acceptance already committed its outbox.
+    # A caller may replay enqueue, but never schedule request-process work.
+    from app.services.post_upload_workflow import PostUploadWorkflow, UploadCompleted
+    from app.db.database import SessionLocal
+    PostUploadWorkflow(background_tasks, SessionLocal).run(UploadCompleted(
+        portfolio_id, holdings, '', user_id=expected_user_id, revision_id=expected_revision_id,
+    ))

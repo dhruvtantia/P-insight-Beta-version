@@ -633,7 +633,7 @@ def build_v2_response(
             f"{rows_with_warning} row(s) imported with warnings. "
             "Review their reasons and enrichment status."
         )
-    parts.append("Enrichment running in background.")
+    parts.append("Enrichment has not been started.")
 
     return V2ConfirmResponse(
         portfolio_id=portfolio_id,
@@ -645,7 +645,7 @@ def build_v2_response(
         rows_invalid=rows_invalid,
         rejected_rows=rejected[:20],
         warning_rows=warning_rows[:20],
-        enrichment_started=True,
+        enrichment_started=False,
         enrichment_complete=False,
         portfolio_usable=True,
         next_action=next_action,

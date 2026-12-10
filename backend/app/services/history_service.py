@@ -95,7 +95,7 @@ def set_history_build_status(
     )
 
 
-def get_history_build_status(portfolio_id: int) -> dict:
+def get_history_build_status(portfolio_id: int, db=None) -> dict:
     """
     Return the current build status for a portfolio.
 
@@ -111,6 +111,11 @@ def get_history_build_status(portfolio_id: int) -> dict:
     'unknown' means no upload has been triggered in this server session
     (the DB may still have data from a prior session).
     """
+    if db is not None:
+        from app.services.durable_job_status import history_status
+        durable = history_status(db, portfolio_id)
+        if durable is not None:
+            return durable
     state = dict(_HISTORY_BUILD_STATUS.get_status(portfolio_id))
     state["error"] = public_reason(state.get("error"), FailureReason.HISTORY_FAILED)
     return state
@@ -411,6 +416,10 @@ def get_portfolio_history(
     """
     from app.models.history import PortfolioHistory
 
+    from app.services.durable_job_status import history_points
+    durable = history_points(db, portfolio_id)
+    if durable is not None:
+        return durable
     rows = (
         db.query(PortfolioHistory)
         .filter(PortfolioHistory.portfolio_id == portfolio_id)
@@ -445,6 +454,12 @@ def get_portfolio_history_status(portfolio_id: int, db: Session) -> dict:
     """
     from app.models.history import PortfolioHistory
 
+    from app.services.durable_job_status import history_points
+    durable = history_points(db, portfolio_id)
+    if durable is not None:
+        return {'has_data': bool(durable), 'count': len(durable),
+                'earliest': durable[0]['date'] if durable else None,
+                'latest': durable[-1]['date'] if durable else None}
     count = (
         db.query(PortfolioHistory)
         .filter(PortfolioHistory.portfolio_id == portfolio_id)

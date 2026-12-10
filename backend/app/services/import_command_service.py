@@ -1,7 +1,7 @@
 """One import command for all HTTP wrappers; parsing has no persistence effects.
 
 Acceptance, private source bytes, snapshots and the retry receipt commit once.
-Post-acceptance enrichment remains a separate, best-effort W5 boundary.
+The owned revision, durable job and outbox commit together.
 """
 from dataclasses import dataclass
 from hashlib import sha256
@@ -144,12 +144,15 @@ async def execute_import(
                     idempotency_key=command_key, commit=False,
                 )
             response = build_v2_response(portfolio.id, filename, accepted, rejected, warnings, len(frame))
-            if not settings.UPLOAD_SCHEDULE_ENRICHMENT or background_tasks is None:
-                response = response.model_copy(update={
-                    'enrichment_started': False,
-                    'message': response.message.replace('Enrichment running in background.', 'Enrichment has not been started.'),
-                })
             revision_id = portfolio.active_revision_id
+            from app.models.jobs import DurableJob
+            job = db.scalar(select(DurableJob).where(DurableJob.revision_id == revision_id)) if revision_id else None
+            response = response.model_copy(update={
+                'enrichment_started': False, 'job_queued': job is not None,
+                'job_id': job.id if job else None, 'revision_id': revision_id,
+                'message': response.message.replace('Enrichment has not been started.',
+                    'Enrichment queued.' if job else 'Enrichment has not been started.'),
+            })
             save_receipt(
                 db, owner_scope=owner_scope, user_id=user_id, command_key=command_key,
                 fingerprint=fingerprint, portfolio_id=portfolio.id, revision_id=revision_id,
@@ -173,10 +176,4 @@ async def execute_import(
 
     from app.services.computation_cache import invalidate_private_computations
     invalidate_private_computations()
-    if background_tasks is not None and settings.UPLOAD_SCHEDULE_ENRICHMENT:
-        from app.services.post_upload_workflow import PostUploadWorkflow, UploadCompleted
-        from app.services.upload_v2_service import run_background_enrichment
-        PostUploadWorkflow(background_tasks, SessionLocal, enrichment_task or run_background_enrichment).run(
-            UploadCompleted(response.portfolio_id, accepted, filename, user_id=user_id, revision_id=revision_id),
-        )
     return AcceptedImport(response, revision_id, pre_id, post_id)

@@ -61,7 +61,7 @@ def main():
             run("exec", "-T", "worker", "python", "-c",
                 "import urllib.request,json; "
                 "v=json.load(urllib.request.urlopen('http://localhost:8001/readiness')); "
-                "assert v['runtime_ready'] and v['enrichment_enabled'] is False")
+                "assert v['runtime_ready'] and v['enrichment_enabled'] is True and v['mode']=='durable-worker' and v['provider_mode']=='offline'")
             run("exec", "-T", "api", "python", "-c",
                 "import http.client; c=http.client.HTTPConnection('localhost',8000,timeout=5); "
                 "c.request('GET','/api/v1/portfolios/'); assert c.getresponse().status==401")
@@ -78,7 +78,7 @@ def main():
         finally:
             report = {"scope": "W1-runtime-only", "started": started,
                       "ended": datetime.now(timezone.utc).isoformat(), "passed": passed,
-                      "enrichment_enabled": False}
+                      "enrichment_enabled": True, "provider_mode": "offline"}
             path = ROOT / ".local-reports"
             path.mkdir(exist_ok=True)
             (path / "w1.json").write_text(json.dumps(report, indent=2) + "\n")

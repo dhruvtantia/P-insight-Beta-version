@@ -117,3 +117,46 @@ test('request-validation errors identify the field without echoing raw input', a
     return true
   })
 })
+
+const { JobProgress, JobRetryCommand } = load('src/components/upload/DurableJobPanel.tsx')
+
+for (const state of ['queued', 'running', 'retrying', 'succeeded', 'partial', 'failed', 'cancelled', 'superseded']) {
+  test(`durable job ${state} renders honest progress and allowed controls`, () => {
+    const canCancel = ['queued', 'running', 'retrying'].includes(state)
+    const canRetry = ['partial', 'failed', 'cancelled'].includes(state)
+    const markup = renderToStaticMarkup(React.createElement(JobProgress, { job: {
+      job_id: 7, revision_id: 9, run_number: 1, state, attempts: 2, max_attempts: 3,
+      can_cancel: canCancel, can_retry: canRetry,
+      stages: [{ name: 'enrichment', state, attempts: 2, reason: state === 'partial' ? 'provider_disabled' : null }],
+    } }))
+    assert.match(markup, /role="status"/)
+    assert.match(markup, /Revision 9/)
+    assert.equal(markup.includes('Cancel enrichment'), canCancel)
+    assert.equal(markup.includes('Retry enrichment'), canRetry)
+    if (state !== 'succeeded') assert.doesNotMatch(markup, />Enrichment completed\.</)
+    if (state === 'partial') assert.match(markup, /provider disabled/)
+  })
+}
+
+test('uncertain durable retries preserve one command until acknowledged', async t => {
+  const calls = []
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    calls.push({ url, options })
+    if (calls.length === 1) throw new TypeError('synthetic lost response')
+    return { ok: true, json: async () => ({ job_id: 8 }) }
+  })
+  const { uploadApi } = load('src/services/api.ts')
+  const command = new JobRetryCommand()
+  const key = command.forJob(7)
+  await assert.rejects(uploadApi.retryJob(7, key))
+  await uploadApi.retryJob(7, command.forJob(7))
+  assert.equal(calls[0].options.body, calls[1].options.body)
+  assert.deepEqual(JSON.parse(calls[1].options.body), { command_id: key })
+  assert.match(calls[1].url, /\/upload\/jobs\/7\/retry$/)
+  command.settled()
+  assert.notEqual(command.forJob(7), key)
+  assert.notEqual(command.forJob(8), command.forJob(7))
+  await uploadApi.cancelJob(8)
+  assert.match(calls[2].url, /\/upload\/jobs\/8\/cancel$/)
+  assert.equal(calls[2].options.method, 'POST')
+})

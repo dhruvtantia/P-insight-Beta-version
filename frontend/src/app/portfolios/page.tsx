@@ -36,6 +36,7 @@ import { SnapshotComparisonPanel } from '@/components/portfolio/SnapshotComparis
 import { SourceBadge } from '@/components/portfolio/SourceBadge'
 import { DataClassificationBadge } from '@/components/portfolio/DataClassificationBadge'
 import { PortfolioSourceCard } from '@/components/portfolio/PortfolioSourceCard'
+import { DurableJobPanel } from '@/components/upload/DurableJobPanel'
 import { PortfolioRefreshPanel } from '@/components/portfolio/PortfolioRefreshPanel'
 import type { PortfolioMeta } from '@/types'
 
@@ -302,6 +303,7 @@ function SourcesTab({
               onRefresh={portfolio.is_refreshable ? () => setShowRefresh(true) : undefined}
             />
 
+            {portfolio.active_revision_id != null && <DurableJobPanel key={portfolio.id} portfolioId={portfolio.id} />}
             {showRefresh && portfolio.is_refreshable && (
               <PortfolioRefreshPanel
                 portfolio={portfolio}

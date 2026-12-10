@@ -765,7 +765,7 @@ def test_superseded_history_cannot_replace_newer_history(monkeypatch):
     with SessionLocal() as db:
         assert db.scalars(select(PortfolioHistory).where(
             PortfolioHistory.portfolio_id == portfolio_id,
-        )).one().total_value == 1234
+        )).all() == []  # Refresh invalidates the prior revision's history.
 
 
 def test_legacy_upload_enrichment_and_price_patches_skip_superseded_revision(monkeypatch):

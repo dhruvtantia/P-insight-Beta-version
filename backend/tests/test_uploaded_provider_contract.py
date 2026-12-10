@@ -161,7 +161,7 @@ def test_post_upload_workflow_leaves_memory_cache_untouched():
         filename="holdings.csv",
     ))
 
-    assert len(tasks.tasks) == 1
+    assert len(tasks.tasks) == 0
     assert file_provider._uploaded_holdings == []
 
 
