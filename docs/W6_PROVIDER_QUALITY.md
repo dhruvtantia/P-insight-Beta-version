@@ -1,7 +1,8 @@
 # W6 provider normalization and data quality
 
-Status: IMPLEMENTED; final regression/CI verification in progress. Stacked on
-verified W5; existing W4 and W5 drafts remain preserved and unmerged.
+Status: LOCAL_VERIFIED. W6 implementation and regression acceptance are complete.
+Stacked on verified W5; existing W4 and W5 drafts remain preserved and unmerged.
+Exact-head CI and review evidence are maintained on the separate stacked W6 draft PR.
 
 ## Contract
 
@@ -89,3 +90,21 @@ partial math, malformed currency, ownership, restart/replay, bounds, timed-out
 workers, supersession, acceptance rollback, deletion and unverified legacy quotes.
 Only sanitized status/source/cleanup evidence is retained in `.local-reports/w6.json`.
 No merge, deployment, feed purchase or real customer data is authorized.
+
+## Local completion evidence — 2026-12-10
+
+Clean implementation `5bd983d4a8542145f7e58991d5b651075ab29160` passed the
+complete W6 gate: **1,723 backend tests**, Ruff, all **18 W4** import checks,
+**24 W5** durable-job/process checks and **15 W6** provider checks on real
+disposable PostgreSQL databases. All three native reports identify tested tree
+`058c694081e010ff41089d832a34ee5feac58dfb`, confirm unchanged tracked source
+and successful cleanup. The 32 existing backend deprecation warnings remain.
+
+Pinned Node 24.19.0/pnpm 11.15.1 passed all **128 frontend regression checks**,
+including **24 upload/job/price UI and request checks**, production build, type
+checking and lint. Three existing hook warnings remain. W1 runtime readiness,
+repeat seed, database/worker restart and outage checks pass, as does W2's
+two-account identity isolation. Generated API contracts and whitespace checks
+are current. CI additionally verifies Linux process/resource guards, security,
+dependency integrity and migration/startup on the exact PR head. No external
+customer feed, merge or deployment is enabled by this stage. W7–W9 remain open.
