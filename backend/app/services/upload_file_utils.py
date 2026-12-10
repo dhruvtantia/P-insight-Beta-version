@@ -8,6 +8,7 @@ file handling, or "could not read file" error normalization.
 from __future__ import annotations
 
 import csv
+import json
 from hashlib import sha256
 import re
 import tempfile
@@ -18,7 +19,7 @@ from zipfile import BadZipFile, ZipFile
 import pandas as pd
 from fastapi import UploadFile
 from openpyxl import load_workbook
-from pydantic import TypeAdapter, ValidationError
+from pydantic import TypeAdapter
 
 from app.core.config import settings
 from app.core.public_errors import FailureReason
@@ -42,10 +43,33 @@ class UploadServiceError(Exception):
         self.detail = detail
 
 
+_MAX_MAPPING_BYTES = 32 * 1024
+
+
+class _DuplicateMappingKey(ValueError):
+    pass
+
+
+def _unique_mapping_pairs(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise _DuplicateMappingKey
+        result[key] = value
+    return result
+
+
 def parse_column_mapping(value: str) -> dict[str, str | None]:
+    if len(value) > _MAX_MAPPING_BYTES:
+        raise UploadServiceError(413, "Column mapping exceeds the 32768-byte limit.")
     try:
-        return _COLUMN_MAPPING.validate_json(value, strict=True)
-    except ValidationError:
+        if len(value.encode("utf-8")) > _MAX_MAPPING_BYTES:
+            raise UploadServiceError(413, "Column mapping exceeds the 32768-byte limit.")
+        decoded = json.loads(value, object_pairs_hook=_unique_mapping_pairs)
+        return _COLUMN_MAPPING.validate_python(decoded, strict=True)
+    except _DuplicateMappingKey:
+        raise UploadServiceError(422, "Invalid column_mapping JSON: duplicate field names.") from None
+    except (ValueError, RecursionError):
         raise UploadServiceError(
             422, "Invalid column_mapping JSON: expected an object mapping fields to column names or null."
         ) from None
@@ -55,7 +79,7 @@ def validate_column_mapping(mapping: dict[str, str | None], columns: list[str]) 
     allowed_fields = REQUIRED_FIELDS | OPTIONAL_FIELDS
     unknown_fields = sorted(mapping.keys() - allowed_fields)
     if unknown_fields:
-        raise UploadServiceError(422, f"Unknown mapped fields: {unknown_fields}.")
+        raise UploadServiceError(422, f"Unknown mapped fields: {len(unknown_fields)} unsupported field(s).")
 
     missing_required = sorted(field for field in REQUIRED_FIELDS if not mapping.get(field))
     if missing_required:
@@ -63,7 +87,10 @@ def validate_column_mapping(mapping: dict[str, str | None], columns: list[str]) 
 
     unknown_columns = sorted({name for name in mapping.values() if name is not None} - set(columns))
     if unknown_columns:
-        raise UploadServiceError(422, f"Mapped columns are not in the file: {unknown_columns}.")
+        fields = sorted(field for field, name in mapping.items() if name in unknown_columns)
+        raise UploadServiceError(
+            422, f"Mapped columns are not in the file. Check fields: {', '.join(fields)}."
+        )
 
     selected_columns = [name for name in mapping.values() if name is not None]
     if len(selected_columns) != len(set(selected_columns)):

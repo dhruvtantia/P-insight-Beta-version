@@ -590,3 +590,40 @@ through upload/refresh, retained quantity 0.125 and the expected price, rejected
 a lossy decimal refresh without changing revision/source bytes, and denied
 another owner. Its container/database was removed. Exact-commit CI is recorded
 on draft PR #54; W4 remains incomplete.
+
+## Mapping Command and Error Bounds (2026-12-09)
+
+Explicit `column_mapping` JSON is now limited to 32 KiB of UTF-8 before decoding.
+The exact byte boundary is accepted; overflow returns 413. A character-count
+check avoids encoding an already oversized string, and UTF-8 length then catches
+multibyte overflow. The limit accommodates every current canonical field mapped
+to a distinct 256-character astral-Unicode header, even with JSON ASCII escaping.
+This is a service-level command bound, not a multipart/ingress memory guarantee.
+
+JSON object keys must be unique after escape decoding. Repeated canonical fields
+are rejected with 422 even when values are identical; `quantity` and its escaped
+spelling cannot silently overwrite each other. A strict typed mapping is validated
+only after this check. Malformed, overly deep and wrong-type JSON return bounded
+422 errors without exposing the raw command. Normal mapping JSON retains its
+existing API shape and semantics.
+
+Unknown-field errors report a count, not untrusted key text. Missing-source-column
+errors identify the affected known canonical fields, not client-supplied labels.
+Required-field and duplicate-source errors remain bounded. These mapping errors
+stay below 256 characters in the tested worst cases. Source values, submitted
+mappings and original bytes are not silently truncated.
+
+This boundary applies to the four explicit-mapping routes: preview, both confirms
+and refresh. Compatibility `/portfolio/upload` still auto-detects columns and
+does not consume a mapping command; its canonical-wrapper parity remains open.
+
+Evidence: seven initial cases were red, with five compatibility cases passing.
+All 150 focused mapping/ownership/contract checks passed, then all 1,365 backend
+tests passed (27 warnings), Ruff/diff checks passed. Tests cover escaped duplicate
+keys, exact/multibyte byte limits, maximum valid Unicode labels, deep JSON,
+bounded private-label errors, every mapping HTTP route and authenticated invalid
+commands preserving prior portfolios/revisions/source bytes. A disposable empty
+PostgreSQL rehearsal accepted valid CSV/XLSX mapping upload/refresh, rejected
+duplicate/oversized/private-label commands without changing revision/source,
+served correct portfolio values and denied another owner. Its container/database
+was removed. Exact-commit CI is recorded on draft PR #54; W4 remains incomplete.

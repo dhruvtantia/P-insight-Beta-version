@@ -549,3 +549,31 @@ def test_maximum_filename_survives_upload_refresh_and_snapshot_labels(client, up
         assert labels and all(len(label) <= 200 for label in labels)
         assert any(label.startswith('Pre-refresh (') and '…' in label for label in labels)
         assert any(label.startswith('Post-refresh (') and '…' in label for label in labels)
+
+
+@pytest.mark.parametrize('url', ['/api/v1/upload/confirm', '/api/v1/upload/v2/confirm', 'refresh'])
+@pytest.mark.parametrize('kind', ['duplicate', 'oversized'])
+def test_invalid_mapping_command_preserves_existing_owner_portfolio(client, upload_accounts, url, kind):
+    from app.models.source_blob import SourceBlob
+    owner = upload_accounts.users['first']
+    headers = upload_accounts.headers('first')
+    first = _post_upload(client, '/api/v1/upload/v2/confirm', headers)
+    assert first.status_code == 200
+    portfolio_id = first.json()['portfolio_id']
+    before = _database_state()
+    with SessionLocal() as db:
+        revision_id = RevisionService(db, user_id=owner).get_active(portfolio_id=portfolio_id).id
+        source_count, blob_count = db.query(SourceObject).count(), db.query(SourceBlob).count()
+        original = RevisionService(db, user_id=owner).source_content(portfolio_id=portfolio_id, revision_id=revision_id)
+    if url == 'refresh':
+        url = f'/api/v1/portfolios/{portfolio_id}/refresh'
+    mapping = ('{"ticker":"ticker","quantity":"current_price","quantity":"quantity","average_cost":"average_cost"}'
+               if kind == 'duplicate' else MAPPING + ' ' * (32 * 1024))
+    response = _post_upload(client, url, headers, column_mapping=mapping)
+    assert response.status_code == (422 if kind == 'duplicate' else 413)
+    assert _database_state() == before
+    with SessionLocal() as db:
+        reader = RevisionService(db, user_id=owner)
+        assert reader.get_active(portfolio_id=portfolio_id).id == revision_id
+        assert reader.source_content(portfolio_id=portfolio_id, revision_id=revision_id) == original
+        assert (db.query(SourceObject).count(), db.query(SourceBlob).count()) == (source_count, blob_count)
