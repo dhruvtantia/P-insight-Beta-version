@@ -446,3 +446,41 @@ removed. Exact-commit CI is recorded on draft PR #54; W4 remains incomplete.
 References: [Excel formats change display, not the stored number](https://support.microsoft.com/en-us/excel/display-dates-times-currency-fractions-or-percentages),
 [openpyxl read-only dimensions](https://openpyxl.readthedocs.io/en/stable/optimized.html),
 [openpyxl styles](https://openpyxl.readthedocs.io/en/stable/styles.html).
+
+## Mapped Holding Text Slice (2026-12-09)
+
+The shared import classifier now validates trimmed/normalized holding text
+before constructing a holding. Limits are ticker 20, name 150, sector 100,
+industry 150 and notes 2,000 Unicode characters. The first four match existing
+PostgreSQL holding columns; notes has an application bound over the existing
+Text column. These are import rules, not a migration or a change to editing,
+provider, broker or other module contracts.
+
+An over-limit value is a row error, not silently truncated accepted data.
+Its canonical preview field is null and its bounded error names the field/limit
+without echoing the value. Exact-limit values are preserved, including notes.
+Legacy skipped-row ticker labels now use the same bounded 64-character raw
+label as V2. Accepted values are unaffected; prior revisions are not rewritten.
+
+Mapped native text containing NUL is also a row error with a null canonical
+field. CSV preflight rejects NUL anywhere in the table before pandas can remove
+it and change an identifier/value. Existing row/column/cell resource-limit
+priority is retained. XLSX XML parsing already rejects illegal XML characters.
+Other notes whitespace, including normal newlines, keeps existing behavior.
+
+Evidence: 12 new cases were red before implementation, with five compatibility
+cases already passing. 109 focused text/diagnostic/ownership tests passed;
+the full-suite evidence is recorded on draft PR #54. Tests cover CSV/XLSX exact
+limits and overflows, all five HTTP NUL boundaries, bounded legacy diagnostics,
+and authenticated rejection preserving holdings/revisions/source blobs across
+all four mutation routes. A disposable PostgreSQL rehearsal accepted both
+CSV/XLSX at every exact boundary, checked stored lengths without truncation,
+rejected an oversized-ticker refresh while preserving revision/original bytes,
+returned correct portfolio reads and denied another owner. Its container and
+synthetic database were removed. Ruff/diff checks and exact-commit CI are
+recorded on the draft PR.
+
+This closes mapped holding text bounds only. Filename/portfolio-name metadata,
+other response surfaces, financial precision/magnitude, instrument/asset-class
+policy, remaining workbook/ingress controls and legacy retry parity remain W4
+gates. No real-data or deployment acceptance is implied.

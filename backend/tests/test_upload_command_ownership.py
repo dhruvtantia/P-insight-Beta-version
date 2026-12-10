@@ -460,6 +460,7 @@ def test_upload_persistence_rejects_unscoped_context_when_auth_enabled(upload_ac
 @pytest.mark.parametrize('bad_field,bad_value', [
     ('average_cost', '$100'), ('purchase_date', '03/04/2024'), ('purchase_date', '2023-02-29'),
     ('currency', 'USD'), ('header', 'USD'), ('format', 'USD'),
+    ('ticker', 'x' * 21), ('name', 'x' * 151),
 ])
 def test_invalid_financial_field_preserves_owner_data_and_sources(
     client, upload_accounts, url, bad_field, bad_value,
@@ -485,9 +486,11 @@ def test_invalid_financial_field_preserves_owner_data_and_sources(
     purchase_date = bad_value if bad_field == 'purchase_date' else '2024-04-15'
     cost_header = 'average_cost (USD)' if bad_field == 'header' else 'average_cost'
     currency = bad_value if bad_field == 'currency' else 'INR'
+    ticker = bad_value if bad_field == 'ticker' else 'WRONG'
+    name = bad_value if bad_field == 'name' else 'Synthetic'
     content = (
         f'ticker,name,quantity,{cost_header},current_price,sector,purchase_date,Currency\n'
-        f'WRONG,Synthetic,3,{cost},110,Technology,{purchase_date},{currency}\n'
+        f'{ticker},{name},3,{cost},110,Technology,{purchase_date},{currency}\n'
     ).encode()
     filename = 'same-name.csv'
     if bad_field == 'format':

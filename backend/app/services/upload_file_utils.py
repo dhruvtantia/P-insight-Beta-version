@@ -153,9 +153,11 @@ def _check_csv_size(content: bytes) -> None:
         columns = 0
         header: list[str] = []
         inconsistent_width = False
+        contains_nul = False
         rows = 0
         cells = 0
         for row in reader:
+            contains_nul |= any("\x00" in cell for cell in row)
             if not header_seen:
                 columns = len(row)
                 header = row
@@ -166,6 +168,8 @@ def _check_csv_size(content: bytes) -> None:
             cells += len(row)
             _check_table_size(rows, max(columns, len(row)), cells)
         _validate_header_names(header)
+        if contains_nul:
+            raise UploadServiceError(422, "Upload contains unsupported NUL characters.")
         if inconsistent_width:
             raise UploadServiceError(422, "CSV rows must have the same number of cells as the header.")
     except (UnicodeDecodeError, csv.Error) as exc:

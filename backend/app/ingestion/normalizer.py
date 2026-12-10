@@ -21,6 +21,7 @@ from typing import Optional
 import pandas as pd
 from app.core.public_errors import FailureReason
 from app.ingestion.currency import currency_errors
+from app.ingestion.text import validate_import_text
 from app.ingestion.dates import parse_date as _clean_date
 from app.ingestion.numeric import parse_numeric as _clean_numeric
 
@@ -170,7 +171,7 @@ def normalize_to_holdings(
         if result.holding is None:
             skipped.append({
                 "row_index":  int(idx),       # type: ignore[arg-type]
-                "raw_ticker": result.canonical["ticker"],
+                "raw_ticker": result.raw_ticker,
                 "error":      "; ".join(result.errors),
             })
             continue
@@ -253,6 +254,8 @@ def classify_import_row(
         "purchase_date": purchase_date,
         "notes":         notes,
     }
+    canonical, text_errors = validate_import_text(canonical)
+    errors.extend(text_errors)
     holding = None
     warnings: list[str] = []
     if not errors:
