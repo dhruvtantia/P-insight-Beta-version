@@ -148,7 +148,8 @@ Worksheet parts are resolved from internal package relationships before their
 contents are inspected. Absolute and relative package targets receive identical
 raw-value and structure checks, including nonstandard paths or extensions;
 worksheet roots must be valid and targets must remain within the package and
-exist. A worksheet filename is never used to bypass preflight.
+exist. Worksheet parts cannot alias the reserved `.rels` relationship extension,
+regardless of case. A worksheet filename is never used to bypass preflight.
 
 Each production-default parse runs in a fresh process, with a wall-clock deadline
 and termination/reaping on cancellation or failure. Linux additionally enforces

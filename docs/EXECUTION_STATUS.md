@@ -1,18 +1,21 @@
 # P-Insight: Execution Checkpoint
 
-Updated: 2026-12-10 (current W-stage checkpoint; historical B/C evidence retained). [Operating plan](EXECUTION_PLAN.md) | [Release decisions and gates](PRODUCTION_READINESS.md).
+Updated: 2026-12-11 (current W-stage checkpoint; historical B/C evidence retained). [Operating plan](EXECUTION_PLAN.md) | [Release decisions and gates](PRODUCTION_READINESS.md).
 
 ## Current workable-core checkpoint
 
-W0–W3 foundations are merged; W4–W7 implementations have passed CI and remain
-separate draft PRs awaiting review. Before W8/W9, the current work is the
-[W0–W7 integration audit and stocktake](audits/W0_W7_STOCKTAKE.md), its
-[repair register](audits/W0_W7_FINDINGS.md) and staged GitHub review sessions.
-Full local audit verification passed: 1,775 backend tests, 141 frontend tests,
-79 PostgreSQL checks, 31 root tooling checks and runtime/identity sanity.
-Final-head CI and human review state are maintained in
+W0–W3 foundations are merged; W4–W7 and the audit remain separate draft PRs.
+The requested ordered agent code reviews are complete. Three additional
+findings were reproduced and repaired in a separate followup above audit #60:
+worksheet relationship preflight, accepted-symbol continuity and synthetic
+fundamentals opt-out. See the [review record](audits/W0_W7_REVIEW_RECORD.md),
+[stocktake](audits/W0_W7_STOCKTAKE.md) and prior [audit repairs](audits/W0_W7_FINDINGS.md).
+Full local verification passed: 1,805 backend tests, 141 frontend tests,
+82 PostgreSQL checks, 31 root tooling checks and runtime/identity stress sanity.
+Published CI and independent/owner acceptance state are maintained in
 [review plan #59](https://github.com/dhruvtantia/P-insight-Beta-version/issues/59)
-and its linked audit draft. W7 baseline: `7bfa92ac8e8cf4559a8080f3b1b439d5b382b60f`.
+and the linked audit/review drafts. W8 waits for authorized attachment and
+verification of the complete reviewed stack. W7 baseline: `7bfa92ac8e8cf4559a8080f3b1b439d5b382b60f`.
 The B/C delivery entries below are historical evidence, not the current next-action queue.
 
 ## Current Release Direction

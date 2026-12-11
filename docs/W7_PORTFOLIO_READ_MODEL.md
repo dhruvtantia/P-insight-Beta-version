@@ -15,8 +15,8 @@ stays outside the R1 response. The core performs no provider, history, snapshot,
 risk or quant computation. Fundamentals metadata only reports stored normalized
 availability, without retrieving metrics from an external service.
 Synthetic profile and fundamentals availability require the same opted-in test
-profile as synthetic prices; restarting in development/offline operation does
-not turn persisted fixture observations into available financial inputs.
+profile as synthetic prices; restarting outside that profile does not turn
+persisted fixture observations into available financial inputs.
 
 The read captures one owner, portfolio, accepted revision and latest job run.
 PostgreSQL shared locks follow the writer's owner → portfolio order and remain

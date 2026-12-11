@@ -6,11 +6,30 @@ W0–W7 audit branch. [Audit plan](W0_W7_AUDIT_PLAN.md) |
 final-head CI and review records are linked from
 [issue #59](https://github.com/dhruvtantia/P-insight-Beta-version/issues/59).
 
+## Ordered review update — 2026-12-11
+
+The requested agent code reviews were completed in order across foundations,
+W4, W5, W6, W7 and audit #60. Three new findings are repaired: relationship-located
+XLSX worksheets bypassing preflight, accepted ampersand symbols failing
+observation persistence, and synthetic fundamentals remaining available after
+opt-out. The [review record](W0_W7_REVIEW_RECORD.md) contains reproductions,
+repairs, review links and the attachment checklist.
+
+The combined clean-source gate at `3ba3a07e99216bad428960612fc216ae20f0b1c6`
+passed 1,805 backend tests, 141 frontend tests, 82 native PostgreSQL checks and
+31 root tooling tests, plus runtime/identity stress checks. All native reports
+confirm source identity, unchanged tracked source and cleanup. Original stage
+and audit heads remain preserved; the reviewed result includes audit #60 and
+the separate review followups. Owner merge authorization and any required
+independent approval remain pending. Current published CI is linked in #59.
+
 ## What is implemented and where it stands
 
 CI verification is implementation evidence, not reviewed merge or release
 acceptance. W0–W3 are merged foundations; W4–W7 are implemented, CI-verified
-drafts. The audit is another reviewable change on top of that stack.
+drafts with agent review complete. The audit and review repairs are additional
+required dependencies. Counts below describe original stage proofs; the current
+combined review totals are above.
 
 | Stage | Modules | Implemented boundary | GitHub/evidence | Review state |
 | --- | --- | --- | --- | --- |
@@ -18,10 +37,10 @@ drafts. The audit is another reviewable change on top of that stack.
 | W1 | M1 | Isolated PostgreSQL/API/worker, local-only identity environment, guarded seed/reset, readiness and restart/outage rehearsal | PR #48, `docs/W1_LOCAL_RUNTIME.md`, `scripts/local_runtime.py` | Merged foundation; no hosted-service acceptance |
 | W2 | M2 | JWT/local identity boundary, race-safe provisioning, owner isolation, current-token rejection and durable account-action requests | [PR #49](https://github.com/dhruvtantia/P-insight-Beta-version/pull/49), `scripts/check_local_identity.py` | Merged; provider-session sign-out and request fulfillment remain W8/W9 |
 | W3 | M3/M4 | Owned portfolio lifecycle, private original bytes, immutable accepted revisions, projection checks and revision-aware cache identity | [PR #53](https://github.com/dhruvtantia/P-insight-Beta-version/pull/53), [PR #55](https://github.com/dhruvtantia/P-insight-Beta-version/pull/55) | Merged; audit repairs lifecycle/metadata edge cases |
-| W4 | M5 | One bounded CSV/XLSX command across wrappers, preview/confirm parity, source digest and idempotency, atomic source/revision/receipt | [Draft #54](https://github.com/dhruvtantia/P-insight-Beta-version/pull/54), 18 PostgreSQL checks | CI-verified; review and merge pending |
-| W5 | M6/M7 | Transactional job/outbox, independent bounded worker, four stages, heartbeat/lease/retry/cancel/supersession and fenced effects | [Draft #56](https://github.com/dhruvtantia/P-insight-Beta-version/pull/56), 24 PostgreSQL crash checks | CI-verified; review and merge pending |
-| W6 | M8 | Six normalized provider capabilities, explicit units/time/source/quality, request budgets, current-run observations, offline/synthetic-only operation | [Draft #57](https://github.com/dhruvtantia/P-insight-Beta-version/pull/57), 15 PostgreSQL checks | CI-verified; review and merge pending; no approved customer feed |
-| W7 | M9 | Owned accepted-position decimal ledger, partial coverage, exact totals/returns, stable allocation, provenance and pinned coherent reads | [Draft #58](https://github.com/dhruvtantia/P-insight-Beta-version/pull/58), 14 PostgreSQL checks, CI #117 | CI-verified; review and merge pending |
+| W4 | M5 | One bounded CSV/XLSX command across wrappers, preview/confirm parity, source digest and idempotency, atomic source/revision/receipt | [Draft #54](https://github.com/dhruvtantia/P-insight-Beta-version/pull/54), 18 original PostgreSQL checks | Agent review complete; R01/audit dependencies required; owner acceptance and merge pending |
+| W5 | M6/M7 | Transactional job/outbox, independent bounded worker, four stages, heartbeat/lease/retry/cancel/supersession and fenced effects | [Draft #56](https://github.com/dhruvtantia/P-insight-Beta-version/pull/56), 24 PostgreSQL crash checks | Agent review complete; audit dependencies required; owner acceptance and merge pending |
+| W6 | M8 | Six normalized provider capabilities, explicit units/time/source/quality, request budgets, current-run observations, offline/synthetic-only operation | [Draft #57](https://github.com/dhruvtantia/P-insight-Beta-version/pull/57), 15 original PostgreSQL checks | Agent review complete; R02/audit dependencies required; owner acceptance and merge pending |
+| W7 | M9 | Owned accepted-position decimal ledger, partial coverage, exact totals/returns, stable allocation, provenance and pinned coherent reads | [Draft #58](https://github.com/dhruvtantia/P-insight-Beta-version/pull/58), 14 original PostgreSQL checks, CI #117 | Agent review complete; R03/audit dependencies required; owner acceptance and merge pending |
 
 W0/W1 merge: `d47d386a939573cd07c9250004e6c6c52e87a5ff`.
 W2 merge: `d259693aa14d5f2a57686116a27b86820d3ae856`.
@@ -51,7 +70,7 @@ ordering, deletion rollback and competing activation, observation refresh/scope
 and busy recovery, exact pinned since-purchase responses and metadata validation.
 They supplement the existing 71 W4–W7 checks.
 
-## Completed local regression
+## Previous audit regression (historical source)
 
 Clean repair commit: `30f27530bad7b81c55bddf69c7f4b1e25f1441f1`; tree
 `1194341c1113355b37abd5d405e4abd3384c41a6`.
