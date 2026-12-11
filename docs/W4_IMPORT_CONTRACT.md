@@ -1,6 +1,8 @@
 # W4 Import Contract — v1
 
-Status: LOCAL_VERIFIED — W4 v1 implementation and acceptance are complete. Exact-commit CI evidence is maintained on PR #54.
+Status: CI_VERIFIED — W4 v1 implementation and local acceptance checks pass;
+draft PR #54 review, merge and post-merge attachment remain pending.
+Current cross-stage evidence: [W0–W7 stocktake](audits/W0_W7_STOCKTAKE.md).
 Scope: standalone synthetic/local INR Indian-equity/ETF import. W5–W9 remain separate stages.
 The existing draft [PR #54](https://github.com/dhruvtantia/P-insight-Beta-version/pull/54)
 contains the implementation. Merge, deployment, paid services and real customer data are not authorized.

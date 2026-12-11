@@ -1,6 +1,8 @@
 # W0–W7 integration audit and review plan
 
-Status: EXECUTING; repairs and focused checks complete, final regression/CI verification pending.
+Status: COMPLETE for stocktake, repairs and full local regression. Final-head CI
+and human review state are maintained on the audit draft linked from
+[review issue #59](https://github.com/dhruvtantia/P-insight-Beta-version/issues/59).
 Baseline: W7 `7bfa92ac8e8cf4559a8080f3b1b439d5b382b60f`, tree
 `636020d2d7e29ab3aef798b8b4167d47eb81dc22`.
 Previous verification: CI #117, 1,760 backend tests, 139 frontend checks and
@@ -56,6 +58,16 @@ drafts until their review requirements are met. This audit will reconcile the
 execution tracker and module issue status without claiming reviewed acceptance.
 
 ## Completion evidence
+
+The plan was committed first in `51362cf`. Repairs and regressions are in
+`30f27530bad7b81c55bddf69c7f4b1e25f1441f1`, tree
+`1194341c1113355b37abd5d405e4abd3384c41a6`. The clean-source audit gate passed:
+1,775 backend tests, W1 runtime/outage/restart, W2 identity and 79 native
+PostgreSQL checks. All 141 frontend and 31 root tooling tests, lint, generated
+contracts, type checking, production build and committed-history secret scan
+passed. Concurrent identity sanity passed 300 ownership checks and 32
+repeat-safe requests. The findings register records all nine dispositions.
+W8/W9 and human review/merge acceptance remain separate.
 
 Maintain a findings register alongside this plan, with severity, invariant,
 reproduction, fix commit, focused check, regression check and disposition. The

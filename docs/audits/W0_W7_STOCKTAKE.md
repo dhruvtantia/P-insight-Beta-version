@@ -2,7 +2,9 @@
 
 Recorded against W7 `7bfa92ac8e8cf4559a8080f3b1b439d5b382b60f` and the separate
 W0–W7 audit branch. [Audit plan](W0_W7_AUDIT_PLAN.md) |
-[Findings and repairs](W0_W7_FINDINGS.md). Audit final verification is in progress.
+[Findings and repairs](W0_W7_FINDINGS.md). Full local audit verification passed;
+final-head CI and review records are linked from
+[issue #59](https://github.com/dhruvtantia/P-insight-Beta-version/issues/59).
 
 ## What is implemented and where it stands
 
@@ -49,6 +51,27 @@ ordering, deletion rollback and competing activation, observation refresh/scope
 and busy recovery, exact pinned since-purchase responses and metadata validation.
 They supplement the existing 71 W4–W7 checks.
 
+## Completed local regression
+
+Clean repair commit: `30f27530bad7b81c55bddf69c7f4b1e25f1441f1`; tree
+`1194341c1113355b37abd5d405e4abd3384c41a6`.
+
+| Check | Result |
+| --- | --- |
+| Full backend and Ruff | 1,775 tests passed; 32 existing warnings retained |
+| W1 runtime | Startup, seed idempotence, database/worker restart, outage readiness and recovery passed; existing volume retained |
+| W2 identity | Owner isolation passed; additional 300 concurrent ownership checks and 32 repeat-safe account requests passed |
+| Native PostgreSQL | All 79 checks passed; clean source before/after and disposable database/process cleanup verified |
+| Frontend | All 141 tests, zero-warning lint, type checking, generated contracts and production build passed |
+| Root tooling/security | All 31 tests and hash-verified committed-history secret scan passed; zero secret findings |
+
+The final documentation commit does not alter these implementation files.
+GitHub CI repeats the checks on the published audit head, including Linux parser
+resource limits, fresh PostgreSQL migrations, isolated dependency installs,
+advisory policies and license inventories. Live CI links and reviewed acceptance
+belong to issue #59 and the audit PR; passing tests do not establish exhaustive
+correctness or W8/W9 release acceptance.
+
 ## Reproduce the audit
 
 Use the repository's locked backend environment and pinned Node/pnpm toolchain.
@@ -60,6 +83,7 @@ python scripts/check_workable_core.py --stage audit
 python scripts/stress_local_identity.py
 python scripts/security_checks.py install --destination .local-reports/audit-tools
 PINSIGHT_TEST_SCANNER=.local-reports/audit-tools/gitleaks python -m unittest discover -s scripts/tests -v
+python scripts/security_checks.py scan --scanner .local-reports/audit-tools/gitleaks
 ```
 
 The audit gate runs Ruff/full backend tests, W1 runtime checks, W2 identity and

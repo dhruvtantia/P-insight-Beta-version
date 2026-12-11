@@ -1,6 +1,8 @@
 # W5 durable jobs contract
 
-Status: LOCAL_VERIFIED. W5 implementation and regression acceptance are complete.
+Status: CI_VERIFIED. W5 implementation and regression checks pass; draft #56
+review, merge and post-merge attachment remain pending.
+Current cross-stage evidence: [W0–W7 stocktake](audits/W0_W7_STOCKTAKE.md).
 Builds on verified W4; W4 PR #54 is preserved and unmerged. Exact-head CI and
 review evidence are maintained on the separate stacked W5 draft PR.
 

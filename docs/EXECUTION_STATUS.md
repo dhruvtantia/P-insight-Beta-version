@@ -8,7 +8,11 @@ W0–W3 foundations are merged; W4–W7 implementations have passed CI and remai
 separate draft PRs awaiting review. Before W8/W9, the current work is the
 [W0–W7 integration audit and stocktake](audits/W0_W7_STOCKTAKE.md), its
 [repair register](audits/W0_W7_FINDINGS.md) and staged GitHub review sessions.
-Audit final verification is in progress. W7 baseline: `7bfa92ac8e8cf4559a8080f3b1b439d5b382b60f`.
+Full local audit verification passed: 1,775 backend tests, 141 frontend tests,
+79 PostgreSQL checks, 31 root tooling checks and runtime/identity sanity.
+Final-head CI and human review state are maintained in
+[review plan #59](https://github.com/dhruvtantia/P-insight-Beta-version/issues/59)
+and its linked audit draft. W7 baseline: `7bfa92ac8e8cf4559a8080f3b1b439d5b382b60f`.
 The B/C delivery entries below are historical evidence, not the current next-action queue.
 
 ## Current Release Direction
@@ -151,6 +155,9 @@ Record in the linked issue: selected batch/slice; allowed ownership surface; act
 
 GitHub Issues own live delivery state. The checkpoint owns the durable navigation and accepted evidence anchors. A merged PR is not a production deployment, and CODEOWNERS is not proof that branch protection is configured.
 
-## Next Session
+## Historical B/C Next-Session Note
+
+The current next action is the W0–W7 staged review in issue #59. The older
+queue below is retained as historical context and does not restart W2/W3.
 
 Read CORE_RELEASE, DATA_RESIDENCY and live delivery issues, then verify GitHub/local main and open drafts. PR #28's token slice and PR #27/C0 are accepted; do not repeat them. Next code is concurrent provisioning/private access, then API/revisions. Prepare an India-only service/data-flow/cost review for C1; do not apply the older Render template or assume a Mumbai database proves residency. B06 license/notices/choices and owner-admin enforcement remain gates for affected use/release. PR #25 needs current-main integration and separate delivery. Exact-backport review expires 2026-12-16 without automatic renewal. Preserve local evidence/installations/locked worktree; do not publish private findings or delete tracked runtime. Revisit B04 revision fencing when B09 lands.
