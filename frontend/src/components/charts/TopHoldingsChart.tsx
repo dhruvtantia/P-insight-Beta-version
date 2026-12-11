@@ -28,7 +28,8 @@ import {
   LabelList,
 } from 'recharts'
 import { TooltipHelp } from '@/components/common/TooltipHelp'
-import { SECTOR_COLORS, DEFAULT_SECTOR_COLOR, formatCurrency, formatPct } from '@/constants'
+import { SECTOR_COLORS, DEFAULT_SECTOR_COLOR } from '@/constants'
+import { formatPositionMoney, formatExactMoney, compareExactMoney, formatPositionPercent } from '@/lib/valuation'
 import { cn } from '@/lib/utils'
 import type { Holding } from '@/types'
 
@@ -46,7 +47,10 @@ interface ChartEntry {
   fullTicker: string
   name: string
   market_value: number
-  weight: number
+  market_value_exact?: string | null
+  pnl_exact?: string | null
+  pnl_pct_exact?: string | null
+  weight: number | null
   pnl: number
   pnl_pct: number
   sector: string
@@ -88,11 +92,11 @@ function CustomTooltip({ active, payload }: CustomTooltipProps) {
       <div className="space-y-1">
         <div className="flex justify-between gap-4">
           <span className="text-slate-500">Market Value</span>
-          <span className="font-semibold text-slate-800 tabular-nums">{formatCurrency(d.market_value)}</span>
+          <span className="font-semibold text-slate-800 tabular-nums">{formatPositionMoney(d.market_value_exact, d.market_value)}</span>
         </div>
         <div className="flex justify-between gap-4">
-          <span className="text-slate-500">Weight</span>
-          <span className="font-semibold text-slate-800 tabular-nums">{d.weight.toFixed(1)}%</span>
+          <span className="text-slate-500">Share of available value</span>
+          <span className="font-semibold text-slate-800 tabular-nums">{d.weight == null ? '—' : d.weight.toFixed(4) + '%'}</span>
         </div>
         <div className="flex justify-between gap-4 border-t border-slate-100 pt-1 mt-1">
           <span className="text-slate-500">P&amp;L</span>
@@ -100,7 +104,7 @@ function CustomTooltip({ active, payload }: CustomTooltipProps) {
             'font-semibold tabular-nums',
             pnlPositive ? 'text-emerald-600' : 'text-red-500'
           )}>
-            {pnlPositive ? '+' : ''}{formatCurrency(d.pnl)}
+            {pnlPositive ? '+' : ''}{formatPositionMoney(d.pnl_exact, d.pnl)}
           </span>
         </div>
         <div className="flex justify-between gap-4">
@@ -109,7 +113,7 @@ function CustomTooltip({ active, payload }: CustomTooltipProps) {
             'font-semibold tabular-nums',
             pnlPositive ? 'text-emerald-600' : 'text-red-500'
           )}>
-            {formatPct(d.pnl_pct)}
+            {formatPositionPercent(d.pnl_pct_exact, d.pnl_pct)}
           </span>
         </div>
         <div className="flex justify-between gap-4 border-t border-slate-100 pt-1 mt-1">
@@ -156,14 +160,19 @@ export function TopHoldingsChart({
   // Prepare & sort data
   const data: ChartEntry[] = [...holdings]
     .filter((h) => (h.market_value ?? 0) > 0)
-    .sort((a, b) => (b.market_value ?? 0) - (a.market_value ?? 0))
+    .sort((a, b) => a.market_value_exact !== undefined && b.market_value_exact !== undefined
+      ? compareExactMoney(b.market_value_exact, a.market_value_exact)
+      : (b.market_value ?? 0) - (a.market_value ?? 0))
     .slice(0, limit)
     .map((h) => ({
       ticker: h.ticker.replace(/\.(NS|BSE|BO)$/i, ''),   // strip exchange suffix
       fullTicker: h.ticker,
       name: h.name,
       market_value: h.market_value ?? 0,
-      weight: h.weight ?? 0,
+      weight: h.available_weight_pct ?? h.weight ?? null,
+      market_value_exact: h.market_value_exact,
+      pnl_exact: h.pnl_exact,
+      pnl_pct_exact: h.pnl_pct_exact,
       pnl: h.pnl ?? 0,
       pnl_pct: h.pnl_pct ?? 0,
       sector: h.sector ?? 'Unknown',
@@ -241,9 +250,9 @@ export function TopHoldingsChart({
                 ))}
                 {/* Inline value label to the right of each bar */}
                 <LabelList
-                  dataKey="market_value"
+                  dataKey="market_value_exact"
                   position="right"
-                  formatter={(v: number) => formatCurrency(v)}
+                  formatter={(v: string) => formatExactMoney(v)}
                   style={{ fontSize: 10, fill: '#64748b', fontWeight: 500 }}
                 />
               </Bar>

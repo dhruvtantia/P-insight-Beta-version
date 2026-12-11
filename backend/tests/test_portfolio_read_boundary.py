@@ -16,6 +16,6 @@ def test_context_builder_reuses_portfolio_read_metrics(client, seed_uploaded_por
     assert context.total_cost == bundle["summary"]["total_cost"]
     assert context.total_pnl == bundle["summary"]["total_pnl"]
     assert context.num_holdings == bundle["summary"]["num_holdings"]
-    assert context.num_sectors == bundle["risk_snapshot"]["num_sectors"]
-    assert context.risk_profile == bundle["risk_snapshot"]["risk_profile"]
-    assert context.max_holding_weight == bundle["risk_snapshot"]["max_holding_weight"]
+    assert bundle["risk_snapshot"] is None
+    assert context.num_sectors == len(bundle["sectors"])
+    assert bundle["meta"]["deferred_features"] == ["history", "risk", "quant"]

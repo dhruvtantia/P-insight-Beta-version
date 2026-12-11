@@ -123,6 +123,12 @@ class PortfolioManagerService:
             return DeleteResponse(
                 success=False, deleted_id=portfolio_id, message="Portfolio not found"
             )
+        if self.user_id is None and p.user_id is not None:
+            lock_import_owner(self.db, user_id=p.user_id)
+        p = self.db.scalar(self._scope(select(Portfolio)).where(Portfolio.id == portfolio_id)
+                           .with_for_update().execution_options(populate_existing=True))
+        if p is None:
+            return DeleteResponse(success=False, deleted_id=portfolio_id, message="Portfolio not found")
         was_active = p.is_active
         from app.models.import_command import ImportCommand
         self.db.query(ImportCommand).filter(
@@ -295,14 +301,15 @@ class PortfolioManagerService:
         if settings.AUTH_ENABLED and not source_content:
             raise ValueError("Authenticated refresh requires source evidence")
 
+        if self.user_id is None and p.user_id is not None:
+            lock_import_owner(self.db, user_id=p.user_id)
+
         # Serialize replacement with background writes against the same portfolio.
-        if self.user_id is not None:
-            locked = self.db.scalar(select(Portfolio).where(
-                Portfolio.id == portfolio_id, Portfolio.user_id == self.user_id,
-            ).with_for_update().execution_options(populate_existing=True))
-            if locked is None:
-                raise ValueError(f"Portfolio {portfolio_id} not found")
-            p = locked
+        locked = self.db.scalar(self._scope(select(Portfolio)).where(Portfolio.id == portfolio_id)
+                                .with_for_update().execution_options(populate_existing=True))
+        if locked is None:
+            raise ValueError(f"Portfolio {portfolio_id} not found")
+        p = locked
         if check_expected_revision and p.active_revision_id != expected_revision_id:
             from app.services.revision_service import RevisionConflict
 

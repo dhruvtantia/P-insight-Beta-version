@@ -17,7 +17,8 @@
 'use client'
 
 import { TooltipHelp } from '@/components/common/TooltipHelp'
-import { formatCurrency, SECTOR_COLORS, DEFAULT_SECTOR_COLOR } from '@/constants'
+import { SECTOR_COLORS, DEFAULT_SECTOR_COLOR } from '@/constants'
+import { formatPositionMoney, formatExactMoney, sumExactMoney } from '@/lib/valuation'
 import { cn } from '@/lib/utils'
 import type { SectorAllocation } from '@/types'
 
@@ -58,13 +59,13 @@ export function SectorBreakdown({
   selectedSector,
   onSectorClick,
 }: SectorBreakdownProps) {
-  const totalValue = sectors.reduce((s, sec) => s + sec.value, 0)
+  const partial = sectors.some(s => s.valuation_complete === false)
 
   return (
     <div className="card overflow-hidden">
       {/* Header */}
       <div className="flex items-center gap-2 px-5 py-4 border-b border-slate-100">
-        <h3 className="text-sm font-semibold text-slate-800">Sector Allocation</h3>
+        <h3 className="text-sm font-semibold text-slate-800">{partial ? 'Sector Allocation (available prices)' : 'Sector Allocation'}</h3>
         <TooltipHelp metric="sector_concentration" />
         {!loading && sectors.length > 0 && (
           <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500 ml-auto">
@@ -72,6 +73,8 @@ export function SectorBreakdown({
           </span>
         )}
       </div>
+
+      {partial && <p className="px-5 pt-3 text-xs text-amber-700">Shares of available value; holdings without usable prices are excluded.</p>}
 
       {/* Phase 2 chart slot ─────────────────────────────────────────────────
           Uncomment and replace the placeholder below when adding Recharts:
@@ -135,7 +138,7 @@ export function SectorBreakdown({
                         {s.num_holdings} {s.num_holdings === 1 ? 'stock' : 'stocks'}
                       </span>
                       <span className="text-xs font-bold text-slate-800 tabular-nums w-10 text-right">
-                        {s.weight_pct.toFixed(1)}%
+                        {s.allocation_available === false ? '—' : s.weight_pct.toFixed(4) + '%'}
                       </span>
                     </div>
                   </div>
@@ -187,10 +190,10 @@ export function SectorBreakdown({
                       </div>
                     </td>
                     <td className="px-5 py-2 text-right text-slate-600 tabular-nums">
-                      {formatCurrency(s.value)}
+                      {formatPositionMoney(s.value_exact, s.value)}
                     </td>
                     <td className="px-5 py-2 text-right font-bold text-slate-800 tabular-nums">
-                      {s.weight_pct.toFixed(1)}%
+                      {s.allocation_available === false ? '—' : s.weight_pct.toFixed(4) + '%'}
                     </td>
                   </tr>
                 ))}
@@ -198,9 +201,9 @@ export function SectorBreakdown({
                 <tr className="border-t border-slate-200 bg-slate-50">
                   <td className="px-5 py-2 text-xs font-bold text-slate-700">Total</td>
                   <td className="px-5 py-2 text-right text-xs font-bold text-slate-800 tabular-nums">
-                    {formatCurrency(totalValue)}
+                    {formatExactMoney(sumExactMoney(sectors.map(s => s.value_exact)))}
                   </td>
-                  <td className="px-5 py-2 text-right text-xs font-bold text-slate-800">100%</td>
+                  <td className="px-5 py-2 text-right text-xs font-bold text-slate-800">{sectors.some(s => s.allocation_available === false) ? '—' : '100.0000%'}</td>
                 </tr>
               </tbody>
             </table>

@@ -241,24 +241,38 @@ function toFeatureRegistryResponse(response: ApiFeatureRegistryResponse): Featur
 
 // ─── Portfolio API ────────────────────────────────────────────────────────────
 
+export interface PortfolioReadSelection {
+  portfolioId?: number
+  revisionId?: number
+  expectedReadToken?: string
+}
+
+function withPortfolioRead(endpoint: string, mode: DataMode, selection?: PortfolioReadSelection): string {
+  const params = new URLSearchParams({ mode })
+  if (selection?.portfolioId !== undefined) params.set('portfolio_id', String(selection.portfolioId))
+  if (selection?.revisionId !== undefined) params.set('revision_id', String(selection.revisionId))
+  if (selection?.expectedReadToken !== undefined) params.set('expected_read_token', selection.expectedReadToken)
+  return `${endpoint}?${params}`
+}
+
 export const portfolioApi = {
   /**
    * Bundled portfolio endpoint — holdings (with pre-computed metrics),
    * summary, and sector allocation in one round trip.
    * Use this in preference to the three separate calls below.
    */
-  getPortfolioFull: (mode: DataMode) =>
-    apiFetch<PortfolioFullResponse>(withMode('/api/v1/portfolio/full', mode)),
+  getPortfolioFull: (mode: DataMode, selection?: PortfolioReadSelection) =>
+    apiFetch<PortfolioFullResponse>(withPortfolioRead('/api/v1/portfolio/full', mode, selection)),
 
   // ── Legacy single-resource endpoints (kept for backward compatibility) ────
-  getHoldings: (mode: DataMode) =>
-    apiFetch<Holding[]>(withMode('/api/v1/portfolio/', mode)),
+  getHoldings: (mode: DataMode, selection?: PortfolioReadSelection) =>
+    apiFetch<Holding[]>(withPortfolioRead('/api/v1/portfolio/', mode, selection)),
 
-  getSummary: (mode: DataMode) =>
-    apiFetch<PortfolioSummary>(withMode('/api/v1/portfolio/summary', mode)),
+  getSummary: (mode: DataMode, selection?: PortfolioReadSelection) =>
+    apiFetch<PortfolioSummary>(withPortfolioRead('/api/v1/portfolio/summary', mode, selection)),
 
-  getSectorAllocation: (mode: DataMode) =>
-    apiFetch<SectorAllocation[]>(withMode('/api/v1/portfolio/sectors', mode)),
+  getSectorAllocation: (mode: DataMode, selection?: PortfolioReadSelection) =>
+    apiFetch<SectorAllocation[]>(withPortfolioRead('/api/v1/portfolio/sectors', mode, selection)),
 
   uploadPortfolio: async (file: File, sourceDigest: string, importCommandId: string): Promise<UploadResponse> => {
     const formData = new FormData()

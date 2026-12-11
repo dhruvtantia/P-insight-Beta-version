@@ -91,7 +91,10 @@ def record_accepted_prices(db, portfolio, holdings, now):
         )
 
 
-def current_observations(db, portfolio, *, kind=None):
+_UNSELECTED = object()
+
+
+def current_observations(db, portfolio, *, kind=None, job_id=_UNSELECTED):
     if portfolio is None or portfolio.user_id is None or portfolio.active_revision_id is None:
         return []
     latest = db.scalar(
@@ -103,7 +106,7 @@ def current_observations(db, portfolio, *, kind=None):
         )
         .order_by(DurableJob.run_number.desc())
         .limit(1)
-    )
+    ) if job_id is _UNSELECTED else job_id
     query = select(MarketObservation).where(
         MarketObservation.portfolio_id == portfolio.id,
         MarketObservation.user_id == portfolio.user_id,

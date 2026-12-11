@@ -29,7 +29,8 @@ function load(relative) {
   }).outputText
   const local = createRequire(filename)
   vm.runInThisContext('(function(require,module,exports){' + output + '\n})', { filename })(
-    name => name === '@/lib/supabaseClient' ? { getAccessToken: async () => null }
+    name => name === 'next/navigation' ? { useRouter: () => ({ push() {} }) }
+      : name === '@/lib/supabaseClient' ? { getAccessToken: async () => null }
       : name.startsWith('@/') ? load('src/' + name.slice(2)) : local(name), testModule, testModule.exports,
   )
   return testModule.exports
@@ -193,4 +194,95 @@ test('missing totals render unavailable while partial totals declare coverage', 
   assert.match(markup, /1\/2 holdings priced · 50% coverage/)
   assert.match(markup, /Unavailable until all holdings have usable prices/)
   assert.doesNotMatch(markup, /▼ Loss/)
+})
+
+
+const { formatExactMoney, sumExactMoney, compareExactMoney, formatPositionPercent } = load('src/lib/valuation.ts')
+const { HoldingsTable } = load('src/components/modules/HoldingsTable.tsx')
+const { SectorBreakdown } = load('src/components/modules/SectorBreakdown.tsx')
+for (const [amount, displayed] of [
+  ['0.01', '₹0.01'], ['-0.01', '-₹0.01'], ['1234567.89', '₹12,34,567.89'],
+  ['999999999999999999999.99', '₹99,99,99,99,99,99,99,99,99,999.99'],
+]) {
+  test(`exact position money preserves ${amount}`, () => assert.equal(formatExactMoney(amount), displayed))
+}
+
+test('exact totals preserve paise and distinguish missing from zero', () => {
+  assert.equal(sumExactMoney(['999999999999999999999.99', '0.01']), '1000000000000000000000.00')
+  assert.equal(sumExactMoney([null, null]), null)
+  assert.equal(sumExactMoney(['0.00', null]), '0.00')
+  assert.equal(sumExactMoney(['1.01', null], true), null)
+  assert.equal(sumExactMoney(['-1.01', '1.00']), '-0.01')
+  for (const value of ['NaN', 'Infinity', '1.2', '1e99', '1.00x']) assert.equal(formatExactMoney(value), '—')
+})
+
+const ledgerHoldings = [
+  { ticker: 'AAA', name: 'AAA', sector: 'Technology', quantity: 1.005, quantity_exact: '1.005', average_cost: 1, currency: 'INR', market_value: 2.01, market_value_exact: '2.01', pnl: 1, pnl_exact: '1.00', weight: 66.5563 },
+  { ticker: 'BBB', name: 'BBB', sector: 'Financial Services', quantity: 1.005, quantity_exact: '1.005', average_cost: 1, currency: 'INR', market_value: 1.01, market_value_exact: '1.01', pnl: 0, pnl_exact: '0.00', weight: 33.4437 },
+]
+
+test('summary and holding rows display the same paise ledger without integer rounding', () => {
+  const summary = renderToStaticMarkup(React.createElement(PortfolioSummaryCards, { summary: {
+    total_value: 3.02, total_value_exact: '3.02', total_cost: 2.02, total_cost_exact: '2.02',
+    total_pnl: 1, total_pnl_exact: '1.00', total_pnl_pct: 49.505, num_holdings: 2,
+    valuation_complete: true, priced_holdings: 2, coverage_pct: 100,
+  } }))
+  const table = renderToStaticMarkup(React.createElement(HoldingsTable, { holdings: ledgerHoldings }))
+  assert.match(summary, /₹3.02/)
+  assert.match(table, /₹2.01/)
+  assert.match(table, /₹1.01/)
+  assert.match(table, /₹3.02/)
+  assert.match(table, /100.0000%/)
+})
+
+test('filtered and limited footer counts and sums only the displayed holdings', () => {
+  const table = renderToStaticMarkup(React.createElement(HoldingsTable, { holdings: ledgerHoldings, limit: 1 }))
+  assert.match(table, /Displayed · 1 holdings · 1 priced/)
+  assert.match(table, /66.5563%/)
+  assert.doesNotMatch(table, /₹3.02/)
+})
+
+test('all-unpriced footer cannot invent zero value P&L or complete allocation', () => {
+  const holdings = ledgerHoldings.map(h => ({ ...h, market_value: null, market_value_exact: null, pnl: null, pnl_exact: null, weight: null }))
+  const table = renderToStaticMarkup(React.createElement(HoldingsTable, { holdings }))
+  const footer = table.slice(table.indexOf('<tfoot>'))
+  assert.match(footer, /0 priced/)
+  assert.doesNotMatch(footer, /₹0|100%|100.0000%/)
+})
+
+test('partial sector display identifies the available-value denominator and exact value', () => {
+  const markup = renderToStaticMarkup(React.createElement(SectorBreakdown, { sectors: [{
+    sector: 'Technology', value: 2.01, value_exact: '2.01', weight_pct: 100, num_holdings: 2,
+    valuation_complete: false, priced_holdings: 1, missing_holdings: 1,
+  }] }))
+  assert.match(markup, /Sector Allocation \(available prices\)/)
+  assert.match(markup, /holdings without usable prices are excluded/)
+  assert.match(markup, /₹2.01/)
+})
+
+test('all core transport reads can pin portfolio revision and observation identity', async t => {
+  const calls = []
+  t.mock.method(globalThis, 'fetch', async url => {
+    calls.push(url)
+    return { ok: true, json: async () => ({}) }
+  })
+  const { portfolioApi } = load('src/services/api.ts')
+  for (const method of ['getPortfolioFull', 'getHoldings', 'getSummary', 'getSectorAllocation']) {
+    await portfolioApi[method]('uploaded', { portfolioId: 17, revisionId: 31, expectedReadToken: 'a'.repeat(64) })
+  }
+  for (const call of calls) {
+    const url = new URL(call)
+    assert.equal(url.searchParams.get('portfolio_id'), '17')
+    assert.equal(url.searchParams.get('revision_id'), '31')
+    assert.equal(url.searchParams.get('expected_read_token'), 'a'.repeat(64))
+  }
+})
+
+
+test('sorting and percentage display preserve exact decimal significance', () => {
+  assert.equal(compareExactMoney('999999999999999999999.99', '999999999999999999999.98'), 1)
+  assert.equal(compareExactMoney(null, '0.00'), -1)
+  assert.equal(formatPositionPercent('999999999999999.1234'), '+99,99,99,99,99,99,999.1234%')
+  assert.equal(formatPositionPercent('-0.0001'), '-0.0001%')
+  assert.equal(formatPositionPercent(null), '—')
 })

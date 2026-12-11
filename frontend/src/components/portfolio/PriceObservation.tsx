@@ -1,12 +1,11 @@
 import type { components } from '@/generated/api-types'
-import { formatCurrency } from '@/constants'
 
 type Observation = components['schemas']['Observation']
 
 export function PriceObservation({ observation }: { observation?: Observation | null }) {
   const state = observation?.quality ?? 'unknown'
   const value = observation?.value
-  const amount = typeof value === 'number' && observation?.currency === 'INR' ? formatCurrency(value) : '—'
+  const amount = typeof value === 'number' && observation?.currency === 'INR' ? new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(value) : '—'
   return <div className="text-right text-xs" aria-label={`Price ${state}`}>
     <span className="font-medium tabular-nums">{amount}</span>
     <span className="ml-1 rounded border border-slate-200 px-1 text-[10px]">{state.replaceAll('_', ' ')}</span>

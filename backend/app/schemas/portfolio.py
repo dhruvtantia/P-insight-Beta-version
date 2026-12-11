@@ -94,6 +94,26 @@ class ObservedHolding(HoldingBase):
     price_observation: Observation | None = None
 
 
+class ReadProvenance(BaseModel):
+    portfolio_id: int | None = None
+    revision_id: int | None = None
+    revision_number: int | None = None
+    job_id: int | None = None
+    accepted_at: datetime | None = None
+    read_at: datetime
+    price_as_of_min: datetime | None = None
+    price_as_of_max: datetime | None = None
+    sources: dict[str, int] = Field(default_factory=dict)
+    qualities: dict[str, int] = Field(default_factory=dict)
+    position_source: Literal['accepted_revision', 'legacy_projection', 'empty']
+    source_kind: Literal['uploaded_file', 'broker_reported', 'legacy_db_snapshot', 'legacy_projection', 'empty', 'unknown'] = 'unknown'
+    methodology: Literal['positions_decimal_v1'] = 'positions_decimal_v1'
+    rounding: Literal['ROUND_HALF_UP'] = 'ROUND_HALF_UP'
+    money_decimals: Literal[2] = 2
+    allocation_decimals: Literal[4] = 4
+    read_token: str
+
+
 class HoldingEnriched(ObservedHolding):
     """
     HoldingBase extended with pre-computed portfolio-level metrics.
@@ -105,6 +125,15 @@ class HoldingEnriched(ObservedHolding):
     weight:       Optional[float] = Field(None, description="holding's % share of total portfolio value")
     market_value_uses_fallback: bool = Field(False,
         description="True when market_value used average_cost because no trusted current_price was available")
+    cost_basis: float | None = None
+    quantity_exact: str | None = None
+    average_cost_exact: str | None = None
+    cost_basis_exact: str | None = None
+    market_value_exact: str | None = None
+    pnl_exact: str | None = None
+    pnl_pct_exact: str | None = None
+    available_weight_pct: float | None = None
+    provenance: ReadProvenance | None = None
 
 
 # ─── Portfolio Schemas ────────────────────────────────────────────────────────
@@ -142,9 +171,15 @@ class PortfolioSummary(BaseModel):
     currency: str = 'INR'
     valuation_basis: str = 'available_prices'
     unsupported_currency_holdings: int = 0
+    allocation_available: bool = False
     num_holdings: int
     top_sector: Optional[str] = None
     data_source: str = "unknown"
+    total_value_exact: str | None = None
+    total_cost_exact: str | None = None
+    total_pnl_exact: str | None = None
+    total_pnl_pct_exact: str | None = None
+    provenance: ReadProvenance | None = None
 
 
 class SectorAllocation(BaseModel):
@@ -152,6 +187,19 @@ class SectorAllocation(BaseModel):
     value: float
     weight_pct: float
     num_holdings: int
+    value_exact: str | None = None
+    weight_basis: Literal['available_prices'] = 'available_prices'
+    valuation_complete: bool = False
+    priced_holdings: int = 0
+    missing_holdings: int = 0
+    coverage_pct: float = 0
+    allocation_available: bool = True
+    provenance: ReadProvenance | None = None
+    price_sources: dict[str, int] = Field(default_factory=dict)
+    price_qualities: dict[str, int] = Field(default_factory=dict)
+    price_as_of_min: datetime | None = None
+    price_as_of_max: datetime | None = None
+    classification_sources: dict[str, int] = Field(default_factory=dict)
 
 
 # ─── Risk Snapshot (concentration + diversification) ─────────────────────────
@@ -258,6 +306,16 @@ class PortfolioBundleMeta(BaseModel):
     incomplete:         bool          = False
     # ``lifecycle_state`` is the single authoritative state label for this portfolio.
     lifecycle_state:    str           = "ready"  # empty | enriching | degraded | ready
+    revision_id: int | None = None
+    provenance: ReadProvenance | None = None
+    deferred_features: list[str] = Field(default_factory=list)
+
+
+class PortfolioConsistency(BaseModel):
+    holdings_value_exact: str | None
+    sectors_value_exact: str | None
+    summary_value_exact: str | None
+    reconciled: bool
 
 
 # ─── Portfolio Full Response ──────────────────────────────────────────────────
@@ -285,6 +343,7 @@ class PortfolioFullResponse(BaseModel):
     risk_snapshot:        Optional[RiskSnapshot]      = None   # null when portfolio is empty
     fundamentals_summary: FundamentalsSummary         = Field(default_factory=FundamentalsSummary)
     meta:                 Optional[PortfolioBundleMeta] = None
+    consistency: PortfolioConsistency | None = None
 
 
 class RiskMetrics(BaseModel):

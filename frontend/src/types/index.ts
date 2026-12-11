@@ -64,6 +64,15 @@ export interface DataModeConfig {
 // ─── Portfolio ────────────────────────────────────────────────────────────────
 
 export interface Holding {
+  quantity_exact?: string | null
+  average_cost_exact?: string | null
+  cost_basis?: number | null
+  cost_basis_exact?: string | null
+  market_value_exact?: string | null
+  pnl_exact?: string | null
+  pnl_pct_exact?: string | null
+  available_weight_pct?: number | null
+  provenance?: import('@/generated/api-types').components['schemas']['ReadProvenance'] | null
   price_observation?: import('@/generated/api-types').components['schemas']['Observation'] | null
   id?: number
   ticker: string
@@ -81,13 +90,13 @@ export interface Holding {
   // 'mock_fallback' — deprecated, kept for legacy mock-mode support
   // 'uploaded'    — price came from uploaded file
   // 'broker'      — price reported by a connected broker
-  data_source?: 'live' | 'db_only' | 'unavailable' | 'mock_fallback' | 'uploaded' | 'broker' | null
-  price_status?: 'live' | 'stale' | 'missing' | 'fallback_average_cost' | 'uploaded_current_price' | 'broker_reported' | 'provider_failed' | 'pending' | 'unknown' | null
+  data_source?: 'live' | 'db_only' | 'unavailable' | 'mock_fallback' | 'uploaded' | 'broker' | 'synthetic' | null
+  price_status?: 'live' | 'stale' | 'missing' | 'fallback_average_cost' | 'uploaded_current_price' | 'broker_reported' | 'provider_failed' | 'pending' | 'unknown' | 'available' | 'unsupported' | 'synthetic' | null
   price_source?: 'yfinance' | 'uploaded_csv' | 'db_only' | 'average_cost' | 'unknown' | string | null
   price_timestamp?: string | null
   price_failure_reason?: string | null
   // Enrichment provenance — set after upload enrichment pipeline (Phase 3)
-  sector_status?:       'from_file' | 'yfinance' | 'fmp' | 'static_map' | 'unknown' | null
+  sector_status?:       'from_file' | 'yfinance' | 'fmp' | 'static_map' | 'unknown' | 'legacy_unverified' | 'synthetic' | null
   fundamentals_status?: 'fetched' | 'unavailable' | 'pending' | null
   enrichment_status?:   'enriched' | 'partial' | 'failed' | 'pending' | null
   // Derived (computed on frontend)
@@ -99,6 +108,11 @@ export interface Holding {
 }
 
 export interface PortfolioSummary {
+  total_value_exact?: string | null
+  total_cost_exact?: string | null
+  total_pnl_exact?: string | null
+  total_pnl_pct_exact?: string | null
+  provenance?: import('@/generated/api-types').components['schemas']['ReadProvenance'] | null
   total_value: number | null
   total_cost: number | null
   total_pnl: number | null
@@ -113,9 +127,23 @@ export interface PortfolioSummary {
   currency?: string
   valuation_basis?: string
   unsupported_currency_holdings?: number
+  allocation_available?: boolean
 }
 
 export interface SectorAllocation {
+  value_exact?: string | null
+  weight_basis?: 'available_prices'
+  price_sources?: Record<string, number>
+  price_qualities?: Record<string, number>
+  price_as_of_min?: string | null
+  price_as_of_max?: string | null
+  classification_sources?: Record<string, number>
+  allocation_available?: boolean
+  valuation_complete?: boolean
+  priced_holdings?: number
+  missing_holdings?: number
+  coverage_pct?: number
+  provenance?: import('@/generated/api-types').components['schemas']['ReadProvenance'] | null
   sector: string
   value: number
   weight_pct: number
@@ -248,7 +276,7 @@ export interface HoldingStatus {
   name:                string
   normalized_ticker:   string | null
   enrichment_status:   'enriched' | 'partial' | 'failed' | 'pending' | null
-  sector_status:       'from_file' | 'yfinance' | 'fmp' | 'static_map' | 'unknown' | null
+  sector_status:       'from_file' | 'yfinance' | 'fmp' | 'static_map' | 'unknown' | 'legacy_unverified' | 'synthetic' | null
   fundamentals_status: 'fetched' | 'unavailable' | 'pending' | null
   peers_status:        'found' | 'none' | 'pending' | null
   last_enriched_at:    string | null   // ISO datetime
@@ -484,6 +512,9 @@ export interface FundamentalsSummary {
  * store-stitching between usePortfolioStore and useDataModeStore.
  */
 export interface PortfolioBundleMeta {
+  revision_id?: number | null
+  provenance?: import('@/generated/api-types').components['schemas']['ReadProvenance'] | null
+  deferred_features?: string[]
   mode:                string
   portfolio_id:        number | null
   portfolio_name:      string | null
@@ -519,6 +550,7 @@ export interface PortfolioBundleMeta {
  *   meta                 — provenance, enrichment state, as_of timestamp
  */
 export interface PortfolioFullResponse {
+  consistency?: import('@/generated/api-types').components['schemas']['PortfolioConsistency'] | null
   holdings:              Holding[]
   summary:               PortfolioSummary
   sectors:               SectorAllocation[]

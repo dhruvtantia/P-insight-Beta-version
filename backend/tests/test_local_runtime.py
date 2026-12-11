@@ -136,7 +136,7 @@ def test_check_verifies_host_api_and_fails_closed(monkeypatch, tmp_path):
     assert '"passed": false' in (tmp_path / ".local-reports" / "w1.json").read_text()
 
 
-@pytest.mark.parametrize("stage,failed,expected", [("w1", False, 0), ("w1", True, 1), ("w4", False, 0), ("w5", False, 0), ("w5", True, 1), ("w6", False, 0), ("w6", True, 1), ("core", False, 1)])
+@pytest.mark.parametrize("stage,failed,expected", [("w1", False, 0), ("w1", True, 1), ("w4", False, 0), ("w5", False, 0), ("w5", True, 1), ("w6", False, 0), ("w6", True, 1), ("w7", False, 0), ("w7", True, 1), ("core", False, 1)])
 def test_gate_fails_closed_and_redacts_output(monkeypatch, tmp_path, stage, failed, expected):
     path = Path(__file__).resolve().parents[2] / "scripts/check_workable_core.py"
     spec = importlib.util.spec_from_file_location("gate_cli", path)

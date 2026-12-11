@@ -1,25 +1,17 @@
 'use client'
 
+import { PriceObservation } from '@/components/portfolio/PriceObservation'
+import { formatPositionMoney, formatPositionPercent } from '@/lib/valuation'
+
 import { usePortfolio }         from '@/hooks/usePortfolio'
 import { PageLoader }           from '@/components/common/LoadingSpinner'
 import { TooltipHelp }          from '@/components/common/TooltipHelp'
 import { QuickActionBar }       from '@/components/ui/QuickActionBar'
 import { InlineHelperText }     from '@/components/ui/InlineHelperText'
-import { formatCurrency, formatPct, SECTOR_COLORS, DEFAULT_SECTOR_COLOR } from '@/constants'
+import { SECTOR_COLORS, DEFAULT_SECTOR_COLOR } from '@/constants'
 import { cn }                   from '@/lib/utils'
 import { Users, GitFork }       from 'lucide-react'
 import type { Holding }         from '@/types'
-
-function priceStateLabel(status: Holding['price_status'], usesFallback?: boolean) {
-  if (usesFallback) return 'Cost basis'
-  if (status === 'live') return 'Live'
-  if (status === 'uploaded_current_price') return 'Uploaded'
-  if (status === 'missing') return 'Missing'
-  if (status === 'provider_failed') return 'Failed'
-  if (status === 'pending') return 'Pending'
-  if (status === 'stale') return 'Stale'
-  return null
-}
 
 export default function HoldingsPage() {
   const { holdings, summary, loading, error } = usePortfolio()
@@ -33,10 +25,10 @@ export default function HoldingsPage() {
       {summary && (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
           {[
-            { label: 'Total Value', value: formatCurrency(summary.total_value) },
-            { label: 'Total Cost',  value: formatCurrency(summary.total_cost) },
-            { label: 'Total P&L',   value: formatCurrency(summary.total_pnl), colored: true, positive: summary.total_pnl != null && summary.total_pnl >= 0 },
-            { label: 'P&L %',       value: formatPct(summary.total_pnl_pct), colored: true, positive: summary.total_pnl_pct != null && summary.total_pnl_pct >= 0 },
+            { label: 'Total Value', value: formatPositionMoney(summary.total_value_exact, summary.total_value) },
+            { label: 'Total Cost',  value: formatPositionMoney(summary.total_cost_exact, summary.total_cost) },
+            { label: 'Total P&L',   value: formatPositionMoney(summary.total_pnl_exact, summary.total_pnl), colored: true, positive: summary.total_pnl != null && summary.total_pnl >= 0 },
+            { label: 'P&L %',       value: formatPositionPercent(summary.total_pnl_pct_exact, summary.total_pnl_pct), colored: true, positive: summary.total_pnl_pct != null && summary.total_pnl_pct >= 0 },
           ].map(({ label, value, colored, positive }) => (
             <div key={label} className="card p-4">
               <p className="text-xs text-slate-500 mb-1">{label}</p>
@@ -114,39 +106,22 @@ export default function HoldingsPage() {
                       {h.sector ?? 'Unknown'}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-xs text-slate-600 text-right">{h.quantity}</td>
-                  <td className="px-4 py-3 text-xs text-slate-600 text-right">{formatCurrency(h.average_cost)}</td>
+                  <td className="px-4 py-3 text-xs text-slate-600 text-right">{h.quantity_exact ?? h.quantity}</td>
+                  <td className="px-4 py-3 text-xs text-slate-600 text-right">{h.currency === 'INR' ? new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(h.average_cost) : 'Unsupported currency'}</td>
                   <td className="px-4 py-3 text-xs font-medium text-slate-700 text-right">
-                    <div className="flex items-center justify-end gap-1.5">
-                      <span>{h.current_price != null ? formatCurrency(h.current_price) : '—'}</span>
-                      {priceStateLabel(h.price_status, h.market_value_uses_fallback) && (
-                        <span
-                          className={cn(
-                            'rounded-full border px-1.5 py-0.5 text-[10px] font-semibold',
-                            h.market_value_uses_fallback || h.price_status === 'missing' || h.price_status === 'provider_failed'
-                              ? 'border-amber-200 bg-amber-50 text-amber-700'
-                              : h.price_status === 'live'
-                                ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                                : 'border-slate-200 bg-slate-50 text-slate-500'
-                          )}
-                          title={h.price_failure_reason ?? undefined}
-                        >
-                          {priceStateLabel(h.price_status, h.market_value_uses_fallback)}
-                        </span>
-                      )}
-                    </div>
+                    <PriceObservation observation={h.price_observation} />
                   </td>
                   <td className="px-4 py-3 text-xs text-slate-700 text-right font-medium">
-                    {h.market_value != null ? formatCurrency(h.market_value) : '—'}
+                    {formatPositionMoney(h.market_value_exact, h.market_value)}
                   </td>
                   <td className={cn('px-4 py-3 text-xs font-semibold text-right', (h.pnl ?? 0) >= 0 ? 'text-gain' : 'text-loss')}>
-                    {h.pnl != null ? formatCurrency(h.pnl) : '—'}
+                    {formatPositionMoney(h.pnl_exact, h.pnl)}
                   </td>
                   <td className={cn('px-4 py-3 text-xs font-bold text-right', (h.pnl_pct ?? 0) >= 0 ? 'text-gain' : 'text-loss')}>
-                    {h.pnl_pct != null ? formatPct(h.pnl_pct) : '—'}
+                    {h.pnl_pct != null ? formatPositionPercent(h.pnl_pct_exact, h.pnl_pct) : '—'}
                   </td>
                   <td className="px-4 py-3 text-xs text-slate-500 text-right">
-                    {h.weight != null ? `${h.weight.toFixed(1)}%` : '—'}
+                    {h.weight != null ? `${h.weight.toFixed(4)}%` : '—'}
                   </td>
                 </tr>
               ))}

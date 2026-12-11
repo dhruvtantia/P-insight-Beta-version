@@ -18,7 +18,7 @@
 
 import { TrendingUp, TrendingDown, Wallet, BarChart2, IndianRupee, Percent } from 'lucide-react'
 import { TooltipHelp } from '@/components/common/TooltipHelp'
-import { formatCurrency, formatPct } from '@/constants'
+import { formatPositionMoney, formatPositionPercent } from '@/lib/valuation'
 import { cn } from '@/lib/utils'
 import type { PortfolioSummary } from '@/types'
 
@@ -118,18 +118,18 @@ export function PortfolioSummaryCards({ summary, loading = false }: PortfolioSum
 
   const cards: CardConfig[] = [
     {
-      title:     'Total Invested',
-      value:     summary ? formatCurrency(summary.total_cost) : '—',
-      subtitle:  summary ? `${summary.num_holdings} holdings · cost basis` : 'No data',
+      title:     'Position Cost',
+      value:     summary ? formatPositionMoney(summary.total_cost_exact, summary.total_cost) : '—',
+      subtitle:  summary?.total_cost == null ? 'Cost unavailable' : `${summary.num_holdings} holdings · reported average cost`,
       positive:  null,
       Icon:      Wallet,
       iconBg:    'bg-slate-100',
       iconColor: 'text-slate-600',
-      tooltipText: 'The total amount you have invested — calculated as the sum of (quantity × average cost) for each holding.',
+      tooltipText: 'Quantity × reported average cost for the accepted positions. This is position cost, not a record of deposits or cash flows.',
     },
     {
       title:     summary?.valuation_complete === false ? 'Available Value (partial)' : 'Current Value',
-      value:     summary ? formatCurrency(summary.total_value) : '—',
+      value:     summary ? formatPositionMoney(summary.total_value_exact, summary.total_value) : '—',
       subtitle: summary ? `${summary.priced_holdings ?? 0}/${summary.num_holdings} holdings priced · ${summary.coverage_pct ?? 0}% coverage` : 'No data',
       positive: null,
       Icon:      IndianRupee,
@@ -139,9 +139,9 @@ export function PortfolioSummaryCards({ summary, loading = false }: PortfolioSum
     },
     {
       title:     'Unrealised P&L',
-      value:     summary ? formatCurrency(summary.total_pnl) : '—',
+      value:     summary ? formatPositionMoney(summary.total_pnl_exact, summary.total_pnl) : '—',
       subtitle: summary?.total_pnl != null && summary.total_cost != null && summary.total_cost > 0
-        ? `${pnlPositive ? '▲ Profit' : '▼ Loss'} of ${Math.abs(summary.total_pnl / summary.total_cost * 100).toFixed(1)}% on invested capital`
+        ? `${pnlPositive ? '▲ Profit' : '▼ Loss'} · ${summary.total_pnl_pct == null ? 'return unavailable' : formatPositionPercent(summary.total_pnl_pct_exact, summary.total_pnl_pct) + ' on position cost'}`
         : 'Unavailable until all holdings have usable prices',
       positive:  pnlPositive,
       Icon:      PnLIcon,
@@ -151,23 +151,30 @@ export function PortfolioSummaryCards({ summary, loading = false }: PortfolioSum
     },
     {
       title:     'Return %',
-      value:     summary ? formatPct(summary.total_pnl_pct) : '—',
+      value:     summary ? formatPositionPercent(summary.total_pnl_pct_exact, summary.total_pnl_pct) : '—',
       subtitle:  summary
-        ? `Absolute return since first purchase`
+        ? 'Position price return · excludes dividends, fees and tax'
         : 'No data',
       positive:  pnlPositive,
       Icon:      Percent,
       iconBg:    pnlPositive === false ? 'bg-red-50' : 'bg-emerald-50',
       iconColor: pnlPositive === false ? 'text-red-500' : 'text-emerald-600',
-      tooltipText: 'Total percentage return on your portfolio since purchase — (Current Value − Total Invested) ÷ Total Invested × 100.',
+      tooltipText: 'Price change relative to position cost. Excludes dividends, fees, taxes and currency conversion; not an annualized or time-weighted return.',
     },
   ]
 
   return (
+    <div>
     <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
       {cards.map((card) => (
         <SummaryCard key={card.title} {...card} />
       ))}
+    </div>
+    {summary?.provenance && <p className="mt-2 text-xs text-slate-500">
+      {summary.provenance.revision_number != null ? `Revision ${summary.provenance.revision_number} · ` : 'Stored positions · '}
+      {summary.provenance.price_as_of_min ? `Price observations from ${summary.provenance.price_as_of_min}` : 'No usable price timestamp'}
+      {' · '}Recorded file prices are labelled on each holding.
+    </p>}
     </div>
   )
 }

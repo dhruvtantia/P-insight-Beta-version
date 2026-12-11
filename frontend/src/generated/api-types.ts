@@ -2736,6 +2736,23 @@ export interface components {
              * @default false
              */
             market_value_uses_fallback: boolean;
+            /** Cost Basis */
+            cost_basis?: number | null;
+            /** Quantity Exact */
+            quantity_exact?: string | null;
+            /** Average Cost Exact */
+            average_cost_exact?: string | null;
+            /** Cost Basis Exact */
+            cost_basis_exact?: string | null;
+            /** Market Value Exact */
+            market_value_exact?: string | null;
+            /** Pnl Exact */
+            pnl_exact?: string | null;
+            /** Pnl Pct Exact */
+            pnl_pct_exact?: string | null;
+            /** Available Weight Pct */
+            available_weight_pct?: number | null;
+            provenance?: components["schemas"]["ReadProvenance"] | null;
         };
         /**
          * HoldingEnrichmentStatus
@@ -2936,109 +2953,6 @@ export interface components {
             /** Observations */
             observations: components["schemas"]["Observation"][];
         };
-        /** ObservedHolding */
-        ObservedHolding: {
-            /**
-             * Ticker
-             * @description Stock ticker symbol
-             * @example TCS.NS
-             */
-            ticker: string;
-            /**
-             * Name
-             * @example Tata Consultancy Services
-             */
-            name: string;
-            /**
-             * Quantity
-             * @example 30
-             */
-            quantity: number;
-            /**
-             * Average Cost
-             * @example 3500
-             */
-            average_cost: number;
-            /**
-             * Current Price
-             * @example 3820
-             */
-            current_price?: number | null;
-            /**
-             * Sector
-             * @example Information Technology
-             */
-            sector?: string | null;
-            /**
-             * Industry
-             * @example IT Services & Consulting
-             */
-            industry?: string | null;
-            /**
-             * Asset Class
-             * @default Equity
-             * @example Equity
-             */
-            asset_class: string | null;
-            /**
-             * Currency
-             * @default INR
-             * @example INR
-             */
-            currency: string | null;
-            /**
-             * Purchase Date
-             * @description Date of purchase (YYYY-MM-DD or as found in the file)
-             * @example 2023-04-15
-             */
-            purchase_date?: string | null;
-            /**
-             * Notes
-             * @description Free-text user annotations from the uploaded file
-             */
-            notes?: string | null;
-            /**
-             * Data Source
-             * @example live
-             */
-            data_source?: string | null;
-            /**
-             * Price Status
-             * @description Price state: live|stale|missing|fallback_average_cost|uploaded_current_price|broker_reported|provider_failed|pending|unknown
-             */
-            price_status?: string | null;
-            /**
-             * Price Source
-             * @description Provider/source for the current price: yfinance|uploaded_csv|broker_reported|db_only|average_cost|unknown
-             */
-            price_source?: string | null;
-            /**
-             * Price Timestamp
-             * @description UTC timestamp when the price was fetched or recorded
-             */
-            price_timestamp?: string | null;
-            /**
-             * Price Failure Reason
-             * @description Reason the live provider could not supply a price
-             */
-            price_failure_reason?: string | null;
-            /**
-             * Sector Status
-             * @description Source that resolved this sector: from_file|yfinance|fmp|static_map|unknown
-             */
-            sector_status?: string | null;
-            /**
-             * Fundamentals Status
-             * @description Whether fundamentals were fetched at upload: fetched|unavailable|pending
-             */
-            fundamentals_status?: string | null;
-            /**
-             * Enrichment Status
-             * @description Overall enrichment quality: enriched|partial|failed|pending
-             */
-            enrichment_status?: string | null;
-            price_observation?: components["schemas"]["Observation"] | null;
-        };
         /** OptimizationFullResponse */
         OptimizationFullResponse: {
             current: components["schemas"]["PortfolioPointSchema"] | null;
@@ -3221,6 +3135,22 @@ export interface components {
              * @default ready
              */
             lifecycle_state: string;
+            /** Revision Id */
+            revision_id?: number | null;
+            provenance?: components["schemas"]["ReadProvenance"] | null;
+            /** Deferred Features */
+            deferred_features?: string[];
+        };
+        /** PortfolioConsistency */
+        PortfolioConsistency: {
+            /** Holdings Value Exact */
+            holdings_value_exact: string | null;
+            /** Sectors Value Exact */
+            sectors_value_exact: string | null;
+            /** Summary Value Exact */
+            summary_value_exact: string | null;
+            /** Reconciled */
+            reconciled: boolean;
         };
         /**
          * PortfolioContextPayload
@@ -3376,6 +3306,7 @@ export interface components {
             risk_snapshot?: components["schemas"]["RiskSnapshot"] | null;
             fundamentals_summary?: components["schemas"]["FundamentalsSummary"];
             meta?: components["schemas"]["PortfolioBundleMeta"] | null;
+            consistency?: components["schemas"]["PortfolioConsistency"] | null;
         };
         /** PortfolioHistoryResponse */
         PortfolioHistoryResponse: {
@@ -3601,6 +3532,11 @@ export interface components {
              * @default 0
              */
             unsupported_currency_holdings: number;
+            /**
+             * Allocation Available
+             * @default false
+             */
+            allocation_available: boolean;
             /** Num Holdings */
             num_holdings: number;
             /** Top Sector */
@@ -3610,6 +3546,15 @@ export interface components {
              * @default unknown
              */
             data_source: string;
+            /** Total Value Exact */
+            total_value_exact?: string | null;
+            /** Total Cost Exact */
+            total_cost_exact?: string | null;
+            /** Total Pnl Exact */
+            total_pnl_exact?: string | null;
+            /** Total Pnl Pct Exact */
+            total_pnl_pct_exact?: string | null;
+            provenance?: components["schemas"]["ReadProvenance"] | null;
         };
         /**
          * QuantFullResponse
@@ -3733,6 +3678,73 @@ export interface components {
             as_of?: string | null;
             /** Error */
             error?: string | null;
+        };
+        /** ReadProvenance */
+        ReadProvenance: {
+            /** Portfolio Id */
+            portfolio_id?: number | null;
+            /** Revision Id */
+            revision_id?: number | null;
+            /** Revision Number */
+            revision_number?: number | null;
+            /** Job Id */
+            job_id?: number | null;
+            /** Accepted At */
+            accepted_at?: string | null;
+            /**
+             * Read At
+             * Format: date-time
+             */
+            read_at: string;
+            /** Price As Of Min */
+            price_as_of_min?: string | null;
+            /** Price As Of Max */
+            price_as_of_max?: string | null;
+            /** Sources */
+            sources?: {
+                [key: string]: number;
+            };
+            /** Qualities */
+            qualities?: {
+                [key: string]: number;
+            };
+            /**
+             * Position Source
+             * @enum {string}
+             */
+            position_source: "accepted_revision" | "legacy_projection" | "empty";
+            /**
+             * Source Kind
+             * @default unknown
+             * @enum {string}
+             */
+            source_kind: "uploaded_file" | "broker_reported" | "legacy_db_snapshot" | "legacy_projection" | "empty" | "unknown";
+            /**
+             * Methodology
+             * @default positions_decimal_v1
+             * @constant
+             */
+            methodology: "positions_decimal_v1";
+            /**
+             * Rounding
+             * @default ROUND_HALF_UP
+             * @constant
+             */
+            rounding: "ROUND_HALF_UP";
+            /**
+             * Money Decimals
+             * @default 2
+             * @constant
+             */
+            money_decimals: 2;
+            /**
+             * Allocation Decimals
+             * @default 4
+             * @constant
+             */
+            allocation_decimals: 4;
+            /** Read Token */
+            read_token: string;
         };
         /** RebalanceDelta */
         RebalanceDelta: {
@@ -3880,6 +3892,56 @@ export interface components {
             weight_pct: number;
             /** Num Holdings */
             num_holdings: number;
+            /** Value Exact */
+            value_exact?: string | null;
+            /**
+             * Weight Basis
+             * @default available_prices
+             * @constant
+             */
+            weight_basis: "available_prices";
+            /**
+             * Valuation Complete
+             * @default false
+             */
+            valuation_complete: boolean;
+            /**
+             * Priced Holdings
+             * @default 0
+             */
+            priced_holdings: number;
+            /**
+             * Missing Holdings
+             * @default 0
+             */
+            missing_holdings: number;
+            /**
+             * Coverage Pct
+             * @default 0
+             */
+            coverage_pct: number;
+            /**
+             * Allocation Available
+             * @default true
+             */
+            allocation_available: boolean;
+            provenance?: components["schemas"]["ReadProvenance"] | null;
+            /** Price Sources */
+            price_sources?: {
+                [key: string]: number;
+            };
+            /** Price Qualities */
+            price_qualities?: {
+                [key: string]: number;
+            };
+            /** Price As Of Min */
+            price_as_of_min?: string | null;
+            /** Price As Of Max */
+            price_as_of_max?: string | null;
+            /** Classification Sources */
+            classification_sources?: {
+                [key: string]: number;
+            };
         };
         /** SectorBrief */
         SectorBrief: {
@@ -4475,6 +4537,9 @@ export interface operations {
             query?: {
                 /** @description Data source mode */
                 mode?: "uploaded" | "live" | "broker";
+                portfolio_id?: number | null;
+                revision_id?: number | null;
+                expected_read_token?: string | null;
             };
             header?: {
                 authorization?: string | null;
@@ -4509,6 +4574,9 @@ export interface operations {
             query?: {
                 /** @description Data source mode */
                 mode?: "uploaded" | "live" | "broker";
+                portfolio_id?: number | null;
+                revision_id?: number | null;
+                expected_read_token?: string | null;
             };
             header?: {
                 authorization?: string | null;
@@ -4524,7 +4592,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ObservedHolding"][];
+                    "application/json": components["schemas"]["HoldingEnriched"][];
                 };
             };
             /** @description Validation Error */
@@ -4543,6 +4611,9 @@ export interface operations {
             query?: {
                 /** @description Data source mode */
                 mode?: "uploaded" | "live" | "broker";
+                portfolio_id?: number | null;
+                revision_id?: number | null;
+                expected_read_token?: string | null;
             };
             header?: {
                 authorization?: string | null;
@@ -4577,6 +4648,9 @@ export interface operations {
             query?: {
                 /** @description Data source mode */
                 mode?: "uploaded" | "live" | "broker";
+                portfolio_id?: number | null;
+                revision_id?: number | null;
+                expected_read_token?: string | null;
             };
             header?: {
                 authorization?: string | null;
