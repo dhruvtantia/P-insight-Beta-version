@@ -87,7 +87,6 @@ export function SincePurchasePanel({ data }: { data: SincePurchaseResponse }) {
                 </div>
                 <p className="text-[10px] text-slate-400 mt-0.5">
                   {h.quantity_exact ?? h.quantity.toLocaleString('en-IN', { maximumFractionDigits: 6 })} × ₹{h.average_cost.toLocaleString('en-IN', { maximumFractionDigits: 4 })}
-                  
                 </p>
                 <PriceObservation observation={h.price_observation} />
               </div>
@@ -136,4 +135,3 @@ export function SincePurchasePanel({ data }: { data: SincePurchaseResponse }) {
     </div>
   )
 }
-
