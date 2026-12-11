@@ -140,3 +140,245 @@ def test_native_iso_dates_do_not_lose_submicrosecond_or_timezone_details(value):
     with pytest.raises(UploadServiceError) as error:
         load_dataframe_from_upload('synthetic.xlsx', rewrite_member('xl/worksheets/sheet1.xml', transform))
     assert error.value.status_code == 422
+
+
+def relocated_worksheet(part, *, value='100', invalid_root=False, absolute_target=True,
+                        relationship_type=None, workbook_part='xl/workbook.xml', invalid_workbook_root=False):
+    """OPC relationships can locate a worksheet outside xl/worksheets/*.xml."""
+    from openpyxl import Workbook
+    from posixpath import basename, dirname, join, relpath
+
+    book = Workbook()
+    book.active.append(['ticker', 'quantity', 'average_cost'])
+    book.active.append(['SYNTH', 3, 100])
+    original = BytesIO()
+    book.save(original)
+    book.close()
+    output = BytesIO()
+    with ZipFile(original) as source, ZipFile(output, 'w') as target:
+        for member in source.infolist():
+            payload = source.read(member)
+            name = member.filename
+            if name == 'xl/worksheets/sheet1.xml':
+                root = ET.fromstring(payload)
+                root.find(f'.//{_NS}c[@r="C2"]/{_NS}v').text = value
+                if invalid_root:
+                    root.tag = _NS + 'unrelated'
+                payload = ET.tostring(root)
+                name = part
+            elif name == 'xl/_rels/workbook.xml.rels':
+                root = ET.fromstring(payload)
+                for relation in root:
+                    if relation.get('Type', '').endswith('/worksheet'):
+                        relation.set('Target', '/' + part if absolute_target else relpath(part, dirname(workbook_part)))
+                        if relationship_type is not None:
+                            relation.set('Type', relationship_type)
+                payload = ET.tostring(root)
+                name = join(dirname(workbook_part), '_rels', basename(workbook_part) + '.rels')
+            elif name == 'xl/workbook.xml':
+                if invalid_workbook_root:
+                    root = ET.fromstring(payload)
+                    root.tag = _NS + 'unrelated'
+                    payload = ET.tostring(root)
+                name = workbook_part
+            elif name == '_rels/.rels':
+                root = ET.fromstring(payload)
+                for relation in root:
+                    if relation.get('Type', '').endswith('/officeDocument'):
+                        relation.set('Target', '/' + workbook_part)
+                payload = ET.tostring(root)
+            elif name == '[Content_Types].xml':
+                root = ET.fromstring(payload)
+                for entry in root:
+                    if entry.get('PartName') == '/xl/worksheets/sheet1.xml':
+                        entry.set('PartName', '/' + part)
+                    elif entry.get('PartName') == '/xl/workbook.xml':
+                        entry.set('PartName', '/' + workbook_part)
+                payload = ET.tostring(root)
+            target.writestr(name, payload)
+    return output.getvalue()
+
+
+@pytest.mark.parametrize('part', ['xl/custom/positions.xml', 'xl/custom/positions.bin'])
+@pytest.mark.parametrize('absolute_target', [True, False])
+def test_relationship_located_worksheet_keeps_supported_exact_values(part, absolute_target):
+    frame = load_dataframe_from_upload('synthetic.xlsx', relocated_worksheet(part, absolute_target=absolute_target))
+    assert frame.loc[0, 'average_cost'] == '100'
+
+
+@pytest.mark.parametrize('part', ['xl/custom/positions.xml', 'xl/custom/positions.bin'])
+@pytest.mark.parametrize('absolute_target', [True, False])
+def test_relationship_located_worksheet_cannot_bypass_raw_precision_guard(part, absolute_target, monkeypatch):
+    from app.services import upload_file_utils
+
+    def must_not_parse(*args, **kwargs):
+        pytest.fail('A lossy worksheet value reached the workbook reader')
+
+    monkeypatch.setattr(upload_file_utils, 'load_workbook', must_not_parse)
+    with pytest.raises(UploadServiceError) as error:
+        load_dataframe_from_upload(
+            'synthetic.xlsx', relocated_worksheet(part, value='100.000000000000001', absolute_target=absolute_target),
+        )
+    assert error.value.status_code == 422
+
+
+def test_relationship_located_worksheet_requires_a_worksheet_root(monkeypatch):
+    from app.services import upload_file_utils
+
+    def must_not_parse(*args, **kwargs):
+        pytest.fail('Malformed worksheet structure reached the workbook reader')
+
+    monkeypatch.setattr(upload_file_utils, 'load_workbook', must_not_parse)
+    with pytest.raises(UploadServiceError) as error:
+        load_dataframe_from_upload(
+            'synthetic.xlsx', relocated_worksheet('xl/custom/positions.xml', invalid_root=True),
+        )
+    assert error.value.status_code == 422
+
+
+@pytest.mark.parametrize('part', ['xl/custom/positions.rels', 'xl/custom/positions.RELS'])
+def test_worksheet_cannot_alias_a_reserved_relationship_part(part, monkeypatch):
+    from app.services import upload_file_utils
+
+    def must_not_parse(*args, **kwargs):
+        pytest.fail('A worksheet using a reserved relationship part reached the workbook reader')
+
+    monkeypatch.setattr(upload_file_utils, 'load_workbook', must_not_parse)
+    with pytest.raises(UploadServiceError) as error:
+        load_dataframe_from_upload('synthetic.xlsx', relocated_worksheet(part))
+    assert error.value.status_code == 422
+
+
+@pytest.mark.parametrize('part', ['xl/custom/positions.xml', 'xl/custom/positions.bin'])
+@pytest.mark.parametrize('kind', ['styles', 'Worksheet'])
+def test_workbook_sheet_cannot_bypass_preflight_with_a_mislabelled_relationship(part, kind, monkeypatch):
+    from app.services import upload_file_utils
+
+    def must_not_parse(*args, **kwargs):
+        pytest.fail('A mislabelled sheet relationship reached the workbook reader')
+
+    monkeypatch.setattr(upload_file_utils, 'load_workbook', must_not_parse)
+    with pytest.raises(UploadServiceError) as error:
+        load_dataframe_from_upload('synthetic.xlsx', relocated_worksheet(
+            part, value='100.000000000000001',
+            relationship_type='http://schemas.openxmlformats.org/officeDocument/2006/relationships/' + kind,
+        ))
+    assert error.value.status_code == 422
+
+
+def test_declared_non_xml_workbook_part_preserves_supported_values():
+    frame = load_dataframe_from_upload('synthetic.xlsx', relocated_worksheet(
+        'xl/custom/positions.bin', workbook_part='xl/custombook.bin', absolute_target=False,
+    ))
+    assert frame.loc[0, 'average_cost'] == '100'
+
+
+def test_declared_non_xml_workbook_part_cannot_hide_a_mislabelled_sheet(monkeypatch):
+    from app.services import upload_file_utils
+
+    def must_not_parse(*args, **kwargs):
+        pytest.fail('A mislabelled sheet in a relocated workbook reached the reader')
+
+    monkeypatch.setattr(upload_file_utils, 'load_workbook', must_not_parse)
+    with pytest.raises(UploadServiceError) as error:
+        load_dataframe_from_upload('synthetic.xlsx', relocated_worksheet(
+            'xl/custom/positions.bin', workbook_part='xl/custombook.bin',
+            value='100.000000000000001',
+            relationship_type='http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles',
+        ))
+    assert error.value.status_code == 422
+
+
+@pytest.mark.parametrize('workbook_part', ['xl/workbook.xml', 'xl/custombook.bin'])
+def test_declared_workbook_requires_a_workbook_root(workbook_part, monkeypatch):
+    from app.services import upload_file_utils
+
+    def must_not_parse(*args, **kwargs):
+        pytest.fail('A malformed workbook root reached the workbook reader')
+
+    monkeypatch.setattr(upload_file_utils, 'load_workbook', must_not_parse)
+    with pytest.raises(UploadServiceError) as error:
+        load_dataframe_from_upload('synthetic.xlsx', relocated_worksheet(
+            'xl/custom/positions.bin', workbook_part=workbook_part, invalid_workbook_root=True,
+        ))
+    assert error.value.status_code == 422
+
+
+def test_explicit_binary_part_type_overrides_a_default_xml_extension():
+    source = BytesIO(relocated_worksheet('xl/custom/positions.bin'))
+    output = BytesIO()
+    namespace = '{http://schemas.openxmlformats.org/package/2006/content-types}'
+    with ZipFile(source) as original, ZipFile(output, 'w') as target:
+        for member in original.infolist():
+            payload = original.read(member)
+            if member.filename == '[Content_Types].xml':
+                root = ET.fromstring(payload)
+                ET.SubElement(root, namespace + 'Default', Extension='bin', ContentType='application/xml')
+                ET.SubElement(root, namespace + 'Override', PartName='/custom/ignored.bin', ContentType='image/png')
+                payload = ET.tostring(root)
+            target.writestr(member, payload)
+        target.writestr('custom/ignored.bin', b'\x89PNG\r\n\x1a\nsynthetic-ignored-data')
+    frame = load_dataframe_from_upload('synthetic.xlsx', output.getvalue())
+    assert frame.loc[0, 'average_cost'] == '100'
+
+
+@pytest.mark.parametrize('nested', [False, True])
+def test_worksheet_relationship_ids_cannot_be_shadowed(nested, monkeypatch):
+    from app.services import upload_file_utils
+
+    def transform(payload):
+        root = ET.fromstring(payload)
+        sheet = next(r for r in root if r.get('Type', '').endswith('/worksheet'))
+        duplicate = ET.fromstring(ET.tostring(sheet))
+        if nested:
+            sheet.set('Type', 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles')
+            duplicate.set('Target', '/xl/custom/shadow.xml')
+            ET.SubElement(root, 'ignored').append(duplicate)
+        else:
+            root.append(duplicate)
+        return ET.tostring(root)
+
+    content = relocated_worksheet('xl/custom/positions.bin', value='100.000000000000001' if nested else '100')
+    out = BytesIO()
+    with ZipFile(BytesIO(content)) as original, ZipFile(out, 'w') as target:
+        for member in original.infolist():
+            payload = original.read(member)
+            if member.filename == 'xl/_rels/workbook.xml.rels':
+                payload = transform(payload)
+            target.writestr(member, payload)
+        if nested:
+            with ZipFile(BytesIO(relocated_worksheet('xl/custom/shadow.xml'))) as valid:
+                target.writestr('xl/custom/shadow.xml', valid.read('xl/custom/shadow.xml'))
+
+    def must_not_parse(*args, **kwargs):
+        pytest.fail('Ambiguous relationship metadata reached the workbook reader')
+
+    monkeypatch.setattr(upload_file_utils, 'load_workbook', must_not_parse)
+    with pytest.raises(UploadServiceError) as error:
+        load_dataframe_from_upload('synthetic.xlsx', out.getvalue())
+    assert error.value.status_code == 422
+
+
+def test_duplicate_raw_values_cannot_hide_a_fictitious_excel_date(monkeypatch):
+    from tests.test_upload_excel_formats import formatted_workbook
+    from app.services import upload_file_utils
+
+    out = BytesIO()
+    with ZipFile(BytesIO(formatted_workbook())) as original, ZipFile(out, 'w') as target:
+        for member in original.infolist():
+            payload = original.read(member)
+            if member.filename == 'xl/worksheets/sheet1.xml':
+                root = ET.fromstring(payload)
+                cell = root.find(f'.//{_NS}c[@r="E2"]')
+                cell.find(_NS + 'v').text = '60'
+                ET.SubElement(cell, _NS + 'v').text = '61'
+                payload = ET.tostring(root)
+            target.writestr(member, payload)
+
+    def must_not_parse(*args, **kwargs):
+        pytest.fail('Duplicate raw cell values reached the workbook reader')
+
+    monkeypatch.setattr(upload_file_utils, 'load_workbook', must_not_parse)
+    with pytest.raises(UploadServiceError) as error:
+        load_dataframe_from_upload('synthetic.xlsx', out.getvalue())
+    assert error.value.status_code == 422

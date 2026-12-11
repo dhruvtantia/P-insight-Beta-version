@@ -98,7 +98,8 @@ def read_file_as_dataframe(filepath) -> pd.DataFrame:
     if path.suffix.lower() == ".csv":
         df = pd.read_csv(filepath, dtype=str, keep_default_na=False)
     elif path.suffix.lower() in {".xlsx", ".xls"}:
-        df = pd.read_excel(filepath, dtype=str, keep_default_na=False)
+        df = pd.read_excel(filepath, dtype=str, keep_default_na=False,
+                           engine='openpyxl' if path.suffix.lower() == '.xlsx' else None)
     else:
         raise ValueError(f"Unsupported file type: {path.suffix}")
     # Trim surrounding whitespace from all column names and string values

@@ -262,7 +262,8 @@ class RiskSnapshot(BaseModel):
 class FundamentalsSummary(BaseModel):
     """
     Lightweight fundamentals availability metadata for the portfolio bundle.
-    Derived from the holdings' fundamentals_status DB field — no live API call.
+    Derived from stored normalized observations under the read trust policy.
+    Synthetic observations require the opted-in test profile. No live API call.
     Tells the UI whether fundamentals data exists and how complete it is.
     Full weighted metrics remain on GET /analytics/ratios.
     """

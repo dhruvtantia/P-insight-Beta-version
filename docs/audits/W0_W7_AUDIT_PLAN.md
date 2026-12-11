@@ -3,6 +3,8 @@
 Status: COMPLETE for stocktake, repairs and full local regression. Final-head CI
 and human review state are maintained on the audit draft linked from
 [review issue #59](https://github.com/dhruvtantia/P-insight-Beta-version/issues/59).
+The subsequent requested ordered code reviews are complete; see the
+[review record and attachment checklist](W0_W7_REVIEW_RECORD.md).
 Baseline: W7 `7bfa92ac8e8cf4559a8080f3b1b439d5b382b60f`, tree
 `636020d2d7e29ab3aef798b8b4167d47eb81dc22`.
 Previous verification: CI #117, 1,760 backend tests, 139 frontend checks and

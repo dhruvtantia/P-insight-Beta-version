@@ -1,7 +1,8 @@
 # P-Insight: Executable Plan From Current State To A Workable Product
 
-**Status (2026-12-10):** W0–W3 merged foundations; W4–W7 CI-verified drafts;
-cross-stage stocktake/repairs and full local regression complete, review pending.
+**Status (2026-12-11):** W0–W3 merged foundations; W4–W7 CI-verified drafts;
+ordered agent code reviews and repairs complete. Owner/independent acceptance,
+authorized attachment and post-merge verification remain before W8.
 The original planning baseline was main `487d60869197fff0490abe0492ed8122dcdb0510`
 on 2026-12-02; it is historical, not the current source anchor.
 
@@ -10,9 +11,9 @@ on 2026-12-02; it is historical, not the current source anchor.
 **Baseline update:** PR #31 (`fix: remove build and dependency security blockers`) was merged after its backend and frontend GitHub checks passed. Its merge commit is now the recorded `main` baseline above.
 
 **Current checkpoint:** W0–W3 foundations are merged; W4–W7 implementations are
-CI-verified drafts. Before W8/W9, complete the staged reviews in the
-[cross-stage audit and review plan](audits/W0_W7_AUDIT_PLAN.md); the audit's
-1,775-test backend gate and 79 native checks pass.
+CI-verified drafts. The [ordered code-review record](audits/W0_W7_REVIEW_RECORD.md)
+records three additional repaired findings and the completed 1,817-test backend
+gate with 82 native checks. Follow its attachment checklist before W8/W9.
 The [stocktake](audits/W0_W7_STOCKTAKE.md) is the current stage inventory;
 older initial-state assessments below remain historical context.
 

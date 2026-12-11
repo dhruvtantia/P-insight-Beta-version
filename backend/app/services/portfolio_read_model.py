@@ -341,6 +341,9 @@ def read_current_bundle(
             ) from None
     from app.core.config import settings
 
+    trusted_qualities = {"available"}
+    if settings.APP_ENV == "test" and os.environ.get("PINSIGHT_SYNTHETIC_ONLY") == "true":
+        trusted_qualities.add("synthetic")
     by_ticker = defaultdict(list)
     profiles = {}
     for observation in observations:
@@ -349,12 +352,7 @@ def read_current_bundle(
         elif (
             observation.kind == "profile"
             and observation.value is not None
-            and (
-                observation.quality == "available"
-                or observation.quality == "synthetic"
-                and settings.APP_ENV == "test"
-                and os.environ.get("PINSIGHT_SYNTHETIC_ONLY") == "true"
-            )
+            and observation.quality in trusted_qualities
         ):
             profiles[observation.ticker] = observation
     projection = {h.ticker: h for h in holdings}
@@ -493,7 +491,7 @@ def read_current_bundle(
         for o in observations
         if o.kind == "fundamentals"
         and o.value is not None
-        and o.quality in ("available", "synthetic")
+        and o.quality in trusted_qualities
     }
     return PortfolioFullResponse(
         holdings=rows,

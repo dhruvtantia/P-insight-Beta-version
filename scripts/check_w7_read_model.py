@@ -1,4 +1,4 @@
-"""Disposable PostgreSQL/two-API proof of W7 exact, revision-scoped reads."""
+"""Disposable PostgreSQL/API proof of W7 exact reads and synthetic trust scope."""
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -144,7 +144,7 @@ def main():
         headers = {"Authorization": "Bearer local-fixture-1"}
         other = {"Authorization": "Bearer local-fixture-2"}
         bases = []
-        for _ in range(2):
+        for app_env in ('test', 'test', 'development'):
             port = free_port()
             log = open(Path(temporary.name) / (uuid4().hex + ".log"), "wb")
             process = subprocess.Popen(
@@ -161,7 +161,8 @@ def main():
                     "warning",
                 ],
                 cwd=BACKEND,
-                env=env,
+                env={**env, 'APP_ENV': app_env,
+                     'JOB_PROVIDER_MODE': 'synthetic' if app_env == 'test' else 'offline'},
                 stdout=log,
                 stderr=subprocess.STDOUT,
             )
@@ -184,7 +185,7 @@ def main():
             until(ready)
             bases.append(base)
         checked(
-            "W6 schema and two isolated API processes start with deferred features disabled"
+            "W6 schema and isolated API processes start with deferred features disabled"
         )
 
         def get(path="/portfolio/full", *, who=headers, api=0, status=200):
@@ -608,6 +609,15 @@ def main():
         checked(
             "fenced provider publication waits for the read and an old same-revision observation token is rejected"
         )
+
+        assert after['fundamentals_summary']['available']
+        outside_test = full(worker_id, api=2)
+        assert outside_test['summary']['total_value_exact'] is None
+        assert outside_test['holdings'][0]['sector'] == 'Unknown'
+        assert outside_test['fundamentals_summary']['available'] is False
+        assert outside_test['fundamentals_summary']['holdings_with_data'] == 0
+        assert outside_test['fundamentals_summary']['coverage_pct'] == 0
+        checked('development reads exclude persisted synthetic prices profiles and fundamentals consistently')
 
         with SessionLocal.begin() as db:
             row = db.scalar(select(Holding).where(Holding.portfolio_id == csv_id))

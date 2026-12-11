@@ -1,6 +1,8 @@
 # W0–W7 audit findings
 
 Audit plan: [W0_W7_AUDIT_PLAN.md](W0_W7_AUDIT_PLAN.md).
+Subsequent ordered code-review findings R01–R03 and their repairs are recorded
+separately in [W0_W7_REVIEW_RECORD.md](W0_W7_REVIEW_RECORD.md).
 Reproduction baseline: W7 `7bfa92ac8e8cf4559a8080f3b1b439d5b382b60f`.
 All five initial behavioral regressions failed against that implementation before
 the fixes below. Local raw test logs remain outside tracked artifacts.

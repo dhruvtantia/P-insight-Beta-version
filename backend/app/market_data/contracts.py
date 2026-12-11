@@ -27,11 +27,12 @@ UNITS = {
     "history": "INR/share",
 }
 VALUED = {"available", "synthetic", "uploaded_current_price", "stale"}
+_SYMBOL = r"[A-Z0-9][A-Z0-9&_.:-]{0,19}"
 
 
 class Observation(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
-    ticker: str = Field(min_length=1, max_length=20, pattern=r"^[A-Z0-9][A-Z0-9_.:-]*$")
+    ticker: str = Field(min_length=1, max_length=20, pattern=rf"^{_SYMBOL}$")
     kind: Kind
     value: float | str | dict | list | None = None
     currency: Literal["INR"] | None
@@ -125,7 +126,7 @@ class Observation(BaseModel):
                 ):
                     raise ValueError("Invalid normalized peers")
                 if not all(
-                    isinstance(v, str) and re.fullmatch(r"[A-Z0-9][A-Z0-9.:-]{0,19}", v)
+                    isinstance(v, str) and re.fullmatch(_SYMBOL, v)
                     for v in self.value
                 ):
                     raise ValueError("Invalid normalized peers")

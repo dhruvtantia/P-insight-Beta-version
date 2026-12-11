@@ -390,6 +390,16 @@ with SessionLocal() as db:
         stop(worker)
         assert get(f"/portfolios/{p}/observations") == before
         checked("duplicate queue delivery does not duplicate normalized observations")
+        symbol_tickers = {'SYNTH&CO', 'SYNTH&CO.BO', 'SYNTH_CO', 'SYNTH-CO'}
+        p, j, r, _ = import_file(
+            b'ticker,quantity,average_cost,current_price\nSYNTH&CO,2,100,120\nSYNTH&CO.BO,1,100,\nSYNTH_CO,1,100,\nSYNTH-CO,1,100,\n'
+        )
+        complete(j)
+        bundle = full()
+        assert {h['ticker'] for h in bundle['holdings']} == symbol_tickers
+        assert bundle['summary']['priced_holdings'] == 4
+        assert {o['ticker'] for o in get(f'/portfolios/{p}/observations')['observations']} == symbol_tickers
+        checked('supported ampersand underscore hyphen and BSE symbols survive acceptance all worker stages and core reads')
         p, j, r, _ = import_file(rows)
         complete(j, expected="partial", extra={"PROVIDER_MAX_INSTRUMENTS": "1"})
         assert full()["summary"]["priced_holdings"] == 1

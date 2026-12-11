@@ -144,6 +144,19 @@ formats are enumerated in excel_formats.py. Unsupported row/column/default/
 conditional formats, merged cells and ambiguous styles fail closed. Intact
 unused named styles and ignored package parts do not become holding values.
 
+Worksheet parts are resolved from internal package relationships before their
+contents are inspected. Absolute and relative package targets receive identical
+raw-value and structure checks, including nonstandard paths or extensions;
+worksheet roots must be valid and targets must remain within the package and
+exist. Worksheet parts cannot alias the reserved `.rels` relationship extension,
+regardless of case. A worksheet filename is never used to bypass preflight.
+Workbook sheet IDs must resolve to unique, direct worksheet relationships and
+the inspected targets. Mislabelled relationships, malformed workbook/relationship
+roots and repeated raw values inside a cell are rejected. Declared XML parts are
+inspected regardless of extension; explicit part types override extension defaults.
+The validated XLSX is read with openpyxl explicitly, preserving the same package
+selection and preventing a second library's format guess from changing readers.
+
 Each production-default parse runs in a fresh process, with a wall-clock deadline
 and termination/reaping on cancellation or failure. Linux additionally enforces
 address-space and CPU limits before loading parser libraries. Linux is the
