@@ -9,6 +9,14 @@ for current commands and [tracker #47](https://github.com/dhruvtantia/P-insight-
 for acceptance status. Do not interpret the historical missing-item list below
 as the current implementation inventory. Reviewed merge remains pending.
 
+## Current worker boundary
+
+W5 replaces the original probe-only worker with the PostgreSQL queue/outbox
+worker. Its readiness checks both the schema and worker loop. Provider mode is
+offline by default; no Redis or live provider is required. The historical notes
+below remain W1 evidence; see [W5_DURABLE_JOBS.md](W5_DURABLE_JOBS.md) for execution,
+recovery, ownership and crash acceptance.
+
 ## Completed slice
 
 - PostgreSQL and optional Redis ports bind to 127.0.0.1 only.

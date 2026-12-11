@@ -32,4 +32,13 @@ class JobStatusService:
         if portfolio is None:
             raise JobStatusNotFoundError(f"Portfolio {portfolio_id} not found")
 
-        return get_enrichment_status(portfolio_id, self.db)
+        response = get_enrichment_status(portfolio_id, self.db)
+        from app.services.durable_job_status import latest_job, status
+        from app.services.durable_jobs import TERMINAL
+        job = latest_job(self.db, portfolio)
+        if job is not None:
+            response.job = status(self.db, job)
+            response.enrichment_complete = job.state in TERMINAL
+            response.overall = ('done' if job.state in {'succeeded', 'partial'} else
+                                'failed' if job.state in TERMINAL else 'in_progress')
+        return response

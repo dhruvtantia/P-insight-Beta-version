@@ -10,7 +10,7 @@
  */
 
 import type { DataMode, PortfolioSummary, Holding, SectorAllocation, PortfolioFullResponse, RiskMetrics, FinancialRatio, FinancialRatiosResponse, PortfolioInsight, NewsResponse, EventsResponse, WatchlistItem, WatchlistItemInput, UploadResponse, PeerComparisonData, NewsEventType, LiveQuotesResponse, LiveProviderStatus, IndicesResponse, QuantFullResponse, OptimizationFullResponse, PortfolioMeta, PortfolioListResponse, SnapshotSummary, SnapshotDetail, PortfolioDelta, BrokerListResponse, BrokerConnection, BrokerConnectResponse, BrokerSyncResponse, AdvisorStatus, AIAdvisorResponse, AdvisorQueryRequest, PortfolioContextPayload, ConversationTurn, PortfolioHistoryResponse, BenchmarkPoint, HoldingsStatusResponse, HistoryBuildStatusResponse, SincePurchaseResponse, MarketOverviewResponse, FeatureId, FeatureRegistryResponse } from '@/types'
-import type { ApiFeatureRegistryResponse, ApiParseResponse, ApiRefreshResponse, ApiV2ConfirmResponse, ApiV2StatusResponse } from '@/generated/api-contracts'
+import type { ApiDurableJobStatus, ApiFeatureRegistryResponse, ApiParseResponse, ApiRefreshResponse, ApiV2ConfirmResponse, ApiV2StatusResponse } from '@/generated/api-contracts'
 
 import { getAccessToken } from '@/lib/supabaseClient'
 
@@ -272,6 +272,11 @@ export const portfolioApi = {
 // ─── Upload Workflow API ─────────────────────────────────────────────────────
 
 export const uploadApi = {
+  job: (jobId: number) => apiFetch<ApiDurableJobStatus>(`/api/v1/upload/jobs/${jobId}`),
+  cancelJob: (jobId: number) => apiFetch<ApiDurableJobStatus>(`/api/v1/upload/jobs/${jobId}/cancel`, { method: 'POST' }),
+  retryJob: (jobId: number, commandId: string) => apiFetch<ApiDurableJobStatus>(`/api/v1/upload/jobs/${jobId}/retry`, {
+    method: 'POST', body: JSON.stringify({ command_id: commandId }),
+  }),
   parse: <T = ApiParseResponse>(file: File, columnMapping?: Record<string, string | null>) => {
     const form = new FormData()
     form.append('file', file)

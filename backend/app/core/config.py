@@ -9,6 +9,7 @@ See docs/RUNTIME_SAFETY.md for local bootstrap and managed deployment policy.
 
 import ipaddress
 import json
+import os
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
@@ -164,6 +165,16 @@ class Settings(BaseSettings):
     UPLOAD_PARSER_MEMORY_MB: int = Field(default=1024, ge=128)
     UPLOAD_ISOLATE_PARSER: bool = True
     UPLOAD_SCHEDULE_ENRICHMENT: bool = True
+    JOB_LEASE_SECONDS: float = Field(default=30, gt=0, allow_inf_nan=False)
+    JOB_HEARTBEAT_SECONDS: float = Field(default=5, gt=0, allow_inf_nan=False)
+    JOB_STAGE_TIMEOUT_SECONDS: float = Field(default=45, gt=0, allow_inf_nan=False)
+    JOB_POLL_SECONDS: float = Field(default=.5, gt=0, allow_inf_nan=False)
+    JOB_MAX_ATTEMPTS: int = Field(default=3, ge=1, le=10)
+    JOB_MAX_RUNS: int = Field(default=3, ge=1, le=10)
+    JOB_BACKOFF_SECONDS: float = Field(default=2, gt=0, allow_inf_nan=False)
+    JOB_MAX_BACKOFF_SECONDS: float = Field(default=60, gt=0, allow_inf_nan=False)
+    JOB_MAX_RESULT_BYTES: int = Field(default=4 * 1024 * 1024, gt=0, le=16 * 1024 * 1024)
+    JOB_PROVIDER_MODE: Literal['offline', 'synthetic'] = 'offline'
 
     # ─── External API Keys (all optional) ────────────────────────────────────
     ALPHA_VANTAGE_API_KEY:          str = ""
@@ -217,6 +228,14 @@ class Settings(BaseSettings):
     def validate_runtime(self):
         deployed = self.APP_ENV in {"staging", "production"}
         errors = []
+        if self.JOB_HEARTBEAT_SECONDS >= self.JOB_LEASE_SECONDS / 2:
+            errors.append('JOB_HEARTBEAT_SECONDS must be less than half the lease duration')
+        if self.JOB_MAX_BACKOFF_SECONDS < self.JOB_BACKOFF_SECONDS:
+            errors.append('JOB_MAX_BACKOFF_SECONDS must cover the initial backoff')
+        if self.JOB_PROVIDER_MODE == 'synthetic' and (
+            self.APP_ENV != 'test' or os.environ.get('PINSIGHT_SYNTHETIC_ONLY') != 'true'
+        ):
+            errors.append('Synthetic job providers require explicitly opted-in test mode')
         if self.LOCAL_DB_BOOTSTRAP and (deployed or not self.is_sqlite()):
             errors.append("LOCAL_DB_BOOTSTRAP is restricted to development/test SQLite")
         if self.AUTH_ENABLED:

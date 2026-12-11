@@ -9,6 +9,7 @@ from itertools import product
 from types import SimpleNamespace
 
 import jwt
+from sqlalchemy import select
 import pytest
 
 from app.core.config import settings
@@ -181,7 +182,12 @@ def test_v2_retry_with_same_command_does_not_create_another_portfolio(client, up
     assert second.status_code == 200
     assert second.json()["portfolio_id"] == first.json()["portfolio_id"]
     assert _database_state() == after_first
-    assert scheduled == [first.json()["portfolio_id"]]
+    assert scheduled == []  # request process never performs provider work
+    from app.models.jobs import DurableJob, OutboxEvent
+    with SessionLocal() as db:
+        job = db.scalar(select(DurableJob).where(DurableJob.portfolio_id == first.json()['portfolio_id']))
+        assert job.id == first.json()['job_id']
+        assert db.scalar(select(OutboxEvent).where(OutboxEvent.job_id == job.id)).dispatched_at is None
     with SessionLocal() as db:
         assert db.query(PortfolioRevision).filter_by(
             user_id=upload_accounts.users["first"], idempotency_key=key,

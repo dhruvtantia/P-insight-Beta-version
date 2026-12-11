@@ -13,17 +13,19 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--stage", choices=["w1", "w4", "core"], default="core")
+    parser.add_argument("--stage", choices=["w1", "w4", "w5", "core"], default="core")
     args = parser.parse_args()
     now = datetime.now(timezone.utc)
     report = {"started": now.isoformat(), "stage": args.stage, "passed": False, "checks": []}
     commands = [
         ("backend-lint", [sys.executable, "-m", "ruff", "check", "app", "tests", "scripts", "../scripts"], ROOT / "backend"),
         ("backend-tests", [sys.executable, "-m", "pytest", "tests", "-q"], ROOT / "backend"),
-        ("runtime" if args.stage != 'w4' else 'W0-W4 import acceptance',
-         [sys.executable, "scripts/local_runtime.py", "check"] if args.stage != 'w4'
+        ("runtime" if args.stage not in {'w4', 'w5'} else 'W0-W4 import acceptance',
+         [sys.executable, "scripts/local_runtime.py", "check"] if args.stage not in {'w4', 'w5'}
          else [sys.executable, "scripts/check_w4_import.py"], ROOT),
     ]
+    if args.stage == 'w5':
+        commands.append(('W5 durable jobs acceptance', [sys.executable, 'scripts/check_w5_jobs.py'], ROOT))
     try:
         report["commit"] = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
         report["dirty"] = bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT, text=True))
@@ -41,9 +43,9 @@ def main():
             if result.returncode:
                 break
         else:
-            report["passed"] = args.stage in {"w1", "w4"}
+            report["passed"] = args.stage in {"w1", "w4", "w5"}
             if args.stage == "core":
-                report["blocked"] = "W5-W9 durable jobs, providers, read model and browser/release acceptance remain open"
+                report["blocked"] = "W6-W9 providers, read model and browser/release acceptance remain open"
     except (OSError, subprocess.SubprocessError):
         report["blocked"] = "Required tool failed or timed out; run the documented check separately"
     finally:

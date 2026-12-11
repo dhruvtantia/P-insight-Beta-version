@@ -1,10 +1,11 @@
-"""Synthetic-only W1 runtime. No external identity or enrichment execution."""
+"""Synthetic-only local runtime with a separate durable worker."""
 
 import argparse
 import json
 import os
 import signal
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 from sqlalchemy.engine import make_url
@@ -61,6 +62,11 @@ def seed(session):
 
 
 def worker():
+    from app.jobs_worker import DurableWorker
+    runner = DurableWorker()
+    thread = threading.Thread(target=runner.run, name='durable-worker', daemon=True)
+    thread.start()
+
     class Probe(BaseHTTPRequestHandler):
         def do_GET(self):
             if self.path != "/readiness":
@@ -68,11 +74,14 @@ def worker():
                 return
             try:
                 verify_managed_schema()
-                code = 200
+                recent = runner.last_success is not None and time.monotonic() - runner.last_success < (
+                    settings.JOB_STAGE_TIMEOUT_SECONDS + settings.JOB_LEASE_SECONDS + 10)
+                code = 200 if thread.is_alive() and recent else 503
             except Exception:
                 code = 503
             payload = json.dumps({"runtime_ready": code == 200,
-                                  "mode": "runtime-only", "enrichment_enabled": False}).encode()
+                                  "mode": "durable-worker", "enrichment_enabled": True,
+                                  "provider_mode": settings.JOB_PROVIDER_MODE}).encode()
             self.send_response(code)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(payload)))
@@ -83,12 +92,17 @@ def worker():
             pass
 
     server = HTTPServer(("0.0.0.0", 8001), Probe)
+    def shutdown(*_args):
+        runner.stop.set()
+        threading.Thread(target=server.shutdown).start()
     for sig in (signal.SIGTERM, signal.SIGINT):
-        signal.signal(sig, lambda *_: threading.Thread(target=server.shutdown).start())
-    print("W1 worker runtime only; enrichment execution is disabled", flush=True)
+        signal.signal(sig, shutdown)
+    print("Durable worker ready; provider mode: " + settings.JOB_PROVIDER_MODE, flush=True)
     try:
         server.serve_forever()
     finally:
+        runner.stop.set()
+        thread.join(timeout=5)
         server.server_close()
 
 

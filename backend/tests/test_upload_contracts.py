@@ -67,7 +67,8 @@ def test_upload_v2_confirm_contract(client, monkeypatch):
     assert payload["rows_valid"] == 2
     assert payload["rows_invalid"] == 0
     assert payload["portfolio_usable"] is True
-    assert payload["enrichment_started"] is True
+    assert payload["enrichment_started"] is False
+    assert payload["job_id"] is None  # auth-disabled unowned compatibility
     assert payload["enrichment_complete"] is False
     assert payload["next_action"] in {"dashboard", "review_warnings", "fix_rejected"}
     assert isinstance(payload["rejected_rows"], list)

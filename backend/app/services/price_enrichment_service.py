@@ -12,6 +12,7 @@ from typing import Iterable
 from app.core.public_errors import FailureReason, public_reason
 
 PRICE_STATUSES = {
+    "synthetic",
     "live",
     "stale",
     "missing",

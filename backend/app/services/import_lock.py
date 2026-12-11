@@ -17,5 +17,6 @@ def lock_import_owner(db, *, user_id):
         if db.bind.dialect.name == 'postgresql':
             db.execute(text('SELECT pg_advisory_xact_lock(:scope)'), {'scope': -7834137291})
         return
-    if db.scalar(select(User).where(User.id == user_id).with_for_update()) is None:
+    if db.scalar(select(User).where(User.id == user_id).with_for_update()
+                 .execution_options(populate_existing=True)) is None:
         raise ValueError('Upload owner does not exist')

@@ -2014,6 +2014,190 @@
         }
       }
     },
+    "/api/v1/upload/jobs/{job_id}": {
+      "get": {
+        "tags": [
+          "Upload"
+        ],
+        "summary": "Get Durable Job",
+        "operationId": "get_durable_job_api_v1_upload_jobs__job_id__get",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Job Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DurableJobStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/upload/jobs/{job_id}/cancel": {
+      "post": {
+        "tags": [
+          "Upload"
+        ],
+        "summary": "Cancel Durable Job",
+        "operationId": "cancel_durable_job_api_v1_upload_jobs__job_id__cancel_post",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Job Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DurableJobStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/upload/jobs/{job_id}/retry": {
+      "post": {
+        "tags": [
+          "Upload"
+        ],
+        "summary": "Retry Durable Job",
+        "operationId": "retry_durable_job_api_v1_upload_jobs__job_id__retry_post",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Job Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RetryJobRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DurableJobStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/upload/parse": {
       "post": {
         "tags": [
@@ -5668,6 +5852,163 @@
           "message"
         ],
         "title": "DisconnectResponse"
+      },
+      "DurableJobStatus": {
+        "properties": {
+          "job_id": {
+            "type": "integer",
+            "title": "Job Id"
+          },
+          "portfolio_id": {
+            "type": "integer",
+            "title": "Portfolio Id"
+          },
+          "revision_id": {
+            "type": "integer",
+            "title": "Revision Id"
+          },
+          "run_number": {
+            "type": "integer",
+            "title": "Run Number"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "retrying",
+              "succeeded",
+              "partial",
+              "failed",
+              "cancelled",
+              "superseded"
+            ],
+            "title": "State"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "provider_disabled",
+                  "provider_timeout",
+                  "provider_failed",
+                  "lease_expired",
+                  "attempts_exhausted",
+                  "user_cancelled",
+                  "revision_superseded",
+                  "projection_mismatch",
+                  "invalid_stage_output",
+                  "owner_disabled",
+                  "dependency_failed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "attempts": {
+            "type": "integer",
+            "title": "Attempts"
+          },
+          "max_attempts": {
+            "type": "integer",
+            "title": "Max Attempts"
+          },
+          "stage_counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Stage Counts"
+          },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/StageStatus"
+            },
+            "type": "array",
+            "title": "Stages"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "heartbeat_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heartbeat At"
+          },
+          "next_attempt_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Attempt At"
+          },
+          "can_cancel": {
+            "type": "boolean",
+            "title": "Can Cancel"
+          },
+          "can_retry": {
+            "type": "boolean",
+            "title": "Can Retry"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job_id",
+          "portfolio_id",
+          "revision_id",
+          "run_number",
+          "state",
+          "attempts",
+          "max_attempts",
+          "stage_counts",
+          "stages",
+          "created_at",
+          "can_cancel",
+          "can_retry"
+        ],
+        "title": "DurableJobStatus"
       },
       "EventsResponse": {
         "properties": {
@@ -9464,6 +9805,22 @@
         "title": "RejectedRow",
         "description": "A row that could not be imported because a required field was\nmissing or invalid."
       },
+      "RetryJobRequest": {
+        "properties": {
+          "command_id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9:_.-]*$",
+            "title": "Command Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "command_id"
+        ],
+        "title": "RetryJobRequest"
+      },
       "RiskMetrics": {
         "properties": {
           "beta": {
@@ -10325,6 +10682,87 @@
         "title": "SourceMetaPayload",
         "description": "Data-quality summary for the AI context debug view."
       },
+      "StageStatus": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "retrying",
+              "succeeded",
+              "partial",
+              "failed",
+              "cancelled",
+              "superseded"
+            ],
+            "title": "State"
+          },
+          "attempts": {
+            "type": "integer",
+            "title": "Attempts"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "provider_disabled",
+                  "provider_timeout",
+                  "provider_failed",
+                  "lease_expired",
+                  "attempts_exhausted",
+                  "user_cancelled",
+                  "revision_superseded",
+                  "projection_mismatch",
+                  "invalid_stage_output",
+                  "owner_disabled",
+                  "dependency_failed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "state",
+          "attempts"
+        ],
+        "title": "StageStatus"
+      },
       "SyncResponse": {
         "properties": {
           "success": {
@@ -10525,12 +10963,39 @@
           "enrichment_started": {
             "type": "boolean",
             "title": "Enrichment Started",
-            "default": true
+            "default": false
           },
           "enrichment_complete": {
             "type": "boolean",
             "title": "Enrichment Complete",
             "default": false
+          },
+          "job_queued": {
+            "type": "boolean",
+            "title": "Job Queued",
+            "default": false
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "revision_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision Id"
           },
           "portfolio_usable": {
             "type": "boolean",
@@ -10561,7 +11026,7 @@
           "message"
         ],
         "title": "V2ConfirmResponse",
-        "description": "Response from POST /upload/v2/confirm.\n\nReturned immediately after the base portfolio is persisted to the DB.\nEnrichment (sector, name, current_price, fundamentals) runs as a background\ntask \u2014 portfolio is usable at once without waiting for it.\n\nDownstream contract:\n  All accepted holdings are in the DB with enrichment_status=\"pending\"\n  and uploaded portfolio reads are DB-backed. Dashboard, Holdings,\n  Fundamentals, and Risk pages can be used immediately without relying on\n  process-local upload memory."
+        "description": "Response from POST /upload/v2/confirm.\n\nReturned immediately after the base portfolio is persisted to the DB.\nThe revision and durable job/outbox commit together. An independent worker\nstarts enrichment after acceptance; the portfolio is immediately usable.\n\nDownstream contract:\n  All accepted holdings are in the DB with enrichment_status=\"pending\"\n  and uploaded portfolio reads are DB-backed. Dashboard, Holdings,\n  Fundamentals, and Risk pages can be used immediately without relying on\n  process-local upload memory."
       },
       "V2StatusResponse": {
         "properties": {
@@ -10608,6 +11073,16 @@
             },
             "type": "array",
             "title": "Holdings"
+          },
+          "job": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DurableJobStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -10623,7 +11098,7 @@
           "holdings"
         ],
         "title": "V2StatusResponse",
-        "description": "Response from GET /upload/v2/status/{portfolio_id} and\nGET /upload/status?portfolio_id=...\n\nReturns current per-holding enrichment state from the DB.\nFrontend can poll this endpoint after V2 confirm to show enrichment progress.\nenrichment_complete becomes True once no holdings remain in \"pending\" state."
+        "description": "Response from GET /upload/v2/status/{portfolio_id} and\nGET /upload/status?portfolio_id=...\n\nReturns current per-holding enrichment state from the DB.\nFrontend can poll this endpoint after V2 confirm to show enrichment progress.\nFor durable imports, completion follows the terminal job state, including\ncancellation or supersession. Legacy imports use holding counts."
       },
       "ValidationError": {
         "properties": {

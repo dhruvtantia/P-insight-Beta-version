@@ -33,8 +33,9 @@ import { PortfolioPreviewTable } from '@/components/upload/PortfolioPreviewTable
 import { ImportRetryNotice } from '@/components/upload/ImportRetryNotice'
 import { useDataModeStore } from '@/store/dataModeStore'
 import { cn } from '@/lib/utils'
+import { DurableJobPanel } from '@/components/upload/DurableJobPanel'
 import { uploadApi } from '@/services/api'
-import type { ApiParseResponse, ApiV2StatusResponse } from '@/generated/api-contracts'
+import type { ApiParseResponse, ApiV2StatusResponse, ApiV2ConfirmResponse } from '@/generated/api-contracts'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -72,34 +73,7 @@ interface ConfirmResult {
 // ─── Upload V2 result ─────────────────────────────────────────────────────────
 // Returned by POST /api/v1/upload/v2/confirm — fast response, enrichment async.
 
-interface V2RejectedRow {
-  row_index:  number
-  raw_ticker: string | null
-  reasons:    string[]
-}
-
-interface V2WarningRow {
-  row_index: number
-  ticker:    string
-  warnings:  string[]
-}
-
-interface V2ConfirmResult {
-  portfolio_id:            number
-  filename:                string
-  imported_at:             string
-  total_rows:              number
-  rows_valid:              number
-  rows_valid_with_warning: number
-  rows_invalid:            number
-  rejected_rows:           V2RejectedRow[]
-  warning_rows:            V2WarningRow[]
-  enrichment_started:      boolean
-  enrichment_complete:     boolean
-  portfolio_usable:        boolean
-  next_action:             string
-  message:                 string
-}
+type V2ConfirmResult = ApiV2ConfirmResponse
 
 type V2HoldingEnrichmentStatus = ApiV2StatusResponse['holdings'][number]
 
@@ -988,7 +962,7 @@ export default function UploadPage() {
               )}
             </div>
 
-            {v2Result.enrichment_started ? <V2EnrichmentStatusPanel
+            {v2Result.job_id ? <DurableJobPanel portfolioId={v2Result.portfolio_id} /> : v2Result.enrichment_started ? <V2EnrichmentStatusPanel
               status={v2Status}
               pollingError={pollingError}
               pollingTimedOut={pollingTimedOut}

@@ -723,6 +723,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/upload/jobs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Durable Job */
+        get: operations["get_durable_job_api_v1_upload_jobs__job_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/upload/jobs/{job_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Durable Job */
+        post: operations["cancel_durable_job_api_v1_upload_jobs__job_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/upload/jobs/{job_id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retry Durable Job */
+        post: operations["retry_durable_job_api_v1_upload_jobs__job_id__retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/upload/parse": {
         parameters: {
             query?: never;
@@ -2081,6 +2132,51 @@ export interface components {
             broker_name?: string | null;
             /** Message */
             message: string;
+        };
+        /** DurableJobStatus */
+        DurableJobStatus: {
+            /** Job Id */
+            job_id: number;
+            /** Portfolio Id */
+            portfolio_id: number;
+            /** Revision Id */
+            revision_id: number;
+            /** Run Number */
+            run_number: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "queued" | "running" | "retrying" | "succeeded" | "partial" | "failed" | "cancelled" | "superseded";
+            /** Reason */
+            reason?: ("provider_disabled" | "provider_timeout" | "provider_failed" | "lease_expired" | "attempts_exhausted" | "user_cancelled" | "revision_superseded" | "projection_mismatch" | "invalid_stage_output" | "owner_disabled" | "dependency_failed") | null;
+            /** Attempts */
+            attempts: number;
+            /** Max Attempts */
+            max_attempts: number;
+            /** Stage Counts */
+            stage_counts: {
+                [key: string]: number;
+            };
+            /** Stages */
+            stages: components["schemas"]["StageStatus"][];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Started At */
+            started_at?: string | null;
+            /** Finished At */
+            finished_at?: string | null;
+            /** Heartbeat At */
+            heartbeat_at?: string | null;
+            /** Next Attempt At */
+            next_attempt_at?: string | null;
+            /** Can Cancel */
+            can_cancel: boolean;
+            /** Can Retry */
+            can_retry: boolean;
         };
         /** EventsResponse */
         EventsResponse: {
@@ -3592,6 +3688,11 @@ export interface components {
             /** Reasons */
             reasons: string[];
         };
+        /** RetryJobRequest */
+        RetryJobRequest: {
+            /** Command Id */
+            command_id: string;
+        };
         /**
          * RiskMetrics
          * @description Scaffold for risk analytics response.
@@ -3883,6 +3984,24 @@ export interface components {
             /** Data Quality Note */
             data_quality_note: string;
         };
+        /** StageStatus */
+        StageStatus: {
+            /** Name */
+            name: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "queued" | "running" | "retrying" | "succeeded" | "partial" | "failed" | "cancelled" | "superseded";
+            /** Attempts */
+            attempts: number;
+            /** Reason */
+            reason?: ("provider_disabled" | "provider_timeout" | "provider_failed" | "lease_expired" | "attempts_exhausted" | "user_cancelled" | "revision_superseded" | "projection_mismatch" | "invalid_stage_output" | "owner_disabled" | "dependency_failed") | null;
+            /** Started At */
+            started_at?: string | null;
+            /** Finished At */
+            finished_at?: string | null;
+        };
         /** SyncResponse */
         SyncResponse: {
             /** Success */
@@ -3955,8 +4074,8 @@ export interface components {
          * @description Response from POST /upload/v2/confirm.
          *
          *     Returned immediately after the base portfolio is persisted to the DB.
-         *     Enrichment (sector, name, current_price, fundamentals) runs as a background
-         *     task — portfolio is usable at once without waiting for it.
+         *     The revision and durable job/outbox commit together. An independent worker
+         *     starts enrichment after acceptance; the portfolio is immediately usable.
          *
          *     Downstream contract:
          *       All accepted holdings are in the DB with enrichment_status="pending"
@@ -3985,7 +4104,7 @@ export interface components {
             warning_rows: components["schemas"]["WarningRow"][];
             /**
              * Enrichment Started
-             * @default true
+             * @default false
              */
             enrichment_started: boolean;
             /**
@@ -3993,6 +4112,15 @@ export interface components {
              * @default false
              */
             enrichment_complete: boolean;
+            /**
+             * Job Queued
+             * @default false
+             */
+            job_queued: boolean;
+            /** Job Id */
+            job_id?: number | null;
+            /** Revision Id */
+            revision_id?: number | null;
             /**
              * Portfolio Usable
              * @default true
@@ -4010,7 +4138,8 @@ export interface components {
          *
          *     Returns current per-holding enrichment state from the DB.
          *     Frontend can poll this endpoint after V2 confirm to show enrichment progress.
-         *     enrichment_complete becomes True once no holdings remain in "pending" state.
+         *     For durable imports, completion follows the terminal job state, including
+         *     cancellation or supersession. Legacy imports use holding counts.
          */
         V2StatusResponse: {
             /** Portfolio Id */
@@ -4034,6 +4163,7 @@ export interface components {
             overall: "in_progress" | "done" | "failed";
             /** Holdings */
             holdings: components["schemas"]["HoldingEnrichmentStatus"][];
+            job?: components["schemas"]["DurableJobStatus"] | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -5176,6 +5306,109 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_durable_job_api_v1_upload_jobs__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                job_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DurableJobStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_durable_job_api_v1_upload_jobs__job_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                job_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DurableJobStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retry_durable_job_api_v1_upload_jobs__job_id__retry_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                job_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RetryJobRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DurableJobStatus"];
                 };
             };
             /** @description Validation Error */

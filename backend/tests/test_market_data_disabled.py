@@ -109,13 +109,16 @@ def test_disabled_market_data_upload_is_usable_without_false_provider_labels(
     assert response.json()["portfolio_usable"] is True
 
     status = client.get(f"/api/v1/upload/v2/status/{portfolio_id}").json()
-    assert status["enrichment_complete"] is True
-    assert status["holdings"][0]["fundamentals_status"] == "unavailable"
+    # Unowned compatibility does not create a durable accepted revision/job.
+    assert response.json()['job_id'] is None
+    assert response.json()['enrichment_started'] is False
+    assert status["enrichment_complete"] is False
+    assert status["holdings"][0]["fundamentals_status"] == "pending"
     with SessionLocal() as db:
         holding = db.query(Holding).filter_by(portfolio_id=portfolio_id).one()
-        assert holding.price_status == "missing"
+        assert holding.price_status == "pending"
         assert holding.price_source is None
-        assert holding.price_failure_reason == FailureReason.MARKET_DISABLED.value
+        assert holding.price_failure_reason is None
         assert db.query(BenchmarkHistory).count() == 0
 
     full = client.get("/api/v1/portfolio/full?mode=uploaded")
@@ -140,6 +143,6 @@ def test_disabled_market_data_legacy_upload_does_not_fetch_prices(
     with SessionLocal() as db:
         portfolio_id = db.query(Portfolio).filter_by(is_active=True).one().id
         holding = db.query(Holding).filter_by(portfolio_id=portfolio_id).one()
-        assert holding.price_status == "missing"
+        assert holding.price_status == "pending"
         assert holding.price_source is None
-        assert holding.price_failure_reason == FailureReason.MARKET_DISABLED.value
+        assert holding.price_failure_reason is None

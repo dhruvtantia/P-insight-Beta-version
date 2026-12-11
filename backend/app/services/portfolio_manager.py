@@ -286,6 +286,7 @@ class PortfolioManagerService:
         from app.services.snapshot_service import SnapshotService
 
         validate_source_filename(filename)
+        lock_import_owner(self.db, user_id=self.user_id)
         p = self.get_by_id(portfolio_id)
         if p is None:
             raise ValueError(f"Portfolio {portfolio_id} not found")

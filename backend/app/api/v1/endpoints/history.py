@@ -225,7 +225,7 @@ async def get_portfolio_history(
     points = [HistoryPoint(**p) for p in points_raw]
 
     # Always include build status so the frontend can show appropriate UI state
-    bst = get_history_build_status(portfolio_id)
+    bst = get_history_build_status(portfolio_id, db)
     build_status = bst["status"]
 
     if not points:
@@ -257,7 +257,7 @@ async def get_portfolio_history(
         has_data=True,
         earliest_date=points[0].date,
         latest_date=points[-1].date,
-        note=(
+        note=(bst.get("note") or
             "Estimated daily value based on current holdings × historical prices. "
             "Assumes current quantities were held throughout the period."
         ),
@@ -287,7 +287,10 @@ async def get_benchmark_history(
     """
     from app.services.history_service import get_benchmark_history
 
-    points_raw = get_benchmark_history(ticker, db)
+    from app.services.durable_job_status import benchmark_points
+    points_raw = benchmark_points(db, portfolio_id, ticker)
+    if points_raw is None:
+        points_raw = get_benchmark_history(ticker, db)
     return [BenchmarkPoint(**p) for p in points_raw]
 
 
@@ -418,7 +421,7 @@ async def get_history_build_status_endpoint(
     if portfolio is None:
         raise HTTPException(status_code=404, detail=f"Portfolio {portfolio_id} not found")
 
-    bst = get_history_build_status(portfolio_id)
+    bst = get_history_build_status(portfolio_id, db)
     status = bst["status"]
 
     return HistoryBuildStatusResponse(
@@ -499,7 +502,7 @@ async def get_canonical_history_status(
     if portfolio is None:
         raise HTTPException(status_code=404, detail=f"Portfolio {portfolio_id} not found")
 
-    bst = get_history_build_status(portfolio_id)
+    bst = get_history_build_status(portfolio_id, db)
     in_memory_status = bst["status"]
 
     # DB check — authoritative row count and date range
@@ -550,7 +553,7 @@ async def get_canonical_history_daily(
     if portfolio is None:
         raise HTTPException(status_code=404, detail=f"Portfolio {portfolio_id} not found")
 
-    bst = get_history_build_status(portfolio_id)
+    bst = get_history_build_status(portfolio_id, db)
     in_memory_status = bst["status"]
 
     # Fetch actual DB rows (cheap — just a query)
@@ -562,7 +565,7 @@ async def get_canonical_history_daily(
 
     note: Optional[str] = None
     if state == "complete":
-        note = (
+        note = bst.get('note') or (
             "Estimated daily value based on current holdings × historical prices. "
             "Assumes current quantities were held throughout the period."
         )
