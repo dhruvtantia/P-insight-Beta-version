@@ -119,7 +119,7 @@ def main():
         from app.services.import_command_service import execute_import
         from app.services.upload_file_utils import UploadServiceError
         from tests.test_upload_archives import archive_file, BAD_ARCHIVES
-        from tests.test_w4_workbook_contract import worksheet_case
+        from tests.test_w4_workbook_contract import worksheet_case, relocated_worksheet
 
         models = [Portfolio, Holding, PortfolioRevision, HoldingRevision, SourceObject,
                   SourceBlob, Snapshot, SnapshotHolding, ImportCommand]
@@ -305,6 +305,19 @@ def main():
                 result = request(path, content=bad, filename='synthetic-bad.csv', fields=fields(bad, 'synthetic-reject-csv', mapping))
                 assert result.status_code == 422 and state() == before
         checked(f'{len(variants) * 5 + 10} malformed/archive/XML requests preserve all nine saved-data tables')
+
+        before = state()
+        for part in ('xl/custom/positions.xml', 'xl/custom/positions.bin'):
+            valid = relocated_worksheet(part)
+            preview = request('/api/v1/upload/parse', content=valid, filename='relocated.xlsx')
+            assert preview.status_code == 200 and preview.json()['preview_rows'][0]['average_cost'] == 100
+            for bad in (relocated_worksheet(part, value='100.000000000000001'),
+                        relocated_worksheet(part, invalid_root=True)):
+                for path in reject_paths:
+                    result = request(path, content=bad, filename='relocated.xlsx',
+                                     fields=fields(bad, 'synthetic-relocated-worksheet', mapping))
+                    assert result.status_code == 422 and state() == before
+        checked('relationship-located worksheets retain exact values and reject lossy or malformed data across all wrappers')
 
         original_accept = RevisionService.accept
         def fail_after_staging(self, **values):

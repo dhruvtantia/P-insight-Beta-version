@@ -237,7 +237,10 @@ def _check_xlsx_archive(content: bytes) -> dict[str, str]:
                 raise UploadServiceError(413, "Upload exceeds the expanded workbook limit.")
             names: set[str] = set()
             budget = WorkbookXMLBudget()
-            for member in members:
+            # Locate worksheet parts from relationships before inspecting
+            # their contents, including nonstandard paths and extensions.
+            ordered = sorted(members, key=lambda member: not member.filename.lower().endswith('.rels'))
+            for member in ordered:
                 name = member.filename
                 parts = name.removesuffix('/').split('/')
                 if (
@@ -255,13 +258,14 @@ def _check_xlsx_archive(content: bytes) -> dict[str, str]:
                 names.add(name)
 
             expanded = 0
-            for member in members:
+            for member in ordered:
                 # Read by ZipInfo, never by an ambiguous name, without extracting
                 # files or retaining expanded payloads. EOF verifies each CRC.
                 with archive.open(member) as stream:
                     inspector = (
                         WorkbookXMLInspector(member.filename, budget, _check_table_size)
-                        if member.filename.lower().endswith(('.xml', '.rels')) else None
+                        if member.filename.lower().endswith(('.xml', '.rels'))
+                        or member.filename in budget.worksheet_parts else None
                     )
                     member_bytes = 0
                     while chunk := stream.read(min(
@@ -277,6 +281,8 @@ def _check_xlsx_archive(content: bytes) -> dict[str, str]:
                         raise BadZipFile('Invalid workbook member size')
                     if inspector:
                         inspector.feed(b'', final=True)
+            if not budget.worksheet_parts.issubset(names):
+                raise BadZipFile('Worksheet relationship points to a missing part')
             return budget.numbers
     except UploadServiceError:
         raise

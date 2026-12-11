@@ -4,6 +4,7 @@ No tree is constructed and no entity declarations or external resources are
 accepted. Limits apply to ignored XML parts as well as the imported worksheet.
 """
 import re
+from posixpath import dirname, join, normpath
 from xml.parsers import expat
 
 from app.core.config import settings
@@ -22,13 +23,17 @@ class WorkbookXMLBudget:
         self.elements = 0
         self.numbers: dict[str, str] = {}
         self.worksheets = 0
+        self.worksheet_parts: set[str] = set()
 
 
 class WorkbookXMLInspector:
     def __init__(self, name, budget, check_grid):
         self.budget = budget
         self.check_grid = check_grid
-        self.worksheet = name.startswith('xl/worksheets/') and name.endswith('.xml')
+        self.part_name = name
+        self.worksheet = name in budget.worksheet_parts or (
+            name.startswith('xl/worksheets/') and name.endswith('.xml')
+        )
         if self.worksheet:
             budget.worksheets += 1
             if budget.worksheets > settings.UPLOAD_MAX_WORKSHEETS:
@@ -54,6 +59,8 @@ class WorkbookXMLInspector:
     def start(self, qualified, attrs):
         tag = qualified.rsplit('}', 1)[-1]
         self.stack.append(tag)
+        if self.worksheet and len(self.stack) == 1 and tag != 'worksheet':
+            _invalid()
         self.budget.elements += 1
         if len(self.stack) > settings.UPLOAD_MAX_XML_DEPTH or self.budget.elements > settings.UPLOAD_MAX_XML_ELEMENTS:
             raise UploadServiceError(413, 'Upload exceeds the workbook XML complexity limit.')
@@ -61,6 +68,18 @@ class WorkbookXMLInspector:
             raise UploadServiceError(413, 'Upload exceeds the workbook XML attribute limit.')
         if tag == 'Relationship' and attrs.get('TargetMode', '').lower() == 'external':
             _invalid()
+        if tag == 'Relationship' and attrs.get('Type', '').endswith('/worksheet'):
+            target = attrs.get('Target', '')
+            # Relationships are relative to their source part, whose .rels
+            # file lives in the adjacent _rels directory. Never use a part's
+            # filename or extension as proof that it is not a worksheet.
+            if not target or '\\' in target or ':' in target or target.startswith('//'):
+                _invalid()
+            resolved = normpath(target[1:] if target.startswith('/') else
+                                join(dirname(dirname(self.part_name)), target))
+            if resolved in ('.', '..') or resolved.startswith(('../', '/')) or resolved.endswith('.rels'):
+                _invalid()
+            self.budget.worksheet_parts.add(resolved)
         if any(word in attrs.get('ContentType', '').lower() for word in ('macroenabled', 'vbaproject')):
             _invalid()
         if tag == 'Relationship' and any(word in attrs.get('Type', '').lower() for word in ('vbaproject', 'externallink')):

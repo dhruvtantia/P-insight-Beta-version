@@ -144,6 +144,12 @@ formats are enumerated in excel_formats.py. Unsupported row/column/default/
 conditional formats, merged cells and ambiguous styles fail closed. Intact
 unused named styles and ignored package parts do not become holding values.
 
+Worksheet parts are resolved from internal package relationships before their
+contents are inspected. Absolute and relative package targets receive identical
+raw-value and structure checks, including nonstandard paths or extensions;
+worksheet roots must be valid and targets must remain within the package and
+exist. A worksheet filename is never used to bypass preflight.
+
 Each production-default parse runs in a fresh process, with a wall-clock deadline
 and termination/reaping on cancellation or failure. Linux additionally enforces
 address-space and CPU limits before loading parser libraries. Linux is the

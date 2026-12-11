@@ -140,3 +140,79 @@ def test_native_iso_dates_do_not_lose_submicrosecond_or_timezone_details(value):
     with pytest.raises(UploadServiceError) as error:
         load_dataframe_from_upload('synthetic.xlsx', rewrite_member('xl/worksheets/sheet1.xml', transform))
     assert error.value.status_code == 422
+
+
+def relocated_worksheet(part, *, value='100', invalid_root=False, absolute_target=True):
+    """OPC relationships can locate a worksheet outside xl/worksheets/*.xml."""
+    from openpyxl import Workbook
+    from posixpath import relpath
+
+    book = Workbook()
+    book.active.append(['ticker', 'quantity', 'average_cost'])
+    book.active.append(['SYNTH', 3, 100])
+    original = BytesIO()
+    book.save(original)
+    book.close()
+    output = BytesIO()
+    with ZipFile(original) as source, ZipFile(output, 'w') as target:
+        for member in source.infolist():
+            payload = source.read(member)
+            name = member.filename
+            if name == 'xl/worksheets/sheet1.xml':
+                root = ET.fromstring(payload)
+                root.find(f'.//{_NS}c[@r="C2"]/{_NS}v').text = value
+                if invalid_root:
+                    root.tag = _NS + 'unrelated'
+                payload = ET.tostring(root)
+                name = part
+            elif name == 'xl/_rels/workbook.xml.rels':
+                root = ET.fromstring(payload)
+                for relation in root:
+                    if relation.get('Type', '').endswith('/worksheet'):
+                        relation.set('Target', '/' + part if absolute_target else relpath(part, 'xl'))
+                payload = ET.tostring(root)
+            elif name == '[Content_Types].xml':
+                root = ET.fromstring(payload)
+                for entry in root:
+                    if entry.get('PartName') == '/xl/worksheets/sheet1.xml':
+                        entry.set('PartName', '/' + part)
+                payload = ET.tostring(root)
+            target.writestr(name, payload)
+    return output.getvalue()
+
+
+@pytest.mark.parametrize('part', ['xl/custom/positions.xml', 'xl/custom/positions.bin'])
+@pytest.mark.parametrize('absolute_target', [True, False])
+def test_relationship_located_worksheet_keeps_supported_exact_values(part, absolute_target):
+    frame = load_dataframe_from_upload('synthetic.xlsx', relocated_worksheet(part, absolute_target=absolute_target))
+    assert frame.loc[0, 'average_cost'] == '100'
+
+
+@pytest.mark.parametrize('part', ['xl/custom/positions.xml', 'xl/custom/positions.bin'])
+@pytest.mark.parametrize('absolute_target', [True, False])
+def test_relationship_located_worksheet_cannot_bypass_raw_precision_guard(part, absolute_target, monkeypatch):
+    from app.services import upload_file_utils
+
+    def must_not_parse(*args, **kwargs):
+        pytest.fail('A lossy worksheet value reached the workbook reader')
+
+    monkeypatch.setattr(upload_file_utils, 'load_workbook', must_not_parse)
+    with pytest.raises(UploadServiceError) as error:
+        load_dataframe_from_upload(
+            'synthetic.xlsx', relocated_worksheet(part, value='100.000000000000001', absolute_target=absolute_target),
+        )
+    assert error.value.status_code == 422
+
+
+def test_relationship_located_worksheet_requires_a_worksheet_root(monkeypatch):
+    from app.services import upload_file_utils
+
+    def must_not_parse(*args, **kwargs):
+        pytest.fail('Malformed worksheet structure reached the workbook reader')
+
+    monkeypatch.setattr(upload_file_utils, 'load_workbook', must_not_parse)
+    with pytest.raises(UploadServiceError) as error:
+        load_dataframe_from_upload(
+            'synthetic.xlsx', relocated_worksheet('xl/custom/positions.xml', invalid_root=True),
+        )
+    assert error.value.status_code == 422
