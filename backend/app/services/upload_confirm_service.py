@@ -9,24 +9,19 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from pathlib import Path
 from typing import Optional
 
-import pandas as pd
 from fastapi import BackgroundTasks
 
+from app.ingestion.metadata import upload_label
 from app.core.public_errors import FailureReason
 from app.core.config import settings
-from app.data_providers.file_provider import UPLOADS_PATH
 from app.ingestion.column_detector import REQUIRED_FIELDS
-from app.ingestion.normalizer import normalize_to_holdings
-from app.ingestion.sector_enrichment import enrich_holdings
+from app.ingestion.sector_enrichment import enrich_holdings as enrich_holdings
 from app.schemas.upload import ConfirmResponse
 from app.services.upload_file_utils import (
     UploadServiceError,
-    load_dataframe_from_upload,
     parse_column_mapping,
-    upload_filename,
 )
 from app.services.upload_v2_service import pre_warm_uploaded_quant_cache
 from app.services.revision_service import lock_current_import
@@ -59,84 +54,28 @@ async def confirm_legacy_upload(
     column_mapping: str,
     background_tasks: BackgroundTasks,
     user_id: Optional[int],
-    uploads_path: Path = UPLOADS_PATH,
+    source_digest: str | None = None,
+    import_command_id: str | None = None,
+    enrichment_task=None,
 ) -> ConfirmResponse:
-    col_map = _parse_legacy_column_mapping(column_mapping)
-    df = load_dataframe_from_upload(filename, content)
-    if df.empty:
-        raise UploadServiceError(422, "The uploaded file has no data rows.")
-
-    holdings, skipped = normalize_to_holdings(df, col_map)
-    if not holdings:
-        raise UploadServiceError(
-            422,
-            (
-                f"No valid rows could be parsed. "
-                f"{len(skipped)} row(s) had invalid required values. Check the column mapping."
-            ),
-        )
-
-    resolved_filename = upload_filename(filename)
-    portfolio_id, revision_id = _persist_legacy_base_portfolio(
-        holdings, resolved_filename, user_id=user_id, source_content=content,
+    from app.services.import_command_service import execute_import
+    result = await execute_import(
+        filename=filename, content=content, column_mapping=column_mapping,
+        user_id=user_id, source_digest=source_digest, import_command_id=import_command_id,
+        background_tasks=background_tasks, enrichment_task=enrichment_task,
     )
-
-    holdings, enrich_records, enriched_count, enrichment_note = await asyncio.to_thread(
-        enrich_holdings, holdings
-    )
-    _patch_legacy_enrichment(
-        portfolio_id, enrich_records, expected_user_id=user_id,
-        expected_revision_id=revision_id,
-    )
-    holdings = await _fetch_and_persist_prices(
-        portfolio_id, holdings, expected_user_id=user_id,
-        expected_revision_id=revision_id,
-    )
-    _schedule_legacy_background_work(
-        background_tasks, portfolio_id, holdings, expected_user_id=user_id,
-        expected_revision_id=revision_id,
-    )
-    _save_legacy_canonical_csv(uploads_path, holdings)
-
-    rows_fully_enriched = sum(1 for record in enrich_records if record.fully_enriched)
-    rows_partially_enriched = sum(1 for record in enrich_records if record.partially_enriched)
-    rows_sector_unknown = sum(1 for record in enrich_records if record.sector_status == "unknown")
-    rows_no_fundamentals = sum(
-        1 for record in enrich_records if record.fundamentals_status == "unavailable"
-    )
-    enrichment_details = [record.to_dict() for record in enrich_records]
-
-    logger.info(
-        "Upload confirmed: %d holdings, %d skipped, %d enriched "
-        "(fully=%d, partial=%d, unknown=%d, no_fundamentals=%d), portfolio_id=%s",
-        len(holdings),
-        len(skipped),
-        enriched_count,
-        rows_fully_enriched,
-        rows_partially_enriched,
-        rows_sector_unknown,
-        rows_no_fundamentals,
-        portfolio_id,
-    )
-
+    response = result.response
+    accepted_count = response.rows_valid + response.rows_valid_with_warning
+    isin_count = sum(any('ISIN' in warning for warning in row.warnings) for row in response.warning_rows)
     return ConfirmResponse(
-        success=True,
-        filename=resolved_filename,
-        rows_accepted=len(holdings),
-        rows_rejected=len(skipped),
-        skipped_details=skipped[:10],
-        rows_fully_enriched=rows_fully_enriched,
-        rows_partially_enriched=rows_partially_enriched,
-        rows_sector_unknown=rows_sector_unknown,
-        rows_no_fundamentals=rows_no_fundamentals,
-        enriched_count=enriched_count,
-        enrichment_note=enrichment_note,
-        enrichment_details=enrichment_details,
-        holdings_parsed=len(holdings),
-        message=(
-            f"Successfully imported {len(holdings)} holding(s)."
-            + (f" {len(skipped)} row(s) skipped." if skipped else " All rows imported.")
-        ),
+        success=True, portfolio_id=response.portfolio_id, revision_id=result.revision_id,
+        filename=response.filename, rows_accepted=accepted_count, rows_rejected=response.rows_invalid,
+        skipped_details=[{'row_index': row.row_index, 'raw_ticker': row.raw_ticker,
+                          'error': '; '.join(row.reasons)} for row in response.rejected_rows[:10]],
+        rows_fully_enriched=0, rows_partially_enriched=0, rows_sector_unknown=0,
+        rows_no_fundamentals=0, enriched_count=0, enrichment_note=None, enrichment_details=[],
+        holdings_parsed=accepted_count,
+        message=response.message + (' ISIN identifiers may not resolve to exchange symbols.' if isin_count else ''),
     )
 
 
@@ -154,7 +93,7 @@ def _persist_legacy_base_portfolio(
             portfolio = manager.save_uploaded_portfolio(
                 holdings, filename=filename, source_content=source_content,
             )
-            SnapshotService(db_session).capture(portfolio.id, label=f"Auto — upload ({filename})")
+            SnapshotService(db_session).capture(portfolio.id, label=upload_label("Auto — upload (", filename, ")", limit=200))
             return portfolio.id, portfolio.active_revision_id
         finally:
             db_session.close()
@@ -333,25 +272,3 @@ def _schedule_legacy_background_work(
         )
     except Exception as exc:
         logger.warning("Could not schedule portfolio history build (non-fatal): %s", exc)
-
-
-def _save_legacy_canonical_csv(uploads_path: Path, holdings: list) -> None:
-    uploads_path.mkdir(parents=True, exist_ok=True)
-    rows_data = [
-        {
-            "ticker":        holding.ticker,
-            "name":          holding.name,
-            "quantity":      holding.quantity,
-            "average_cost":  holding.average_cost,
-            "current_price": holding.current_price,
-            "price_status":  getattr(holding, "price_status", None) or (
-                "uploaded_current_price" if holding.current_price is not None else "pending"
-            ),
-            "price_source":  getattr(holding, "price_source", None),
-            "sector":        holding.sector or "Unknown",
-            "asset_class":   holding.asset_class or "Equity",
-            "currency":      holding.currency or "INR",
-        }
-        for holding in holdings
-    ]
-    pd.DataFrame(rows_data).to_csv(uploads_path / "portfolio_uploaded.csv", index=False)

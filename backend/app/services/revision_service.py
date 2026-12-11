@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.models.portfolio import Holding, Portfolio
 from app.models.revision import HoldingRevision, PortfolioRevision, SourceObject
 from app.schemas.portfolio import HoldingBase
+from app.services.source_storage import DatabaseSourceStorage
 
 _DIGEST = re.compile(r"[0-9a-f]{64}\Z")
 _LEGACY_BACKFILL_MEDIA_TYPE = "application/vnd.pinsight.legacy-holdings+json"
@@ -112,6 +113,49 @@ class RevisionService:
             return None
         return self.get(portfolio_id=portfolio_id, revision_id=portfolio.active_revision_id)
 
+    def source_content(self, *, portfolio_id: int, revision_id: int) -> bytes | None:
+        revision = self.get(portfolio_id=portfolio_id, revision_id=revision_id)
+        if revision is None:
+            return None
+        source = self.db.scalar(select(SourceObject).where(
+            SourceObject.id == revision.source_object_id,
+            SourceObject.user_id == self.user_id,
+        ))
+        if source is None or source.storage_key is None:
+            return None  # Legacy metadata has no original bytes; never fabricate them.
+        content = DatabaseSourceStorage(self.db, user_id=self.user_id).read(source.storage_key)
+        if (content is None or len(content) != source.byte_size
+                or sha256(content).hexdigest() != source.sha256_digest):
+            raise RevisionConflict("Stored source failed integrity verification")
+        return content
+
+    def replay_upload(
+        self, *, idempotency_key: str, content: bytes, holdings: list[HoldingBase],
+    ) -> Portfolio | None:
+        revision = self.db.scalar(select(PortfolioRevision).where(
+            PortfolioRevision.user_id == self.user_id,
+            PortfolioRevision.idempotency_key == idempotency_key,
+        ))
+        if revision is None:
+            return None
+        source = self.db.get(SourceObject, revision.source_object_id)
+        accepted = list(self.db.scalars(select(HoldingRevision).where(
+            HoldingRevision.revision_id == revision.id,
+        ).order_by(HoldingRevision.ordinal)))
+        if (
+            source is None
+            or source.sha256_digest != sha256(content).hexdigest()
+            or [row.payload for row in accepted] != [holding.model_dump(mode="json") for holding in holdings]
+        ):
+            raise RevisionConflict("Import command key was used for different holdings or source")
+        portfolio = self.db.scalar(select(Portfolio).where(
+            Portfolio.id == revision.portfolio_id,
+            Portfolio.user_id == self.user_id,
+        ))
+        if portfolio is None or portfolio.active_revision_id != revision.id or not portfolio.is_active:
+            raise RevisionConflict("Import command was superseded")
+        return portfolio
+
     def holdings(self, *, portfolio_id: int, revision_id: int) -> list[HoldingRevision]:
         if self.get(portfolio_id=portfolio_id, revision_id=revision_id) is None:
             return []
@@ -145,10 +189,20 @@ class RevisionService:
         still_referenced = exists(select(PortfolioRevision.id).where(
             PortfolioRevision.source_object_id == SourceObject.id,
         ))
-        self.db.execute(delete(SourceObject).where(
+        removable = select(SourceObject).where(
             SourceObject.id.in_(source_ids), SourceObject.user_id == self.user_id,
             ~still_referenced,
-        ))
+        )
+        keys = [source.storage_key for source in self.db.scalars(removable) if source.storage_key]
+        self.db.execute(delete(SourceObject).where(SourceObject.id.in_(
+            select(SourceObject.id).where(
+                SourceObject.id.in_(source_ids), SourceObject.user_id == self.user_id,
+                ~still_referenced,
+            )
+        )))
+        storage = DatabaseSourceStorage(self.db, user_id=self.user_id)
+        for key in keys:
+            storage.delete(key)
 
     def backfill(self, *, portfolio_id: int) -> PortfolioRevision | None:
         """Capture an owned legacy portfolio once; never invent original file bytes."""
@@ -206,6 +260,7 @@ class RevisionService:
     def accept_upload(
         self, *, portfolio_id: int, filename: str, content: bytes,
         holdings: list[HoldingBase], media_type: str | None = None,
+        idempotency_key: str | None = None,
     ) -> PortfolioRevision:
         lower = filename.lower()
         if media_type is None:
@@ -218,13 +273,15 @@ class RevisionService:
         return self.accept(
             portfolio_id=portfolio_id, source_digest=sha256(content).hexdigest(),
             filename=filename, media_type=media_type, byte_size=len(content),
-            idempotency_key=f"upload:{uuid4().hex}", holdings=holdings,
+            idempotency_key=idempotency_key or f"upload:{uuid4().hex}", holdings=holdings,
+            source_content=content,
         )
 
     def accept(
         self, *, portfolio_id: int, source_digest: str, filename: str,
         media_type: str, byte_size: int, idempotency_key: str,
         holdings: list[HoldingBase],
+        source_content: bytes | None = None,
     ) -> PortfolioRevision:
         if not _DIGEST.fullmatch(source_digest):
             raise ValueError("Source digest must be lowercase SHA-256")
@@ -234,6 +291,10 @@ class RevisionService:
             raise ValueError("Invalid source metadata")
         if byte_size < 0 or not holdings:
             raise ValueError("Accepted revision requires a nonempty source")
+        if source_content is not None and (
+            len(source_content) != byte_size or sha256(source_content).hexdigest() != source_digest
+        ):
+            raise ValueError("Source bytes do not match metadata")
 
         if not self.db.in_transaction():
             raise ValueError("Revision acceptance requires a caller-owned transaction")
@@ -249,7 +310,11 @@ class RevisionService:
         ))
         if previous is not None:
             source = self.db.get(SourceObject, previous.source_object_id)
-            if previous.portfolio_id != portfolio_id or source.sha256_digest != source_digest:
+            rows = self.holdings(portfolio_id=previous.portfolio_id, revision_id=previous.id)
+            if (previous.portfolio_id != portfolio_id or source is None
+                    or source.sha256_digest != source_digest
+                    or [row.payload for row in rows] != [holding.model_dump(mode='json') for holding in holdings]
+                    or portfolio.active_revision_id != previous.id):
                 raise RevisionConflict("Idempotency key already used for another source")
             return previous
 
@@ -264,6 +329,11 @@ class RevisionService:
             )
             self.db.add(source)
             self.db.flush()
+
+        if source_content is not None and source.storage_key is None:
+            source.storage_key = DatabaseSourceStorage(
+                self.db, user_id=self.user_id,
+            ).put(source_content)
 
         number = 1 + (self.db.scalar(select(func.max(PortfolioRevision.number)).where(
             PortfolioRevision.portfolio_id == portfolio_id,

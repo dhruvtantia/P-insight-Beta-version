@@ -5,7 +5,7 @@
  * looks correct before importing.
  *
  * Each row is a canonical dict from the /parse endpoint's preview_rows array:
- *   { ticker, name, quantity, average_cost, current_price, sector, _error? }
+ *   { ticker, name, quantity, average_cost, current_price, sector, _error?, _warning? }
  *
  * Rows with _error are highlighted in red.
  */
@@ -22,7 +22,11 @@ interface PreviewRow {
   average_cost?:  number | null
   current_price?: number | null
   sector?:        string | null
+  asset_class?:   string | null
   _error?:        string
+  _errors?:       string[]
+  _warning?:      string
+  _warnings?:     string[]
   [key: string]:  unknown
 }
 
@@ -58,6 +62,7 @@ export function PortfolioPreviewTable({ rows, rowCount }: PortfolioPreviewTableP
             <tr className="bg-slate-50 border-b border-slate-200">
               <th className="px-3 py-2.5 text-left font-semibold text-slate-500">Ticker</th>
               <th className="px-3 py-2.5 text-left font-semibold text-slate-500">Name</th>
+              <th className="px-3 py-2.5 text-left font-semibold text-slate-500">Asset Class</th>
               <th className="px-3 py-2.5 text-right font-semibold text-slate-500">Qty</th>
               <th className="px-3 py-2.5 text-right font-semibold text-slate-500">Avg Cost</th>
               <th className="px-3 py-2.5 text-right font-semibold text-slate-500">Current ₹</th>
@@ -67,25 +72,32 @@ export function PortfolioPreviewTable({ rows, rowCount }: PortfolioPreviewTableP
           <tbody>
             {rows.map((row, i) => {
               const hasError = !!row._error
+              const hasWarning = !!row._warning
               return (
                 <tr
                   key={i}
                   className={cn(
                     'border-b border-slate-100',
-                    hasError ? 'bg-red-50' : i % 2 === 0 ? 'bg-white' : 'bg-slate-50/30',
+                    hasError ? 'bg-red-50' : hasWarning ? 'bg-amber-50' : i % 2 === 0 ? 'bg-white' : 'bg-slate-50/30',
                   )}
                 >
                   <td className="px-3 py-2">
                     <span className={cn(
                       'font-mono font-bold text-[12px]',
-                      hasError ? 'text-red-600' : 'text-indigo-700',
+                      hasError ? 'text-red-600' : hasWarning ? 'text-amber-800' : 'text-indigo-700',
                     )}>
                       {row.ticker ?? '—'}
                     </span>
+                    {hasWarning && (
+                      <span title={row._warning} aria-label="Row warning">
+                        <AlertTriangle className="ml-1 inline h-3.5 w-3.5 text-amber-600" aria-hidden="true" />
+                      </span>
+                    )}
                   </td>
                   <td className="px-3 py-2 text-slate-600 max-w-[180px] truncate">
                     {row.name ?? <span className="text-slate-300 italic">—</span>}
                   </td>
+                  <td className="px-3 py-2 text-slate-600">{row.asset_class ?? '—'}</td>
                   <td className="px-3 py-2 text-right tabular-nums text-slate-700">
                     {row.quantity != null ? row.quantity.toLocaleString('en-IN') : '—'}
                   </td>
@@ -105,16 +117,22 @@ export function PortfolioPreviewTable({ rows, rowCount }: PortfolioPreviewTableP
         </table>
       </div>
 
-      {/* Error summary */}
       {rows.some((r) => r._error) && (
         <div className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-          <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
-          <div>
-            <p className="font-semibold">Some preview rows have parse issues</p>
-            <p className="mt-0.5 text-amber-700">
-              Check your column mapping — these rows will be skipped during import.
-            </p>
+          <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" aria-hidden="true" />
+          <div className="min-w-0 break-words">
+            <p className="font-semibold">Rows requiring correction</p>
+            {rows.map((row, index) => row._error && (
+              <p key={index} className="mt-1 text-amber-700">Preview row {index + 1}: {row._error}</p>
+            ))}
           </div>
+        </div>
+      )}
+      {rows.some((r) => r._warning) && (
+        <div className="space-y-1 text-xs text-amber-800 break-words">
+          {rows.map((row, index) => row._warning && (
+            <p key={index}>Preview row {index + 1}: {row._warning}</p>
+          ))}
         </div>
       )}
     </div>

@@ -1,7 +1,6 @@
 """Synthetic failure injection: public reasons must not echo infrastructure text."""
 
 import json
-from pathlib import Path
 from types import SimpleNamespace
 
 import pandas as pd
@@ -35,11 +34,12 @@ def test_invalid_mapping_shapes_are_client_errors_before_any_import(client, rout
         assert db.query(Portfolio).count() == 0
 
 
-def test_file_reader_failure_is_sanitized_and_temporary_file_removed(monkeypatch):
-    paths = []
+def test_file_reader_failure_is_sanitized_and_pure_byte_buffer_closed(monkeypatch):
+    buffers = []
 
-    def failure(path):
-        paths.append(Path(path))
+    def failure(source):
+        buffers.append(source)
+        assert source.getvalue() == CSV
         raise RuntimeError(PRIVATE_DETAIL)
 
     monkeypatch.setattr(upload_file_utils, "read_file_as_dataframe", failure)
@@ -47,7 +47,7 @@ def test_file_reader_failure_is_sanitized_and_temporary_file_removed(monkeypatch
         upload_file_utils.load_dataframe_from_upload("fixture.csv", CSV)
     assert error.value.status_code == 422
     assert PRIVATE_DETAIL not in error.value.detail
-    assert paths and all(not path.exists() for path in paths)
+    assert buffers and all(source.closed for source in buffers)
 
 
 @pytest.mark.parametrize("module_name", ["app.ingestion.normalizer", "app.services.upload_v2_service"])
@@ -58,7 +58,7 @@ def test_row_model_failure_does_not_echo_exception(monkeypatch, module_name):
     def failure(**kwargs):
         raise ValueError(PRIVATE_DETAIL)
 
-    monkeypatch.setattr(module, "HoldingBase", failure)
+    monkeypatch.setattr(importlib.import_module("app.ingestion.normalizer"), "HoldingBase", failure)
     frame = pd.DataFrame([{"ticker": "TCS", "quantity": 10, "average_cost": 1000}])
     mapping = {"ticker": "ticker", "quantity": "quantity", "average_cost": "average_cost"}
     if module_name.endswith("normalizer"):

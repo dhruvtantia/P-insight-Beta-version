@@ -138,8 +138,8 @@ export interface paths {
          * Upload portfolio file
          * @description Upload an Excel (.xlsx) or CSV (.csv) portfolio file.
          *
-         *     Required columns: ticker, name, quantity, average_cost
-         *     Optional columns: current_price, sector, asset_class, currency
+         *     Required columns: ticker, quantity, average_cost
+         *     Optional columns: name, current_price, sector
          *
          *     After upload, switch Data Mode to 'uploaded' to use this data.
          */
@@ -761,7 +761,7 @@ export interface paths {
          *
          *     Accepts the file again plus the confirmed column mapping (possibly edited by the user).
          *     Normalises all rows, validates them, persists them to the database,
-         *     and saves a canonical CSV for compatibility.
+         *     and schedules enrichment.
          *
          *     The column_mapping JSON looks like:
          *       {"ticker": "Symbol", "name": "Company Name", "quantity": "Qty", ...}
@@ -1710,6 +1710,10 @@ export interface components {
              * @description JSON object: canonical_field → original_column_name
              */
             column_mapping: string;
+            /** Source Digest */
+            source_digest?: string | null;
+            /** Import Command Id */
+            import_command_id?: string | null;
         };
         /** Body_confirm_upload_v2_api_v1_upload_v2_confirm_post */
         Body_confirm_upload_v2_api_v1_upload_v2_confirm_post: {
@@ -1720,11 +1724,26 @@ export interface components {
              * @description JSON object: canonical_field → original_column_name
              */
             column_mapping: string;
+            /**
+             * Source Digest
+             * @description SHA-256 digest returned by /upload/parse
+             */
+            source_digest?: string | null;
+            /**
+             * Import Command Id
+             * @description Retry-stable command ID returned by /upload/parse
+             */
+            import_command_id?: string | null;
         };
         /** Body_parse_upload_api_v1_upload_parse_post */
         Body_parse_upload_api_v1_upload_parse_post: {
             /** File */
             file: string;
+            /**
+             * Column Mapping
+             * @description Optional JSON mapping for reviewed preview
+             */
+            column_mapping?: string | null;
         };
         /** Body_refresh_portfolio_api_v1_portfolios__portfolio_id__refresh_post */
         Body_refresh_portfolio_api_v1_portfolios__portfolio_id__refresh_post: {
@@ -1735,11 +1754,23 @@ export interface components {
              * @description JSON: canonical_field → original_column_name
              */
             column_mapping: string;
+            /** Source Digest */
+            source_digest?: string | null;
+            /** Import Command Id */
+            import_command_id?: string | null;
+            /** Expected Revision Id */
+            expected_revision_id?: number | null;
         };
         /** Body_upload_portfolio_api_v1_portfolio_upload_post */
         Body_upload_portfolio_api_v1_portfolio_upload_post: {
             /** File */
             file: string;
+            /** Column Mapping */
+            column_mapping?: string | null;
+            /** Source Digest */
+            source_digest?: string | null;
+            /** Import Command Id */
+            import_command_id?: string | null;
         };
         /**
          * BrokerConnectionMeta
@@ -1883,6 +1914,10 @@ export interface components {
         ConfirmResponse: {
             /** Success */
             success: boolean;
+            /** Portfolio Id */
+            portfolio_id?: number | null;
+            /** Revision Id */
+            revision_id?: number | null;
             /** Filename */
             filename: string;
             /** Rows Accepted */
@@ -2449,12 +2484,12 @@ export interface components {
             data_source?: string | null;
             /**
              * Price Status
-             * @description Price state: live|stale|missing|fallback_average_cost|uploaded_current_price|provider_failed|pending|unknown
+             * @description Price state: live|stale|missing|fallback_average_cost|uploaded_current_price|broker_reported|provider_failed|pending|unknown
              */
             price_status?: string | null;
             /**
              * Price Source
-             * @description Provider/source for the current price: yfinance|uploaded_csv|db_only|average_cost|unknown
+             * @description Provider/source for the current price: yfinance|uploaded_csv|broker_reported|db_only|average_cost|unknown
              */
             price_source?: string | null;
             /**
@@ -2630,12 +2665,12 @@ export interface components {
             data_source?: string | null;
             /**
              * Price Status
-             * @description Price state: live|stale|missing|fallback_average_cost|uploaded_current_price|provider_failed|pending|unknown
+             * @description Price state: live|stale|missing|fallback_average_cost|uploaded_current_price|broker_reported|provider_failed|pending|unknown
              */
             price_status?: string | null;
             /**
              * Price Source
-             * @description Provider/source for the current price: yfinance|uploaded_csv|db_only|average_cost|unknown
+             * @description Provider/source for the current price: yfinance|uploaded_csv|broker_reported|db_only|average_cost|unknown
              */
             price_source?: string | null;
             /**
@@ -2923,6 +2958,20 @@ export interface components {
             }[];
             /** Row Count */
             row_count: number;
+            /** Rows Valid */
+            rows_valid: number | null;
+            /** Rows Valid With Warning */
+            rows_valid_with_warning: number | null;
+            /** Rows Invalid */
+            rows_invalid: number | null;
+            /** Rejected Rows */
+            rejected_rows: components["schemas"]["RejectedRow"][];
+            /** Warning Rows */
+            warning_rows: components["schemas"]["WarningRow"][];
+            /** Source Digest */
+            source_digest: string;
+            /** Import Command Id */
+            import_command_id: string;
             /** Missing Optional */
             missing_optional: string[];
             /** Required Fields */
@@ -3202,6 +3251,8 @@ export interface components {
             data_classification: "synthetic" | "user_supplied" | "broker_reported" | "unknown";
             /** Is Active */
             is_active: boolean;
+            /** Active Revision Id */
+            active_revision_id?: number | null;
             /** Description */
             description?: string | null;
             /** Upload Filename */

@@ -11,7 +11,7 @@ Pipeline stages:
      Adds a new tier: valid_with_warning — accepted but flagged.
 
   2. persist_base_portfolio(accepted, filename, db, user_id=user_id)
-       → portfolio_id: int
+       → (portfolio_id, revision_id, replayed)
      Single session, single commit.  All holdings enter the DB with
      enrichment_status="pending".
 
@@ -35,14 +35,13 @@ from __future__ import annotations
 import asyncio
 import logging
 from datetime import datetime, timezone
-from pathlib import Path
 from typing import Optional
 
 from fastapi import BackgroundTasks
+from app.ingestion.metadata import upload_label
 from app.core.config import settings
 from app.core.public_errors import FailureReason
 
-from app.data_providers.file_provider import UPLOADS_PATH
 from app.ingestion.column_detector import REQUIRED_FIELDS
 from app.schemas.portfolio import HoldingBase
 from app.schemas.upload_v2 import (
@@ -54,27 +53,16 @@ from app.schemas.upload_v2 import (
 )
 from app.services.upload_file_utils import (
     UploadServiceError,
-    load_dataframe_from_upload,
     parse_column_mapping,
-    upload_filename,
 )
-from app.services.revision_service import lock_current_import
-from app.ingestion.normalizer import (
-    _clean_ticker,
-    _clean_numeric,
-    _clean_date,
-    _is_isin,
-)
+from app.services.revision_service import RevisionConflict, RevisionService, lock_current_import
+from app.models.user import User
+from app.ingestion.normalizer import classify_import_row
 
 import pandas as pd
+from sqlalchemy import select
 
 logger = logging.getLogger(__name__)
-
-# ─── Thresholds for warnings ──────────────────────────────────────────────────
-
-_WARN_LARGE_QTY    = 500_000   # shares — warn but accept
-_WARN_LARGE_PRICE  = 200_000   # INR per unit — warn but accept (MRF ~₹130k is valid)
-
 
 # ─── Row classification (V2) ──────────────────────────────────────────────────
 
@@ -89,120 +77,29 @@ def classify_rows_v2(
     Invalid rows are returned as RejectedRow objects.
     Rows with warnings also appear in warning_rows (with ticker + warning messages).
 
-    Classification rules:
-      invalid             — missing ticker / invalid quantity / invalid average_cost
-      valid_with_warning  — ISIN-format ticker; very large quantity; very high unit price
-      valid               — everything else
+    The shared ingestion classifier owns canonical values and row decisions;
+    this adapter only translates those decisions to the V2 API schema.
     """
     accepted:     list[HoldingBase] = []
     rejected:     list[RejectedRow] = []
     warning_rows: list[WarningRow]  = []
 
-    def _get(field: str, row: pd.Series):
-        col = column_mapping.get(field)
-        if col is None or col not in row.index:
-            return None
-        v = row[col]
-        if isinstance(v, str) and v.strip() == "":
-            return None
-        return v
-
     for idx, raw in df.iterrows():
         row_idx = int(idx)  # type: ignore[arg-type]
-
-        # ── Required field extraction ──────────────────────────────────────────
-        raw_ticker = _get("ticker", raw)
-        ticker     = _clean_ticker(raw_ticker)
-        qty        = _clean_numeric(_get("quantity", raw))
-        avg_cost   = _clean_numeric(_get("average_cost", raw))
-
-        # ── Optional field extraction ──────────────────────────────────────────
-        name_val  = _get("name", raw)
-        name      = str(name_val).strip() if name_val else (ticker or "Unknown")
-        cur_price = _clean_numeric(_get("current_price", raw))
-        sector_v  = _get("sector", raw)
-        sector    = str(sector_v).strip() if sector_v else None
-        industry_v = _get("industry", raw)
-        industry  = str(industry_v).strip() if industry_v else None
-        pur_date  = _clean_date(_get("purchase_date", raw))
-        notes_v   = _get("notes", raw)
-        notes     = str(notes_v).strip() if notes_v else None
-
-        # ── Invalid check — required fields ───────────────────────────────────
-        reasons: list[str] = []
-        if not ticker:
-            reasons.append("missing ticker — column is blank or unrecognised")
-        if qty is None:
-            reasons.append(f"missing quantity — could not parse {_get('quantity', raw)!r}")
-        elif qty <= 0:
-            reasons.append(f"invalid quantity {qty!r} — must be > 0")
-        if avg_cost is None:
-            reasons.append(f"missing average_cost — could not parse {_get('average_cost', raw)!r}")
-        elif avg_cost <= 0:
-            reasons.append(f"invalid average_cost {avg_cost!r} — must be > 0")
-
-        if reasons:
+        result = classify_import_row(raw, column_mapping)
+        if result.holding is None:
             rejected.append(RejectedRow(
                 row_index=row_idx,
-                raw_ticker=str(raw_ticker) if raw_ticker is not None else None,
-                reasons=reasons,
+                raw_ticker=result.raw_ticker,
+                reasons=list(result.errors),
             ))
             continue
-
-        # ── Warning check — valid but flagged ─────────────────────────────────
-        warnings: list[str] = []
-
-        if ticker and _is_isin(ticker):
-            warnings.append(
-                f"Ticker '{ticker}' looks like an ISIN code — use the NSE/BSE ticker "
-                f"symbol instead (e.g. INFY not INE009A01021). "
-                f"Row is imported but enrichment (sector/name/price) will likely fail."
-            )
-
-        if qty is not None and qty > _WARN_LARGE_QTY:
-            warnings.append(
-                f"Very large quantity {qty:,.0f} — please verify this is correct."
-            )
-
-        if avg_cost is not None and avg_cost > _WARN_LARGE_PRICE:
-            warnings.append(
-                f"High unit price ₹{avg_cost:,.2f} — please verify "
-                f"(MRF, Shree Cement etc. are valid; most others are not this expensive)."
-            )
-
-        # ── Build HoldingBase and accept ──────────────────────────────────────
-        try:
-            h = HoldingBase(
-                ticker=ticker,
-                name=name,
-                quantity=qty,
-                average_cost=avg_cost,
-                current_price=cur_price,
-                price_status="uploaded_current_price" if cur_price is not None else None,
-                price_source="uploaded_csv" if cur_price is not None else None,
-                sector=sector,
-                industry=industry,
-                purchase_date=pur_date,
-                notes=notes,
-                asset_class="Equity",
-                currency="INR",
-                data_source="uploaded",
-            )
-        except Exception:
-            rejected.append(RejectedRow(
-                row_index=row_idx,
-                raw_ticker=ticker,
-                reasons=[FailureReason.INVALID_ROW.value],
-            ))
-            continue
-
-        accepted.append(h)
-
-        if warnings:
+        accepted.append(result.holding)
+        if result.warnings:
             warning_rows.append(WarningRow(
                 row_index=row_idx,
-                ticker=ticker,
-                warnings=warnings,
+                ticker=result.holding.ticker,
+                warnings=list(result.warnings),
             ))
 
     return accepted, rejected, warning_rows
@@ -217,10 +114,11 @@ def persist_base_portfolio(
     *,
     user_id: Optional[int],
     source_content: bytes | None = None,
-) -> tuple[int, int | None]:
+    idempotency_key: str | None = None,
+) -> tuple[int, int | None, bool]:
     """
     Persist the base portfolio (no enrichment data) as a single transaction.
-    Returns the new portfolio ID and active revision ID.
+    Returns portfolio ID, active revision ID, and whether this command replayed.
 
     Uses PortfolioManagerService.save_uploaded_portfolio() so the logic is
     identical to the existing path — no duplication. `user_id` stamps ownership
@@ -229,18 +127,28 @@ def persist_base_portfolio(
     from app.services.portfolio_manager import PortfolioManagerService
     from app.services.snapshot_service import SnapshotService
 
+    if idempotency_key and user_id is not None:
+        if db.scalar(select(User).where(User.id == user_id).with_for_update()) is None:
+            raise ValueError("Upload owner does not exist")
+        previous = RevisionService(db, user_id=user_id).replay_upload(
+            idempotency_key=idempotency_key, content=source_content or b"", holdings=holdings,
+        )
+        if previous is not None:
+            return previous.id, previous.active_revision_id, True
+
     mgr = PortfolioManagerService(db, user_id=user_id)
     portfolio = mgr.save_uploaded_portfolio(
         holdings, filename=filename, source_content=source_content,
+        idempotency_key=idempotency_key if user_id is not None else None,
     )
 
     # Auto-snapshot on upload
     try:
-        SnapshotService(db).capture(portfolio.id, label=f"Auto — upload ({filename})")
+        SnapshotService(db).capture(portfolio.id, label=upload_label("Auto — upload (", filename, ")", limit=200))
     except Exception as exc:
         logger.warning("Could not create upload snapshot: %s", exc)
 
-    return portfolio.id, portfolio.active_revision_id
+    return portfolio.id, portfolio.active_revision_id, False
 
 
 # ─── DB-backed quant pre-warm ────────────────────────────────────────────────
@@ -558,7 +466,8 @@ async def confirm_upload_v2_file(
     column_mapping: str,
     background_tasks: BackgroundTasks,
     user_id: Optional[int],
-    uploads_path: Path = UPLOADS_PATH,
+    source_digest: str | None = None,
+    import_command_id: str | None = None,
     enrichment_task=run_background_enrichment,
 ) -> V2ConfirmResponse:
     """
@@ -567,62 +476,12 @@ async def confirm_upload_v2_file(
     Route handlers own HTTP concerns; this service owns row classification,
     base persistence, post-upload side-effect scheduling, and response assembly.
     """
-    col_map = _parse_v2_column_mapping(column_mapping)
-    df = load_dataframe_from_upload(filename, content)
-    if df.empty:
-        raise UploadServiceError(422, "The uploaded file has no data rows.")
-
-    total_rows = len(df)
-    accepted, rejected, warning_rows = classify_rows_v2(df, col_map)
-
-    if not accepted:
-        raise UploadServiceError(
-            422,
-            (
-                f"No valid rows could be parsed. "
-                f"{len(rejected)} row(s) had errors: "
-                f"{[row.reasons for row in rejected[:3]]}"
-            ),
-        )
-
-    resolved_filename = upload_filename(filename)
-    portfolio_id, revision_id = _persist_v2_base_portfolio(
-        accepted, resolved_filename, user_id=user_id, source_content=content,
-    )
-
-    from app.db.database import SessionLocal
-    from app.services.post_upload_workflow import PostUploadWorkflow, UploadCompleted
-
-    PostUploadWorkflow(
-        background_tasks=background_tasks,
-        db_factory=SessionLocal,
-        uploads_path=uploads_path,
-        enrichment_task=enrichment_task,
-    ).run(UploadCompleted(
-        portfolio_id=portfolio_id,
-        holdings=list(accepted),
-        filename=resolved_filename,
-        user_id=user_id,
-        revision_id=revision_id,
-    ))
-
-    result = build_v2_response(
-        portfolio_id=portfolio_id,
-        filename=resolved_filename,
-        accepted=accepted,
-        rejected=rejected,
-        warning_rows=warning_rows,
-        total_rows=total_rows,
-    )
-
-    logger.info(
-        "V2 confirm: portfolio_id=%s, accepted=%d (warnings=%d), rejected=%d",
-        portfolio_id,
-        len(accepted),
-        len(warning_rows),
-        len(rejected),
-    )
-    return result
+    from app.services.import_command_service import execute_import
+    return (await execute_import(
+        filename=filename, content=content, column_mapping=column_mapping,
+        user_id=user_id, source_digest=source_digest, import_command_id=import_command_id,
+        background_tasks=background_tasks, enrichment_task=enrichment_task,
+    )).response
 
 
 def _parse_v2_column_mapping(column_mapping: str) -> dict[str, Optional[str]]:
@@ -642,8 +501,8 @@ def _parse_v2_column_mapping(column_mapping: str) -> dict[str, Optional[str]]:
 
 def _persist_v2_base_portfolio(
     accepted: list[HoldingBase], filename: str, *, user_id: Optional[int],
-    source_content: bytes | None = None,
-) -> tuple[int, int | None]:
+    source_content: bytes | None = None, idempotency_key: str | None = None,
+) -> tuple[int, int | None, bool]:
     try:
         from app.db.database import SessionLocal
 
@@ -651,9 +510,12 @@ def _persist_v2_base_portfolio(
         try:
             return persist_base_portfolio(
                 accepted, filename, db, user_id=user_id, source_content=source_content,
+                idempotency_key=idempotency_key,
             )
         finally:
             db.close()
+    except RevisionConflict as exc:
+        raise UploadServiceError(409, str(exc)) from None
     except Exception as exc:
         logger.error("V2 DB persist failed: %s", exc)
         raise UploadServiceError(500, FailureReason.SAVE_FAILED.value) from exc
@@ -768,8 +630,8 @@ def build_v2_response(
         parts.append(f"{rows_invalid} row(s) could not be imported.")
     if rows_with_warning:
         parts.append(
-            f"{rows_with_warning} row(s) imported with warnings "
-            f"(e.g. ISIN tickers — check enrichment status)."
+            f"{rows_with_warning} row(s) imported with warnings. "
+            "Review their reasons and enrichment status."
         )
     parts.append("Enrichment running in background.")
 

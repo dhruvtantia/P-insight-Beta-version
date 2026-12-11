@@ -43,7 +43,7 @@ def test_upload_parse_contract(client):
     assert isinstance(payload["optional_fields"], list)
 
 
-def test_upload_v2_confirm_contract(client, monkeypatch, tmp_path):
+def test_upload_v2_confirm_contract(client, monkeypatch):
     import app.api.v1.endpoints.upload as upload_endpoint
     import app.data_providers.file_provider as file_provider
 
@@ -51,7 +51,6 @@ def test_upload_v2_confirm_contract(client, monkeypatch, tmp_path):
         return None
 
     monkeypatch.setattr(upload_endpoint, "run_background_enrichment", _noop_background_enrichment)
-    monkeypatch.setattr(upload_endpoint, "UPLOADS_PATH", tmp_path)
     file_provider._uploaded_holdings = []
 
     response = client.post(
@@ -112,7 +111,7 @@ def test_upload_status_contract_returns_404_for_missing_portfolio(client):
     assert response.json()["detail"] == "Portfolio 999999 not found"
 
 
-def test_upload_status_contract_reports_mixed_terminal_enrichment(client, monkeypatch, tmp_path):
+def test_upload_status_contract_reports_mixed_terminal_enrichment(client, monkeypatch):
     import app.api.v1.endpoints.upload as upload_endpoint
     import app.data_providers.file_provider as file_provider
     from app.db.database import SessionLocal
@@ -122,7 +121,6 @@ def test_upload_status_contract_reports_mixed_terminal_enrichment(client, monkey
         return None
 
     monkeypatch.setattr(upload_endpoint, "run_background_enrichment", _noop_background_enrichment)
-    monkeypatch.setattr(upload_endpoint, "UPLOADS_PATH", tmp_path)
     file_provider._uploaded_holdings = []
 
     created = client.post(
@@ -187,8 +185,7 @@ def test_upload_status_contract_reports_mixed_terminal_enrichment(client, monkey
     assert by_ticker["TCS"]["price_failure_reason"] == "yfinance unavailable"
 
 
-def test_upload_confirm_contract_uses_db_not_memory_cache(client, monkeypatch, tmp_path):
-    import app.api.v1.endpoints.upload as upload_endpoint
+def test_upload_confirm_contract_uses_db_not_memory_cache(client, monkeypatch):
     import app.data_providers.file_provider as file_provider
     import app.data_providers.live_provider as live_provider
     import app.services.history_service as history_service
@@ -207,7 +204,6 @@ def test_upload_confirm_contract_uses_db_not_memory_cache(client, monkeypatch, t
     monkeypatch.setattr(confirm_service, "pre_warm_uploaded_quant_cache", _noop_prewarm)
     monkeypatch.setattr(history_service, "build_and_store_portfolio_history", _noop_history)
     monkeypatch.setattr(live_provider, "YFINANCE_AVAILABLE", False)
-    monkeypatch.setattr(upload_endpoint, "UPLOADS_PATH", tmp_path)
     file_provider._uploaded_holdings = []
 
     response = client.post(
@@ -227,7 +223,7 @@ def test_upload_confirm_contract_uses_db_not_memory_cache(client, monkeypatch, t
     assert full_response.json()["summary"]["num_holdings"] == 2
 
 
-def test_portfolio_refresh_contract_uses_db_not_memory_cache(client, monkeypatch, tmp_path):
+def test_portfolio_refresh_contract_uses_db_not_memory_cache(client, monkeypatch):
     import app.api.v1.endpoints.upload as upload_endpoint
     import app.data_providers.file_provider as file_provider
 
@@ -235,7 +231,6 @@ def test_portfolio_refresh_contract_uses_db_not_memory_cache(client, monkeypatch
         return None
 
     monkeypatch.setattr(upload_endpoint, "run_background_enrichment", _noop_background_enrichment)
-    monkeypatch.setattr(upload_endpoint, "UPLOADS_PATH", tmp_path)
     file_provider._uploaded_holdings = []
 
     created = client.post(

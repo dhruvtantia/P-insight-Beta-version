@@ -13,7 +13,7 @@ Two-step upload flow:
   POST /upload/confirm
     Accept CSV or Excel file + column_mapping JSON form field.
     Normalize all rows, persist the portfolio to the database,
-    save a canonical CSV to uploads/, and return summary.
+    and return a summary.
 
 Both endpoints accept multipart/form-data.
 """
@@ -33,12 +33,11 @@ from fastapi import (
 
 from app.core.dependencies import DbSession, CurrentUserId
 from app.core.errors import PublicServiceError
-from app.data_providers.file_provider import UPLOADS_PATH
 from app.schemas.upload import ConfirmResponse, ParseResponse
 from app.schemas.upload_v2 import V2ConfirmResponse, V2StatusResponse
 from app.services.job_status_service import JobStatusNotFoundError, JobStatusService
 from app.services.upload_confirm_service import confirm_legacy_upload
-from app.services.upload_file_utils import UploadServiceError
+from app.services.upload_file_utils import UploadServiceError, read_bounded_upload
 from app.services.upload_parse_service import parse_upload_file
 from app.services.upload_v2_service import (
     confirm_upload_v2_file,
@@ -60,7 +59,10 @@ def _raise_upload_error(exc: UploadServiceError) -> None:
 # ─── Endpoints ────────────────────────────────────────────────────────────────
 
 @router.post("/parse", response_model=ParseResponse, summary="Parse and detect columns")
-async def parse_upload(file: UploadFile = File(...)) -> ParseResponse:
+async def parse_upload(
+    file: UploadFile = File(...),
+    column_mapping: str | None = Form(None, description="Optional JSON mapping for reviewed preview"),
+) -> ParseResponse:
     """
     Step 1 of the upload wizard.
 
@@ -68,7 +70,7 @@ async def parse_upload(file: UploadFile = File(...)) -> ParseResponse:
     No data is saved at this stage.
     """
     try:
-        return await parse_upload_file(file.filename, await file.read())
+        return await parse_upload_file(file.filename, await read_bounded_upload(file), column_mapping)
     except UploadServiceError as exc:
         _raise_upload_error(exc)
 
@@ -79,13 +81,15 @@ async def confirm_upload(
     user_id: CurrentUserId,
     file: UploadFile = File(...),
     column_mapping: str = Form(..., description="JSON object: canonical_field → original_column_name"),
+    source_digest: str | None = Form(None),
+    import_command_id: str | None = Form(None),
 ) -> ConfirmResponse:
     """
     Step 2 of the upload wizard.
 
     Accepts the file again plus the confirmed column mapping (possibly edited by the user).
     Normalises all rows, validates them, persists them to the database,
-    and saves a canonical CSV for compatibility.
+    and schedules enrichment.
 
     The column_mapping JSON looks like:
       {"ticker": "Symbol", "name": "Company Name", "quantity": "Qty", ...}
@@ -93,11 +97,13 @@ async def confirm_upload(
     try:
         return await confirm_legacy_upload(
             filename=file.filename,
-            content=await file.read(),
+            content=await read_bounded_upload(file),
             column_mapping=column_mapping,
             background_tasks=background_tasks,
             user_id=user_id,
-            uploads_path=UPLOADS_PATH,
+            source_digest=source_digest,
+            import_command_id=import_command_id,
+            enrichment_task=run_background_enrichment,
         )
     except UploadServiceError as exc:
         _raise_upload_error(exc)
@@ -166,6 +172,8 @@ async def confirm_upload_v2(
     column_mapping: str = Form(
         ..., description="JSON object: canonical_field → original_column_name"
     ),
+    source_digest: str | None = Form(None, description="SHA-256 digest returned by /upload/parse"),
+    import_command_id: str | None = Form(None, description="Retry-stable command ID returned by /upload/parse"),
 ) -> V2ConfirmResponse:
     """
     Upload V2 fast-path confirm.
@@ -183,10 +191,11 @@ async def confirm_upload_v2(
     try:
         return await confirm_upload_v2_file(
             filename=file.filename,
-            content=await file.read(),
+            content=await read_bounded_upload(file),
             column_mapping=column_mapping,
+            source_digest=source_digest,
+            import_command_id=import_command_id,
             background_tasks=background_tasks,
-            uploads_path=UPLOADS_PATH,
             enrichment_task=run_background_enrichment,
             user_id=user_id,
         )

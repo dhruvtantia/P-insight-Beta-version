@@ -5,140 +5,96 @@ Given a file (CSV or Excel) and a column mapping (canonical_field → original_c
 produces a list of HoldingBase objects ready for database persistence.
 
 Handles real-world messiness:
-  - Numeric strings with commas, ₹/Rs./$ prefix, trailing units
+  - Bounded numeric strings with valid grouping and explicit INR price prefixes
   - Ticker case normalisation (upper) and common exchange suffixes (.NS, .BO, .BSE)
   - Empty / NaN cells — treated as None for optional fields or raise for required
-  - Duplicate tickers — kept as-is (user decides in preview)
+  - Duplicate tickers — rejected by the shared upload command boundary
 """
 
 from __future__ import annotations
 
-import re
-import logging
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
 import pandas as pd
 from app.core.public_errors import FailureReason
+from app.ingestion.currency import currency_errors
+from app.ingestion.asset_class import classify_asset_class
+from app.ingestion.text import validate_import_text, unsupported_character
+from app.ingestion.dates import parse_date as _clean_date
+from app.ingestion.numeric import parse_numeric, parse_import_number
+from app.ingestion.identifiers import normalize_identifier, valid_indian_isin
+from app.ingestion.units import unit_errors
 
 from app.schemas.portfolio import HoldingBase
 
-logger = logging.getLogger(__name__)
+_WARN_LARGE_QTY = 500_000
+_WARN_LARGE_PRICE = 200_000
+_clean_numeric = parse_numeric  # Compatibility for pure numeric callers.
+
+
+@dataclass(frozen=True)
+class ClassifiedImportRow:
+    canonical: dict
+    holding: HoldingBase | None
+    errors: tuple[str, ...]
+    warnings: tuple[str, ...]
+    raw_ticker: str | None
+
+    def preview(self) -> dict:
+        row = self.canonical.copy()
+        if self.errors:
+            row["_errors"] = list(self.errors)
+            row["_error"] = "; ".join(self.errors)
+        if self.warnings:
+            row["_warnings"] = list(self.warnings)
+            row["_warning"] = " ".join(self.warnings)
+        return row
 
 # ─── Numeric cleaning ─────────────────────────────────────────────────────────
 
-_CURRENCY_RE = re.compile(r"^[\u20b9₹RsSs$£€\s]+")      # strip leading ₹, Rs, $
-_UNIT_RE      = re.compile(r"[A-Za-z\s]+$")               # strip trailing units/text
+
+def invalid_optional_price(raw, parsed: float | None) -> bool:
+    if parsed is not None:
+        return parsed < 0
+    if raw is None or (isinstance(raw, float) and pd.isna(raw)):
+        return False
+    return str(raw).strip().lower() not in ("", "-", "n/a", "na", "none", "nan")
 
 
-def _clean_numeric(val) -> Optional[float]:
-    """Parse a potentially messy numeric cell: '₹1,23,456.78' → 123456.78."""
-    if val is None or (isinstance(val, float) and pd.isna(val)):
-        return None
-    if isinstance(val, (int, float)):
-        return float(val)
-    text = str(val).strip()
-    if not text or text.lower() in ("nan", "none", "-", "n/a", "na"):
-        return None
-    text = _CURRENCY_RE.sub("", text)   # drop currency prefix
-    text = _UNIT_RE.sub("", text)        # drop trailing units
-    text = text.replace(",", "").strip() # remove thousands separators
-    try:
-        return float(text)
-    except ValueError:
-        logger.warning("Could not parse numeric value: %r", val)
-        return None
+def _format_warning_number(value: float, decimals: int) -> str:
+    if value >= 1_000_000_000_000:
+        return f"{value:.2e}"
+    return f"{value:,.{decimals}f}"
 
 
 # ─── Ticker normalisation ─────────────────────────────────────────────────────
 
 # Strip common broker-injected exchange prefixes: "NSE:TCS" → "TCS"
-_EXCHANGE_PREFIX_RE = re.compile(
-    r"^(?:NSE|BSE|NSE/BSE|BSE/NSE)[:/]",
-    re.IGNORECASE,
-)
-
-# ISIN pattern: 2 uppercase letters + 10 alphanumeric chars (total 12)
-# e.g. INE009A01021 (Infosys), INE002A01018 (Reliance)
-_ISIN_RE = re.compile(r"^[A-Z]{2}[A-Z0-9]{10}$")
-
-
 def _is_isin(val: str) -> bool:
-    """Return True if val looks like an ISIN (not a ticker symbol)."""
-    return bool(_ISIN_RE.match(val)) and val[:2] in (
-        "IN", "US", "GB", "AU", "HK", "SG", "JP", "DE", "FR", "CA"
-    )
+    return valid_indian_isin(val)
+
+
+def isin_warning(ticker: str | None) -> str | None:
+    if ticker and _is_isin(ticker):
+        return (
+            f"Ticker '{ticker}' looks like an ISIN. It will be imported, but "
+            "price and fundamentals lookup by exchange symbol may not succeed. "
+            "Use an NSE/BSE ticker when available."
+        )
+    return None
 
 
 def _clean_ticker(val) -> Optional[str]:
-    """
-    Upper-case, strip, and normalise a raw ticker cell.
-
-    Handles:
-      - Exchange prefixes:  "NSE:TCS" → "TCS",  "BSE/INFY" → "INFY"
-      - Bloomberg suffix:   "TCS IN" is left as-is (enrichment handles variants)
-      - Whitespace and case: always stripped and upper-cased
-
-    Does NOT add exchange suffixes (.NS / .BO) — that is the enrichment layer's job.
-    """
-    if val is None or (isinstance(val, float) and pd.isna(val)):
-        return None
-    text = str(val).strip().upper()
-    if not text or text in ("NAN", "NONE", "N/A", "NA", "-"):
-        return None
-    # Strip exchange prefix (NSE:, BSE:, NSE/, BSE/)
-    text = _EXCHANGE_PREFIX_RE.sub("", text).strip()
-    return text or None
-
-
-# ─── Purchase date normalisation ──────────────────────────────────────────────
-
-_DATE_FORMATS = [
-    "%Y-%m-%d",    # 2023-04-15  (ISO)
-    "%d-%m-%Y",    # 15-04-2023  (Indian)
-    "%d/%m/%Y",    # 15/04/2023
-    "%m/%d/%Y",    # 04/15/2023  (US)
-    "%d %b %Y",    # 15 Apr 2023
-    "%d-%b-%Y",    # 15-Apr-2023
-    "%B %d, %Y",   # April 15, 2023
-    "%d %B %Y",    # 15 April 2023
-    "%Y%m%d",      # 20230415
-]
-
-
-def _clean_date(val) -> Optional[str]:
-    """
-    Parse a date cell and normalise to YYYY-MM-DD.
-    Returns None if the value is empty or unparseable — never raises.
-    """
-    if val is None or (isinstance(val, float) and pd.isna(val)):
-        return None
-    # pandas Timestamp / datetime object — use strftime directly
-    if hasattr(val, "strftime"):
-        try:
-            return val.strftime("%Y-%m-%d")
-        except Exception:
-            pass
-    text = str(val).strip()
-    if not text or text.lower() in ("nan", "none", "-", "n/a", "na"):
-        return None
-    # Try known date formats
-    from datetime import datetime as _dt
-    for fmt in _DATE_FORMATS:
-        try:
-            return _dt.strptime(text, fmt).strftime("%Y-%m-%d")
-        except ValueError:
-            continue
-    # Return the raw string if nothing matched — preserve what the user had
-    logger.debug("Could not parse date %r — storing as-is", text)
-    return text
+    return normalize_identifier(val)[0]
 
 
 # ─── File parsing ─────────────────────────────────────────────────────────────
 
-def read_file_as_dataframe(filepath: str | Path) -> pd.DataFrame:
+def read_file_as_dataframe(filepath) -> pd.DataFrame:
     """Read CSV or Excel into a DataFrame. Raises ValueError for unsupported types."""
-    path = Path(filepath)
+    path = Path(getattr(filepath, 'name', filepath))
     if path.suffix.lower() == ".csv":
         df = pd.read_csv(filepath, dtype=str, keep_default_na=False)
     elif path.suffix.lower() in {".xlsx", ".xls"}:
@@ -158,12 +114,11 @@ def preview_rows(
     """
     Return the first `n` rows in canonical form for preview.
     Missing optional columns will have None values.
-    Invalid rows (missing required fields) are included with 'parse_error' set.
+    Invalid rows include the same error reasons used by confirmation.
     """
     rows = []
     for _, raw in df.head(n).iterrows():
-        row = _map_row(raw, column_mapping)
-        rows.append(row)
+        rows.append(classify_import_row(raw, column_mapping).preview())
     return rows
 
 
@@ -174,9 +129,8 @@ def normalize_to_holdings(
     """
     Convert every row in `df` to a HoldingBase.
 
-    Only rows that fail REQUIRED field validation (ticker, quantity, average_cost)
-    are skipped. Missing optional fields (name, current_price, sector) are
-    accepted with None / fallback values — post-import enrichment fills them in.
+    Rows that fail the shared import classifier are skipped. Missing optional
+    fields are accepted with None / fallback values.
 
     Returns:
       holdings:  list of successfully parsed HoldingBase objects
@@ -186,40 +140,15 @@ def normalize_to_holdings(
     skipped: list[dict] = []
 
     for idx, raw in df.iterrows():
-        row = _map_row(raw, column_mapping)
-
-        if row.get("_error"):
+        result = classify_import_row(raw, column_mapping)
+        if result.holding is None:
             skipped.append({
                 "row_index":  int(idx),       # type: ignore[arg-type]
-                "raw_ticker": row.get("ticker"),
-                "error":      row["_error"],
+                "raw_ticker": result.raw_ticker,
+                "error":      "; ".join(result.errors),
             })
             continue
-
-        try:
-            h = HoldingBase(
-                ticker=row["ticker"],
-                name=row["name"],              # normaliser guarantees non-None fallback
-                quantity=row["quantity"],
-                average_cost=row["average_cost"],
-                current_price=row.get("current_price"),
-                price_status="uploaded_current_price" if row.get("current_price") is not None else None,
-                price_source="uploaded_csv" if row.get("current_price") is not None else None,
-                sector=row.get("sector"),      # None → enrichment fills it later
-                industry=row.get("industry"),  # None → enrichment fills it later
-                purchase_date=row.get("purchase_date"),
-                notes=row.get("notes"),
-                asset_class="Equity",
-                currency="INR",
-                data_source="uploaded",
-            )
-            holdings.append(h)
-        except Exception:
-            skipped.append({
-                "row_index":  int(idx),       # type: ignore[arg-type]
-                "raw_ticker": row.get("ticker"),
-                "error":      FailureReason.INVALID_ROW.value,
-            })
+        holdings.append(result.holding)
 
     return holdings, skipped
 
@@ -227,13 +156,15 @@ def normalize_to_holdings(
 def missing_optional_columns(column_mapping: dict[str, Optional[str]]) -> list[str]:
     """Return the list of optional canonical fields that were not detected."""
     from app.ingestion.column_detector import OPTIONAL_FIELDS
-    return [f for f in OPTIONAL_FIELDS if column_mapping.get(f) is None]
+    return [f for f in OPTIONAL_FIELDS if f != "asset_class" and column_mapping.get(f) is None]
 
 
-# ─── Internal row mapper ──────────────────────────────────────────────────────
+# ─── Shared row classifier ────────────────────────────────────────────────────
 
-def _map_row(raw: pd.Series, column_mapping: dict[str, Optional[str]]) -> dict:
-    """Map a raw DataFrame row to canonical dict using the column mapping."""
+def classify_import_row(
+    raw: pd.Series, column_mapping: dict[str, Optional[str]],
+) -> ClassifiedImportRow:
+    """Classify one mapped source row for preview and every confirm path."""
     def get(field: str):
         col = column_mapping.get(field)
         if col is None or col not in raw.index:
@@ -243,13 +174,15 @@ def _map_row(raw: pd.Series, column_mapping: dict[str, Optional[str]]) -> dict:
             return None
         return v
 
-    ticker = _clean_ticker(get("ticker"))
+    raw_ticker = get("ticker")
+    ticker, identifier_errors = normalize_identifier(raw_ticker, raw, column_mapping)
     name_val = get("name")
     name = str(name_val).strip() if name_val is not None else (ticker or "Unknown")
 
-    qty      = _clean_numeric(get("quantity"))
-    avg_cost = _clean_numeric(get("average_cost"))
-    cur_price = _clean_numeric(get("current_price"))
+    qty      = parse_import_number(get("quantity"), field="quantity")
+    avg_cost = parse_import_number(get("average_cost"), field="average_cost")
+    raw_price = get("current_price")
+    cur_price = parse_import_number(raw_price, field="current_price")
 
     sector_val = get("sector")
     sector = str(sector_val).strip() if sector_val is not None else None
@@ -257,37 +190,83 @@ def _map_row(raw: pd.Series, column_mapping: dict[str, Optional[str]]) -> dict:
     industry_val = get("industry")
     industry = str(industry_val).strip() if industry_val is not None else None
 
-    purchase_date = _clean_date(get("purchase_date"))
+    raw_date = get("purchase_date")
+    purchase_date = _clean_date(raw_date)
 
     notes_val = get("notes")
     notes = str(notes_val).strip() if notes_val is not None else None
 
-    errors = []
+    asset_class, asset_errors = classify_asset_class(raw, column_mapping)
+    declared_currency_errors = currency_errors(raw, column_mapping)
+    errors = list(declared_currency_errors) + list(unit_errors(raw, column_mapping)) + list(asset_errors) + list(identifier_errors)
     if not ticker:
         errors.append("missing ticker")
-    elif _is_isin(ticker):
-        # ISIN codes look valid but yfinance/static-map lookup by ISIN won't work.
-        # Surface this clearly so the user knows enrichment will likely fail.
-        errors.append(
-            f"ticker '{ticker}' looks like an ISIN, not an exchange symbol — "
-            f"use the NSE/BSE ticker instead (e.g. INFY not INE009A01021)"
-        )
     if qty is None or qty <= 0:
-        errors.append(f"invalid quantity ({get('quantity')!r})")
+        errors.append("invalid quantity")
     if avg_cost is None or avg_cost <= 0:
-        errors.append(f"invalid average_cost ({get('average_cost')!r})")
+        errors.append("invalid average_cost")
+    if invalid_optional_price(raw_price, cur_price):
+        errors.append("invalid current_price")
 
-    row: dict = {
+    missing_date = (
+        raw_date is None
+        or (isinstance(raw_date, float) and pd.isna(raw_date))
+        or (isinstance(raw_date, str) and raw_date.strip().lower() in (
+            "", "-", "n/a", "na", "none", "nan",
+        ))
+    )
+    if purchase_date is None and not missing_date:
+        errors.append("invalid or ambiguous purchase_date; use YYYY-MM-DD")
+
+    canonical: dict = {
         "ticker":        ticker,
         "name":          name,
         "quantity":      qty,
         "average_cost":  avg_cost,
         "current_price": cur_price,
         "sector":        sector,
+        "asset_class":   asset_class,
+        "currency":      None if declared_currency_errors else "INR",
         "industry":      industry,
         "purchase_date": purchase_date,
         "notes":         notes,
     }
-    if errors:
-        row["_error"] = "; ".join(errors)
-    return row
+    canonical, text_errors = validate_import_text(canonical)
+    errors.extend(text_errors)
+    holding = None
+    warnings: list[str] = []
+    if not errors:
+        try:
+            holding = HoldingBase(
+                **canonical,
+                price_status="uploaded_current_price" if cur_price is not None else None,
+                price_source="uploaded_csv" if cur_price is not None else None,
+                data_source="uploaded",
+            )
+        except Exception:
+            errors.append(FailureReason.INVALID_ROW.value)
+
+    if holding is not None:
+        identifier_warning = isin_warning(ticker)
+        if identifier_warning:
+            warnings.append(identifier_warning)
+        if qty > _WARN_LARGE_QTY:
+            warnings.append(
+                f"Very large quantity {_format_warning_number(qty, 0)} — please verify this is correct."
+            )
+        if avg_cost > _WARN_LARGE_PRICE:
+            warnings.append(
+                f"High unit price ₹{_format_warning_number(avg_cost, 2)} — please verify "
+                f"(MRF, Shree Cement etc. are valid; most others are not this expensive)."
+            )
+
+    raw_ticker_label = str(raw_ticker) if raw_ticker is not None else None
+    if raw_ticker_label is not None:
+        raw_ticker_label = ''.join('?' if unsupported_character(char) else char for char in raw_ticker_label[:64])
+    if raw_ticker is not None and len(str(raw_ticker)) > 64:
+        raw_ticker_label = raw_ticker_label[:61] + "..."
+    return ClassifiedImportRow(
+        canonical=canonical, holding=holding, errors=tuple(errors),
+        warnings=tuple(warnings),
+        raw_ticker=raw_ticker_label,
+    )

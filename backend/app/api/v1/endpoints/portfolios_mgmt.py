@@ -21,7 +21,9 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from app.core.dependencies import DbSession, CurrentUserId
 from app.services.portfolio_manager import PortfolioManagerService
 from app.services.feature_registry import feature_dependency
-from app.services.upload_file_utils import UploadServiceError, load_dataframe_from_upload, parse_column_mapping
+from app.services.upload_file_utils import (
+    UploadServiceError, read_bounded_upload,
+)
 from app.schemas.portfolio_mgmt import (
     PortfolioMeta,
     PortfolioListResponse,
@@ -130,6 +132,9 @@ async def refresh_portfolio(
     user_id: CurrentUserId = None,
     file: UploadFile = File(...),
     column_mapping: str = Form(..., description="JSON: canonical_field → original_column_name"),
+    source_digest: str | None = Form(None),
+    import_command_id: str | None = Form(None),
+    expected_revision_id: int | None = Form(None, ge=1),
 ) -> RefreshResponse:
     """
     Re-import a new CSV/Excel file into an existing uploaded portfolio.
@@ -141,43 +146,24 @@ async def refresh_portfolio(
     existing portfolio rather than creating a new one — designed to support
     future broker-sync refresh flows.
     """
+    from app.services.import_command_service import execute_import
+    from app.core.errors import PublicServiceError
     try:
-        col_map = parse_column_mapping(column_mapping)
-        content = await file.read()
-        df = load_dataframe_from_upload(file.filename, content)
-    except UploadServiceError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
-
-    if df.empty:
-        raise HTTPException(status_code=422, detail="The file has no data rows.")
-
-    from app.ingestion.normalizer import normalize_to_holdings
-    holdings, skipped = normalize_to_holdings(df, col_map)
-    if not holdings:
-        raise HTTPException(status_code=422, detail="No valid rows could be parsed.")
-
-    filename = file.filename or "upload"
-    svc = PortfolioManagerService(db, user_id=user_id)
-
-    try:
-        p, pre_snap_id, post_snap_id = svc.refresh_portfolio(
-            portfolio_id, holdings, filename, source_content=content,
+        result = await execute_import(
+            filename=file.filename, content=await read_bounded_upload(file),
+            column_mapping=column_mapping, user_id=user_id, portfolio_id=portfolio_id,
+            source_digest=source_digest, import_command_id=import_command_id,
+            expected_revision_id=expected_revision_id,
         )
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Portfolio refresh unavailable. Check the portfolio and file.") from None
-
+    except UploadServiceError as error:
+        raise PublicServiceError(status_code=error.status_code, detail=error.detail) from None
+    response = result.response
+    accepted = response.rows_valid + response.rows_valid_with_warning
     return RefreshResponse(
-        success=True,
-        portfolio_id=p.id,
-        filename=filename,
-        holdings_parsed=len(holdings),
-        rows_skipped=len(skipped),
-        pre_refresh_snapshot_id=pre_snap_id,
-        post_refresh_snapshot_id=post_snap_id,
-        message=(
-            f"Refreshed {len(holdings)} holding(s) from '{filename}'. "
-            + (f"{len(skipped)} row(s) skipped." if skipped else "All rows imported.")
-        ),
+        success=True, portfolio_id=response.portfolio_id, filename=response.filename,
+        holdings_parsed=accepted, rows_skipped=response.rows_invalid,
+        pre_refresh_snapshot_id=result.pre_snapshot_id, post_refresh_snapshot_id=result.post_snapshot_id,
+        message=f'Refreshed {accepted} holding(s). {response.rows_invalid} row(s) skipped.',
     )
 
 

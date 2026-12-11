@@ -23,6 +23,14 @@ from app.models.portfolio import Holding, Portfolio
 
 
 @pytest.fixture(autouse=True)
+def in_process_parser_for_service_tests(monkeypatch):
+    # Keep configuration-construction tests on the real default. Service tests
+    # inspect parsing in-process; resource tests explicitly enable the worker.
+    from app.core.config import settings
+    monkeypatch.setattr(settings, 'UPLOAD_ISOLATE_PARSER', False)
+
+
+@pytest.fixture(autouse=True)
 def reset_database() -> Generator[None, None, None]:
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)

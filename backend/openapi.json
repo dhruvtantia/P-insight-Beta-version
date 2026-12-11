@@ -340,7 +340,7 @@
           "Portfolio"
         ],
         "summary": "Upload portfolio file",
-        "description": "Upload an Excel (.xlsx) or CSV (.csv) portfolio file.\n\nRequired columns: ticker, name, quantity, average_cost\nOptional columns: current_price, sector, asset_class, currency\n\nAfter upload, switch Data Mode to 'uploaded' to use this data.",
+        "description": "Upload an Excel (.xlsx) or CSV (.csv) portfolio file.\n\nRequired columns: ticker, quantity, average_cost\nOptional columns: name, current_price, sector\n\nAfter upload, switch Data Mode to 'uploaded' to use this data.",
         "operationId": "upload_portfolio_api_v1_portfolio_upload_post",
         "parameters": [
           {
@@ -2080,7 +2080,7 @@
           "Upload"
         ],
         "summary": "Import portfolio from upload",
-        "description": "Step 2 of the upload wizard.\n\nAccepts the file again plus the confirmed column mapping (possibly edited by the user).\nNormalises all rows, validates them, persists them to the database,\nand saves a canonical CSV for compatibility.\n\nThe column_mapping JSON looks like:\n  {\"ticker\": \"Symbol\", \"name\": \"Company Name\", \"quantity\": \"Qty\", ...}",
+        "description": "Step 2 of the upload wizard.\n\nAccepts the file again plus the confirmed column mapping (possibly edited by the user).\nNormalises all rows, validates them, persists them to the database,\nand schedules enrichment.\n\nThe column_mapping JSON looks like:\n  {\"ticker\": \"Symbol\", \"name\": \"Company Name\", \"quantity\": \"Qty\", ...}",
         "operationId": "confirm_upload_api_v1_upload_confirm_post",
         "parameters": [
           {
@@ -4588,6 +4588,28 @@
             "type": "string",
             "title": "Column Mapping",
             "description": "JSON object: canonical_field \u2192 original_column_name"
+          },
+          "source_digest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Digest"
+          },
+          "import_command_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Import Command Id"
           }
         },
         "type": "object",
@@ -4608,6 +4630,30 @@
             "type": "string",
             "title": "Column Mapping",
             "description": "JSON object: canonical_field \u2192 original_column_name"
+          },
+          "source_digest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Digest",
+            "description": "SHA-256 digest returned by /upload/parse"
+          },
+          "import_command_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Import Command Id",
+            "description": "Retry-stable command ID returned by /upload/parse"
           }
         },
         "type": "object",
@@ -4623,6 +4669,18 @@
             "type": "string",
             "contentMediaType": "application/octet-stream",
             "title": "File"
+          },
+          "column_mapping": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Column Mapping",
+            "description": "Optional JSON mapping for reviewed preview"
           }
         },
         "type": "object",
@@ -4642,6 +4700,40 @@
             "type": "string",
             "title": "Column Mapping",
             "description": "JSON: canonical_field \u2192 original_column_name"
+          },
+          "source_digest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Digest"
+          },
+          "import_command_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Import Command Id"
+          },
+          "expected_revision_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Revision Id"
           }
         },
         "type": "object",
@@ -4657,6 +4749,39 @@
             "type": "string",
             "contentMediaType": "application/octet-stream",
             "title": "File"
+          },
+          "column_mapping": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Column Mapping"
+          },
+          "source_digest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Digest"
+          },
+          "import_command_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Import Command Id"
           }
         },
         "type": "object",
@@ -5100,6 +5225,28 @@
           "success": {
             "type": "boolean",
             "title": "Success"
+          },
+          "portfolio_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Portfolio Id"
+          },
+          "revision_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision Id"
           },
           "filename": {
             "type": "string",
@@ -6507,7 +6654,7 @@
               }
             ],
             "title": "Price Status",
-            "description": "Price state: live|stale|missing|fallback_average_cost|uploaded_current_price|provider_failed|pending|unknown"
+            "description": "Price state: live|stale|missing|fallback_average_cost|uploaded_current_price|broker_reported|provider_failed|pending|unknown"
           },
           "price_source": {
             "anyOf": [
@@ -6519,7 +6666,7 @@
               }
             ],
             "title": "Price Source",
-            "description": "Provider/source for the current price: yfinance|uploaded_csv|db_only|average_cost|unknown"
+            "description": "Provider/source for the current price: yfinance|uploaded_csv|broker_reported|db_only|average_cost|unknown"
           },
           "price_timestamp": {
             "anyOf": [
@@ -6959,7 +7106,7 @@
               }
             ],
             "title": "Price Status",
-            "description": "Price state: live|stale|missing|fallback_average_cost|uploaded_current_price|provider_failed|pending|unknown"
+            "description": "Price state: live|stale|missing|fallback_average_cost|uploaded_current_price|broker_reported|provider_failed|pending|unknown"
           },
           "price_source": {
             "anyOf": [
@@ -6971,7 +7118,7 @@
               }
             ],
             "title": "Price Source",
-            "description": "Provider/source for the current price: yfinance|uploaded_csv|db_only|average_cost|unknown"
+            "description": "Provider/source for the current price: yfinance|uploaded_csv|broker_reported|db_only|average_cost|unknown"
           },
           "price_timestamp": {
             "anyOf": [
@@ -7864,6 +8011,61 @@
             "type": "integer",
             "title": "Row Count"
           },
+          "rows_valid": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rows Valid"
+          },
+          "rows_valid_with_warning": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rows Valid With Warning"
+          },
+          "rows_invalid": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rows Invalid"
+          },
+          "rejected_rows": {
+            "items": {
+              "$ref": "#/components/schemas/RejectedRow"
+            },
+            "type": "array",
+            "title": "Rejected Rows"
+          },
+          "warning_rows": {
+            "items": {
+              "$ref": "#/components/schemas/WarningRow"
+            },
+            "type": "array",
+            "title": "Warning Rows"
+          },
+          "source_digest": {
+            "type": "string",
+            "title": "Source Digest"
+          },
+          "import_command_id": {
+            "type": "string",
+            "title": "Import Command Id"
+          },
           "missing_optional": {
             "items": {
               "type": "string"
@@ -7894,6 +8096,13 @@
           "high_confidence",
           "preview_rows",
           "row_count",
+          "rows_valid",
+          "rows_valid_with_warning",
+          "rows_invalid",
+          "rejected_rows",
+          "warning_rows",
+          "source_digest",
+          "import_command_id",
           "missing_optional",
           "required_fields",
           "optional_fields"
@@ -8495,6 +8704,17 @@
           "is_active": {
             "type": "boolean",
             "title": "Is Active"
+          },
+          "active_revision_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Revision Id"
           },
           "description": {
             "anyOf": [

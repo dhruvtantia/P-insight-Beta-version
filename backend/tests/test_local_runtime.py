@@ -136,7 +136,7 @@ def test_check_verifies_host_api_and_fails_closed(monkeypatch, tmp_path):
     assert '"passed": false' in (tmp_path / ".local-reports" / "w1.json").read_text()
 
 
-@pytest.mark.parametrize("stage,failed,expected", [("w1", False, 0), ("w1", True, 1), ("core", False, 1)])
+@pytest.mark.parametrize("stage,failed,expected", [("w1", False, 0), ("w1", True, 1), ("w4", False, 0), ("core", False, 1)])
 def test_gate_fails_closed_and_redacts_output(monkeypatch, tmp_path, stage, failed, expected):
     path = Path(__file__).resolve().parents[2] / "scripts/check_workable_core.py"
     spec = importlib.util.spec_from_file_location("gate_cli", path)
@@ -159,9 +159,45 @@ def test_w1_artifact_is_explicit_and_runtime_networks_are_scoped():
     artifact = next(s for s in ci["jobs"]["backend"]["steps"]
                     if s.get("name") == "Retain sanitized W1 report")
     assert artifact["with"]["path"].splitlines() == [".local-reports/w1.json", ".local-reports/gate-latest.json"]
+    w4_artifact = next(s for s in ci['jobs']['backend']['steps']
+                       if s.get('name') == 'Retain sanitized W4 import report')
+    assert w4_artifact['with']['path'] == '.local-reports/w4.json'
+    assert w4_artifact['uses'] == artifact['uses']
+    assert w4_artifact['with']['retention-days'] == 14
+    assert w4_artifact['if'] == 'always()'
     compose = yaml.safe_load((root / "compose.w1.yml").read_text())
     assert compose["networks"]["private"]["internal"] is True
     assert "ports" not in compose["services"]["postgres"]
     assert "ports" not in compose["services"]["worker"]
     assert compose["services"]["api"]["ports"] == ["127.0.0.1:58000:8000"]
     assert compose["services"]["api"]["environment"]["AUTH_ENABLED"] == "true"
+
+
+@pytest.mark.parametrize('case', ['clean-source', 'changed-source', 'wrong-tree', 'invalid-sha'])
+def test_w4_evidence_checks_tracked_source_and_expected_tree(monkeypatch, case):
+    path = Path(__file__).resolve().parents[2] / 'scripts/check_w4_import.py'
+    spec = importlib.util.spec_from_file_location('w4_acceptance_cli', path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    expected = 'c' * 40 if case != 'invalid-sha' else 'not-a-commit'
+    def fake_run(command):
+        if command[1:3] == ['status', '--porcelain']:
+            output = '?? .runtime-check/\n'
+        elif command[1:3] == ['diff', '--name-only']:
+            output = 'backend/app/main.py' if case == 'changed-source' else ''
+        elif command[-1] == 'HEAD':
+            output = 'a' * 40
+        elif command[-1] == 'HEAD^{tree}':
+            output = 'b' * 40
+        else:
+            output = ('d' if case == 'wrong-tree' else 'b') * 40
+        return SimpleNamespace(stdout=output)
+    monkeypatch.setattr(module, 'run', fake_run)
+    if case == 'clean-source':
+        identity = module.checkout_identity(expected_commit=expected, require_clean=True)
+        assert identity['dirty'] is True
+        assert identity['tracked_source_dirty'] is False
+        assert identity['expected_commit'] == expected
+    else:
+        with pytest.raises(RuntimeError):
+            module.checkout_identity(expected_commit=expected, require_clean=True)

@@ -12,7 +12,7 @@ import json
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
-from pydantic import AnyHttpUrl, TypeAdapter, field_validator, model_validator
+from pydantic import AnyHttpUrl, Field, TypeAdapter, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
@@ -141,6 +141,30 @@ class Settings(BaseSettings):
     FEATURE_SCREENER:       bool = False
     FEATURE_LEGACY_FRONTIER: bool = False
 
+    # Cap multipart upload reads before materializing the whole request body.
+    UPLOAD_MAX_FILE_BYTES: int = Field(default=10 * 1024 * 1024, gt=0)
+    UPLOAD_MAX_ROWS: int = Field(default=10_000, gt=0)
+    UPLOAD_MAX_COLUMNS: int = Field(default=64, gt=0)
+    UPLOAD_MAX_WORKSHEETS: int = Field(default=1, ge=1, le=1)
+    UPLOAD_CSV_ENCODING: Literal['utf-8-sig'] = 'utf-8-sig'
+    UPLOAD_MAX_HEADER_CHARACTERS: int = Field(default=256, gt=0)
+    UPLOAD_MAX_CELL_CHARACTERS: int = Field(default=32768, gt=0, le=131072)
+    UPLOAD_MAX_CELLS: int = Field(default=250_000, gt=0)
+    UPLOAD_MAX_EXPANDED_BYTES: int = Field(default=40 * 1024 * 1024, gt=0)
+    UPLOAD_MAX_ARCHIVE_MEMBERS: int = Field(default=256, gt=0)
+    UPLOAD_MAX_XML_DEPTH: int = Field(default=64, gt=0)
+    UPLOAD_MAX_XML_ELEMENTS: int = Field(default=500_000, gt=0)
+    UPLOAD_MAX_MULTIPART_OVERHEAD_BYTES: int = Field(default=128 * 1024, gt=0)
+    UPLOAD_MAX_CONCURRENT_REQUESTS: int = Field(default=2, gt=0)
+    UPLOAD_QUEUE_TIMEOUT_SECONDS: float = Field(default=2, gt=0, allow_inf_nan=False)
+    UPLOAD_BODY_TIMEOUT_SECONDS: float = Field(default=30, gt=0, allow_inf_nan=False)
+    UPLOAD_PARSE_TIMEOUT_SECONDS: float = Field(default=15, gt=0, allow_inf_nan=False)
+    UPLOAD_DB_LOCK_TIMEOUT_SECONDS: float = Field(default=5, gt=0, allow_inf_nan=False)
+    UPLOAD_DB_STATEMENT_TIMEOUT_SECONDS: float = Field(default=15, gt=0, allow_inf_nan=False)
+    UPLOAD_PARSER_MEMORY_MB: int = Field(default=1024, ge=128)
+    UPLOAD_ISOLATE_PARSER: bool = True
+    UPLOAD_SCHEDULE_ENRICHMENT: bool = True
+
     # ─── External API Keys (all optional) ────────────────────────────────────
     ALPHA_VANTAGE_API_KEY:          str = ""
     FINANCIAL_MODELING_PREP_API_KEY: str = ""
@@ -205,6 +229,8 @@ class Settings(BaseSettings):
         if self.LOCAL_IDENTITY_ENABLED and (deployed or not self.AUTH_ENABLED):
             errors.append("LOCAL_IDENTITY_ENABLED requires local authenticated mode")
         if deployed:
+            if not self.UPLOAD_ISOLATE_PARSER:
+                errors.append('UPLOAD_ISOLATE_PARSER must be true outside local tests')
             if not self.AUTH_ENABLED:
                 errors.append("AUTH_ENABLED must be true")
             if self.DEBUG or self.LOG_LEVEL == "DEBUG":

@@ -21,6 +21,7 @@ from fastapi.responses import JSONResponse
 
 from app.core.config import settings
 from app.core.errors import install_error_handlers
+from app.core.upload_boundary import UploadBoundaryMiddleware
 from app.api.v1.router import api_router
 from app.db.init_db import init_db
 
@@ -61,6 +62,7 @@ app = FastAPI(
     openapi_url="/openapi.json" if settings.DOCS_ENABLED else None,
 )
 install_error_handlers(app)
+app.add_middleware(UploadBoundaryMiddleware)
 
 # ─── CORS ─────────────────────────────────────────────────────────────────────
 

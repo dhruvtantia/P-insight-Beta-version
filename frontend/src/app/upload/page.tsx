@@ -30,26 +30,15 @@ import {
 import { UploadDropzone } from '@/components/upload/UploadDropzone'
 import { ColumnMapper, type ColumnMappingState } from '@/components/upload/ColumnMapper'
 import { PortfolioPreviewTable } from '@/components/upload/PortfolioPreviewTable'
+import { ImportRetryNotice } from '@/components/upload/ImportRetryNotice'
 import { useDataModeStore } from '@/store/dataModeStore'
 import { cn } from '@/lib/utils'
 import { uploadApi } from '@/services/api'
-import type { ApiV2StatusResponse } from '@/generated/api-contracts'
+import type { ApiParseResponse, ApiV2StatusResponse } from '@/generated/api-contracts'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 type WizardStep = 'drop' | 'mapping' | 'preview' | 'importing' | 'done' | 'error'
-
-interface ParseResult {
-  column_names:     string[]
-  detected_mapping: ColumnMappingState
-  ambiguous_fields: string[]
-  high_confidence:  boolean
-  preview_rows:     Record<string, unknown>[]
-  row_count:        number
-  missing_optional: string[]    // optional cols absent — will be enriched post-import
-  required_fields:  string[]
-  optional_fields:  string[]
-}
 
 interface EnrichmentDetail {
   ticker:              string
@@ -567,7 +556,7 @@ export default function UploadPage() {
 
   const [step,            setStep]           = useState<WizardStep>('drop')
   const [file,            setFile]           = useState<File | null>(null)
-  const [parseResult,     setParseResult]    = useState<ParseResult | null>(null)
+  const [parseResult,     setParseResult]    = useState<ApiParseResponse | null>(null)
   const [mapping,         setMapping]        = useState<ColumnMappingState>({})
   const [confirmResult,   setConfirmResult]  = useState<ConfirmResult | null>(null)
   const [v2Result,        setV2Result]       = useState<V2ConfirmResult | null>(null)
@@ -576,16 +565,20 @@ export default function UploadPage() {
   const [pollingTimedOut, setPollingTimedOut] = useState(false)
   const [errorMsg,        setErrorMsg]       = useState<string | null>(null)
   const [loading,         setLoading]        = useState(false)
+  const [confirmFailed,   setConfirmFailed]  = useState(false)
 
   // ── Step 1: file selected → call /parse ─────────────────────────────────────
 
   const handleFile = useCallback(async (f: File) => {
     setFile(f)
+    setParseResult(null)
+    setMapping({})
+    setConfirmFailed(false)
     setErrorMsg(null)
     setLoading(true)
 
     try {
-      const data = await uploadApi.parse<ParseResult>(f)
+      const data = await uploadApi.parse(f)
       setParseResult(data)
       setMapping(data.detected_mapping)
 
@@ -605,20 +598,35 @@ export default function UploadPage() {
 
   // ── Step 2 → 3: proceed from mapping to preview ──────────────────────────────
 
-  const handleProceedToPreview = useCallback(() => {
-    setStep('preview')
-  }, [])
+  const handleProceedToPreview = useCallback(async () => {
+    if (!file) return
+    setErrorMsg(null)
+    setLoading(true)
+    try {
+      const data = await uploadApi.parse(file, mapping)
+      setParseResult(data)
+      setMapping(data.detected_mapping)
+      setStep('preview')
+    } catch (e) {
+      setErrorMsg(e instanceof Error ? e.message : 'Could not preview the selected columns')
+    } finally {
+      setLoading(false)
+    }
+  }, [file, mapping])
 
   // ── Step 3 → 4: confirm import (V2 fast path) ───────────────────────────────
-  // Calls /upload/v2/confirm — returns in < 2 s; enrichment runs in background.
+  // Keep the reviewed file, mapping, digest and command ID for safe retries.
 
   const handleConfirm = useCallback(async () => {
     if (!file || !parseResult) return
+    setConfirmFailed(false)
     setLoading(true)
     setStep('importing')
 
     try {
-      const data = await uploadApi.confirmV2<V2ConfirmResult>(file, mapping)
+      const data = await uploadApi.confirmV2<V2ConfirmResult>(
+        file, mapping, parseResult.source_digest, parseResult.import_command_id,
+      )
       setV2Result(data)
       setV2Status(null)
       setPollingError(null)
@@ -627,16 +635,18 @@ export default function UploadPage() {
       setStep('done')
     } catch (e) {
       setErrorMsg(e instanceof Error ? e.message : 'Import failed')
+      setConfirmFailed(true)
       setStep('error')
     } finally {
       setLoading(false)
     }
-  }, [file, parseResult, mapping])
+  }, [file, parseResult, mapping, setMode])
 
   // ── Reset ───────────────────────────────────────────────────────────────────
 
   const handleReset = useCallback(() => {
     setStep('drop')
+    setConfirmFailed(false)
     setFile(null)
     setParseResult(null)
     setMapping({})
@@ -651,7 +661,7 @@ export default function UploadPage() {
   // ── Poll enrichment status after V2 import ─────────────────────────────────
 
   useEffect(() => {
-    if (step !== 'done' || !v2Result?.portfolio_id) return
+    if (step !== 'done' || !v2Result?.portfolio_id || !v2Result.enrichment_started) return
 
     let cancelled = false
     let timer: ReturnType<typeof setTimeout> | null = null
@@ -693,7 +703,7 @@ export default function UploadPage() {
       cancelled = true
       if (timer) clearTimeout(timer)
     }
-  }, [step, v2Result?.portfolio_id])
+  }, [step, v2Result?.portfolio_id, v2Result?.enrichment_started])
 
   // ── Required fields check ───────────────────────────────────────────────────
   // name / sector / current_price are optional — enrichment fills them post-import
@@ -701,6 +711,7 @@ export default function UploadPage() {
   const REQUIRED = ['ticker', 'quantity', 'average_cost']
   const missingRequired = REQUIRED.filter((f) => !mapping[f])
   const canProceed = missingRequired.length === 0
+  const importableRows = (parseResult?.rows_valid ?? 0) + (parseResult?.rows_valid_with_warning ?? 0)
 
   // ─────────────────────────────────────────────────────────────────────────────
 
@@ -713,7 +724,7 @@ export default function UploadPage() {
           Import your holdings from a broker CSV or Excel export. Columns are
           auto-detected. Only <strong>ticker</strong>, <strong>quantity</strong>,
           and <strong>average cost</strong> are required — sector and company
-          name are filled automatically.
+          name are optional. Missing names use the ticker; enrichment may remain unavailable.
         </p>
       </div>
 
@@ -721,7 +732,7 @@ export default function UploadPage() {
         <StepIndicator current={step} />
 
         {/* ── STEP: drop ──────────────────────────────────────────────────── */}
-        {(step === 'drop' || step === 'error') && (
+        {(step === 'drop' || (step === 'error' && !confirmFailed)) && (
           <>
             <UploadDropzone
               onFile={handleFile}
@@ -755,6 +766,11 @@ export default function UploadPage() {
           </>
         )}
 
+        {step === 'error' && confirmFailed && (
+          <ImportRetryNotice message={errorMsg ?? 'Import response unavailable'}
+            onRetry={handleConfirm} onReset={handleReset} disabled={loading} />
+        )}
+
         {/* ── STEP: mapping ────────────────────────────────────────────────── */}
         {step === 'mapping' && parseResult && (
           <>
@@ -765,7 +781,7 @@ export default function UploadPage() {
                 <p className="mt-0.5">
                   Review the mapping below. Required fields must be mapped;
                   optional fields (sector, company name, current price) can be
-                  left unmapped — they will be filled automatically after import.
+                  left unmapped. Missing enrichment can remain unavailable.
                 </p>
               </div>
             </div>
@@ -798,25 +814,12 @@ export default function UploadPage() {
                 <span>
                   <span className="font-medium">Missing optional columns: </span>
                   {parseResult.missing_optional.join(', ')}.
-                  These will be filled automatically from Yahoo Finance after import.
+                  Some may be filled by enrichment after import, when data is available.
                 </span>
               </div>
             )}
 
-            {/* Preview with current mapping */}
-            {parseResult.preview_rows.length > 0 && (
-              <details className="group">
-                <summary className="cursor-pointer text-xs text-indigo-600 hover:text-indigo-800 font-medium select-none">
-                  Show data preview ▸
-                </summary>
-                <div className="mt-3">
-                  <PortfolioPreviewTable
-                    rows={parseResult.preview_rows as Array<Record<string, unknown>>}
-                    rowCount={parseResult.row_count}
-                  />
-                </div>
-              </details>
-            )}
+            {errorMsg && <p role="alert" className="text-xs text-red-600">{errorMsg}</p>}
 
             <div className="flex items-center justify-between pt-2 border-t border-slate-100">
               <button
@@ -827,15 +830,15 @@ export default function UploadPage() {
               </button>
               <button
                 onClick={handleProceedToPreview}
-                disabled={!canProceed}
+                disabled={!canProceed || loading}
                 className={cn(
                   'flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-all',
-                  canProceed
+                  canProceed && !loading
                     ? 'bg-indigo-600 text-white hover:bg-indigo-700'
                     : 'bg-slate-100 text-slate-400 cursor-not-allowed',
                 )}
               >
-                Preview data <ArrowRight className="h-4 w-4" />
+                {loading ? 'Checking rows...' : 'Preview data'} <ArrowRight className="h-4 w-4" />
               </button>
             </div>
 
@@ -864,6 +867,33 @@ export default function UploadPage() {
               rowCount={parseResult.row_count}
             />
 
+            {parseResult.rejected_rows.length > 0 && (
+              <div className="border-l-2 border-red-500 bg-red-50 px-3 py-2 text-xs text-red-800">
+                <p className="font-semibold">{parseResult.rows_invalid} rows will be skipped</p>
+                <ul className="mt-1 space-y-1">
+                  {parseResult.rejected_rows.slice(0, 5).map((row) => (
+                    <li key={row.row_index} className="break-words">
+                      Row {row.row_index + 2} ({row.raw_ticker || 'no ticker'}): {row.reasons.join('; ')}
+                    </li>
+                  ))}
+                </ul>
+                {(parseResult.rows_invalid ?? 0) > 5 && <p className="mt-1">Showing the first 5 errors.</p>}
+              </div>
+            )}
+            {parseResult.warning_rows.length > 0 && (
+              <div className="border-l-2 border-amber-500 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                <p className="font-semibold">{parseResult.rows_valid_with_warning} rows will import with warnings</p>
+                <ul className="mt-1 space-y-1">
+                  {parseResult.warning_rows.slice(0, 5).map((row) => (
+                    <li key={row.row_index} className="break-words">
+                      Row {row.row_index + 2} ({row.ticker}): {row.warnings.join('; ')}
+                    </li>
+                  ))}
+                </ul>
+                {(parseResult.rows_valid_with_warning ?? 0) > 5 && <p className="mt-1">Showing the first 5 warnings.</p>}
+              </div>
+            )}
+
             {/* Optional-fields enrichment notice */}
             {parseResult.missing_optional.length > 0 && (
               <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-600 flex items-start gap-2">
@@ -873,7 +903,7 @@ export default function UploadPage() {
                     Optional fields not found in your file:{' '}
                   </span>
                   {parseResult.missing_optional.join(', ')}.
-                  P-Insight will attempt to fill these from Yahoo Finance after import.
+                  P-Insight may fill some from market data after import.
                   Your portfolio will be usable even if enrichment fails.
                 </span>
               </div>
@@ -882,8 +912,11 @@ export default function UploadPage() {
             <div className="rounded-lg border border-indigo-100 bg-indigo-50 px-4 py-3 text-xs text-indigo-700">
               <p className="font-semibold mb-0.5">What happens next</p>
               <p>
-                All {parseResult.row_count} row{parseResult.row_count !== 1 ? 's' : ''} will be imported
-                and the app will automatically switch to <span className="font-semibold">Uploaded</span> mode.
+                {parseResult.rows_valid === null ? 'Rows have not been validated yet.' : <>
+                  {importableRows} of {parseResult.row_count} rows can be imported
+                  {(parseResult.rows_invalid ?? 0) > 0 ? `; ${parseResult.rows_invalid} will be skipped` : ''}.
+                </>}
+                {' '}The app will then switch to <span className="font-semibold">Uploaded</span> mode.
                 You can then go straight to the Dashboard to see your portfolio.
               </p>
             </div>
@@ -898,10 +931,11 @@ export default function UploadPage() {
               </button>
               <button
                 onClick={handleConfirm}
-                className="flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 transition-colors"
+                disabled={importableRows === 0}
+                className="flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed transition-colors"
               >
                 <Upload className="h-4 w-4" />
-                Import {parseResult.row_count} holding{parseResult.row_count !== 1 ? 's' : ''}
+                Import {importableRows} holding{importableRows !== 1 ? 's' : ''}
               </button>
             </div>
           </>
@@ -954,23 +988,26 @@ export default function UploadPage() {
               )}
             </div>
 
-            <V2EnrichmentStatusPanel
+            {v2Result.enrichment_started ? <V2EnrichmentStatusPanel
               status={v2Status}
               pollingError={pollingError}
               pollingTimedOut={pollingTimedOut}
-            />
+            /> : <p className="text-sm text-slate-500">Enrichment has not been started. Your imported holdings are available.</p>}
 
             {/* Warnings detail */}
             {v2Result.warning_rows.length > 0 && (
               <div className="w-full rounded-lg border border-amber-100 bg-amber-50 px-4 py-3 text-left text-xs text-amber-800">
                 <p className="font-semibold mb-1">
-                  {v2Result.warning_rows.length} row(s) imported with warnings
+                  {v2Result.rows_valid_with_warning} row(s) imported with warnings
                 </p>
+                {v2Result.rows_valid_with_warning > 5 && (
+                  <p className="mb-1 text-amber-700">Showing the first {Math.min(5, v2Result.warning_rows.length)} rows</p>
+                )}
                 <ul className="space-y-1.5">
                   {v2Result.warning_rows.slice(0, 5).map((w, i) => (
                     <li key={i} className="flex items-start gap-2">
-                      <span className="font-mono font-semibold text-amber-700 shrink-0">{w.ticker}</span>
-                      <span className="text-amber-600">{w.warnings[0]}</span>
+                      <span className="font-mono font-semibold text-amber-700 max-w-[8rem] break-all">{w.ticker}</span>
+                      <span className="text-amber-600 min-w-0 break-words">{w.warnings.join('; ')}</span>
                     </li>
                   ))}
                 </ul>
@@ -981,15 +1018,18 @@ export default function UploadPage() {
             {v2Result.rejected_rows.length > 0 && (
               <div className="w-full rounded-lg border border-red-100 bg-red-50 px-4 py-3 text-left text-xs text-red-800">
                 <p className="font-semibold mb-1">
-                  {v2Result.rejected_rows.length} row(s) could not be imported
+                  {v2Result.rows_invalid} row(s) could not be imported
                 </p>
+                {v2Result.rows_invalid > 5 && (
+                  <p className="mb-1 text-red-700">Showing the first {Math.min(5, v2Result.rejected_rows.length)} rows</p>
+                )}
                 <ul className="space-y-1.5">
                   {v2Result.rejected_rows.slice(0, 5).map((r, i) => (
                     <li key={i} className="flex items-start gap-2">
-                      <span className="font-mono font-semibold text-red-700 shrink-0">
+                      <span className="font-mono font-semibold text-red-700 max-w-[8rem] break-all">
                         {r.raw_ticker || `Row ${r.row_index + 2}`}
                       </span>
-                      <span className="text-red-600">{r.reasons.join('; ')}</span>
+                      <span className="text-red-600 min-w-0 break-words">{r.reasons.join('; ')}</span>
                     </li>
                   ))}
                 </ul>

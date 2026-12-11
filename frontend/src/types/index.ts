@@ -1086,6 +1086,7 @@ export interface PortfolioMeta {
   source:           'mock' | 'uploaded' | 'manual' | 'broker' | 'live'
   data_classification: DataClassification
   is_active:        boolean
+  active_revision_id?: number | null
   description:      string | null
   upload_filename:  string | null
   num_holdings:     number

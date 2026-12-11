@@ -71,6 +71,16 @@ export class ApiError extends Error {
 
 function formatApiErrorDetail(detail: unknown, fallback: string): string {
   if (typeof detail === 'string') return detail
+  if (Array.isArray(detail)) {
+    const messages = detail.slice(0, 5).flatMap((error: unknown) => {
+      if (!error || typeof error !== 'object') return []
+      const item = error as { loc?: unknown; msg?: unknown }
+      if (typeof item.msg !== 'string') return []
+      const field = Array.isArray(item.loc) ? item.loc.filter(part => typeof part === 'string').join('.').slice(0, 100) : ''
+      return [field ? `${field}: ${item.msg.slice(0, 200)}` : item.msg.slice(0, 200)]
+    })
+    return messages.join('; ') || fallback
+  }
   if (detail && typeof detail === 'object') {
     const record = detail as Record<string, unknown>
     const feature = typeof record.feature_id === 'string' ? record.feature_id : null
@@ -250,9 +260,11 @@ export const portfolioApi = {
   getSectorAllocation: (mode: DataMode) =>
     apiFetch<SectorAllocation[]>(withMode('/api/v1/portfolio/sectors', mode)),
 
-  uploadPortfolio: async (file: File): Promise<UploadResponse> => {
+  uploadPortfolio: async (file: File, sourceDigest: string, importCommandId: string): Promise<UploadResponse> => {
     const formData = new FormData()
     formData.append('file', file)
+    formData.append('source_digest', sourceDigest)
+    formData.append('import_command_id', importCommandId)
     return formFetch<UploadResponse>('/api/v1/portfolio/upload', formData)
   },
 }
@@ -260,16 +272,19 @@ export const portfolioApi = {
 // ─── Upload Workflow API ─────────────────────────────────────────────────────
 
 export const uploadApi = {
-  parse: <T = ApiParseResponse>(file: File) => {
+  parse: <T = ApiParseResponse>(file: File, columnMapping?: Record<string, string | null>) => {
     const form = new FormData()
     form.append('file', file)
+    if (columnMapping) form.append('column_mapping', JSON.stringify(columnMapping))
     return formFetch<T>('/api/v1/upload/parse', form)
   },
 
-  confirmV2: <T = ApiV2ConfirmResponse>(file: File, columnMapping: Record<string, string | null>) => {
+  confirmV2: <T = ApiV2ConfirmResponse>(file: File, columnMapping: Record<string, string | null>, sourceDigest: string, importCommandId: string) => {
     const form = new FormData()
     form.append('file', file)
     form.append('column_mapping', JSON.stringify(columnMapping))
+    form.append('source_digest', sourceDigest)
+    form.append('import_command_id', importCommandId)
     return formFetch<T>('/api/v1/upload/v2/confirm', form)
   },
 
@@ -539,10 +554,16 @@ export const portfolioMgmtApi = {
     portfolioId: number,
     file: File,
     columnMapping: Record<string, string | null>,
+    sourceDigest: string,
+    importCommandId: string,
+    expectedRevisionId?: number,
   ): Promise<ApiRefreshResponse> => {
     const form = new FormData()
     form.append('file', file)
     form.append('column_mapping', JSON.stringify(columnMapping))
+    form.append('source_digest', sourceDigest)
+    form.append('import_command_id', importCommandId)
+    if (expectedRevisionId !== undefined) form.append('expected_revision_id', String(expectedRevisionId))
     return formFetch<ApiRefreshResponse>(`/api/v1/portfolios/${portfolioId}/refresh`, form)
   },
 }

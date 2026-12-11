@@ -114,6 +114,12 @@ jobs:
         working-directory: .
         run: python scripts/check_local_identity.py
 
+      - name: W4 standalone import acceptance (disposable PostgreSQL)
+        working-directory: .
+        env:
+          PINSIGHT_EXPECTED_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python scripts/check_w4_import.py
+
       - name: Stop W1 runtime
         if: always()
         working-directory: .
@@ -127,6 +133,16 @@ jobs:
           path: |
             .local-reports/w1.json
             .local-reports/gate-latest.json
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Retain sanitized W4 import report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: w4-import-report-${{ github.run_attempt }}
+          path: .local-reports/w4.json
           include-hidden-files: true
           if-no-files-found: warn
           retention-days: 14
@@ -204,6 +220,9 @@ jobs:
 
       - name: Lint
         run: pnpm run lint
+
+      - name: Upload asset-class UI contract
+        run: pnpm run test:upload-asset-class
 
       - name: Frontend license inventory (not approval)
         run: pnpm run license:inventory "$RUNNER_TEMP/frontend-licenses.json"

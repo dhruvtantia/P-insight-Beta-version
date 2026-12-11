@@ -5,16 +5,14 @@ Handles portfolio data retrieval and file uploads.
 All routes use the data provider pattern via dependency injection.
 """
 
-import os
-import shutil
-from pathlib import Path
-from app.core.public_errors import FailureReason
-from fastapi import APIRouter, Depends, UploadFile, File, HTTPException
+from fastapi import APIRouter, Depends, UploadFile, File, Form
 
 from app.core.dependencies import DbSession, DataProvider, CurrentUserId
 from app.services.portfolio_service import PortfolioService
 from app.services.feature_registry import feature_dependency
-from app.data_providers.file_provider import FileDataProvider
+from app.services.upload_file_utils import (
+    UploadServiceError, read_bounded_upload,
+)
 from app.schemas.portfolio import (
     PortfolioSummary,
     HoldingBase,
@@ -24,9 +22,6 @@ from app.schemas.portfolio import (
 )
 
 router = APIRouter(prefix="/portfolio", tags=["Portfolio"])
-
-UPLOADS_PATH = Path(__file__).parent.parent.parent.parent.parent / "uploads"
-
 
 @router.get(
     "/full",
@@ -94,52 +89,32 @@ async def get_sector_allocation(db: DbSession, provider: DataProvider, user_id: 
         Depends(feature_dependency("upload_import")),
     ],
 )
-async def upload_portfolio(db: DbSession, user_id: CurrentUserId, file: UploadFile = File(...)):
+async def upload_portfolio(
+    db: DbSession, user_id: CurrentUserId, file: UploadFile = File(...),
+    column_mapping: str | None = Form(None), source_digest: str | None = Form(None),
+    import_command_id: str | None = Form(None),
+):
     """
     Upload an Excel (.xlsx) or CSV (.csv) portfolio file.
 
-    Required columns: ticker, name, quantity, average_cost
-    Optional columns: current_price, sector, asset_class, currency
+    Required columns: ticker, quantity, average_cost
+    Optional columns: name, current_price, sector
 
     After upload, switch Data Mode to 'uploaded' to use this data.
     """
-    allowed_types = {
-        "text/csv",
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "application/vnd.ms-excel",
-    }
-
-    if file.content_type not in allowed_types:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Unsupported file type: {file.content_type}. Upload a .csv or .xlsx file.",
-        )
-
-    # Save to uploads directory
-    UPLOADS_PATH.mkdir(parents=True, exist_ok=True)
-    save_path = UPLOADS_PATH / f"portfolio_{file.filename}"
-
-    with open(save_path, "wb") as buffer:
-        shutil.copyfileobj(file.file, buffer)
-
-    # Parse and cache in FileDataProvider
+    from app.services.import_command_service import execute_import
+    from app.core.errors import PublicServiceError
     try:
-        holdings = FileDataProvider.load_from_file(str(save_path))
-    except Exception:
-        os.remove(save_path)
-        raise HTTPException(status_code=422, detail=FailureReason.FILE_READ.value) from None
-
-    try:
-        from app.services.portfolio_manager import PortfolioManagerService
-        PortfolioManagerService(db, user_id=user_id).save_uploaded_portfolio(
-            holdings, filename=file.filename or "upload", source_content=save_path.read_bytes(),
+        result = await execute_import(
+            filename=file.filename, content=await read_bounded_upload(file),
+            column_mapping=column_mapping, user_id=user_id, source_digest=source_digest,
+            import_command_id=import_command_id,
         )
-    except Exception:
-        raise HTTPException(status_code=500, detail=FailureReason.SAVE_FAILED.value) from None
-
+    except UploadServiceError as error:
+        raise PublicServiceError(status_code=error.status_code, detail=error.detail) from None
+    response = result.response
+    accepted = response.rows_valid + response.rows_valid_with_warning
     return UploadResponse(
-        success=True,
-        filename=file.filename,
-        holdings_parsed=len(holdings),
-        message=f"Successfully parsed {len(holdings)} holdings. Switch to 'Uploaded' mode to view.",
+        success=True, filename=response.filename, holdings_parsed=accepted,
+        message=f"Successfully parsed {accepted} holdings. Switch to 'Uploaded' mode to view.",
     )
