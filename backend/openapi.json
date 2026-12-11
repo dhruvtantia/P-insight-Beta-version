@@ -6915,7 +6915,7 @@
         },
         "type": "object",
         "title": "FundamentalsSummary",
-        "description": "Lightweight fundamentals availability metadata for the portfolio bundle.\nDerived from the holdings' fundamentals_status DB field \u2014 no live API call.\nTells the UI whether fundamentals data exists and how complete it is.\nFull weighted metrics remain on GET /analytics/ratios."
+        "description": "Lightweight fundamentals availability metadata for the portfolio bundle.\nDerived from stored normalized observations under the read trust policy.\nSynthetic observations require the opted-in test profile. No live API call.\nTells the UI whether fundamentals data exists and how complete it is.\nFull weighted metrics remain on GET /analytics/ratios."
       },
       "FundamentalsThresholds": {
         "properties": {

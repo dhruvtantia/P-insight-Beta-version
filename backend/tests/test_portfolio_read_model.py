@@ -541,3 +541,43 @@ def test_legacy_backfill_keeps_snapshot_origin_without_claiming_file_or_market_p
         assert (
             bundle.summary.total_cost_exact == "200.00" and bundle.summary.total_value_exact is None
         )
+
+
+@pytest.mark.parametrize('opt_out', ['flag', 'environment'])
+def test_synthetic_opt_out_applies_to_fundamentals_as_well_as_prices_and_profile(owned, monkeypatch, opt_out):
+    from app.jobs_executor import execute_stage
+    from app.services.durable_jobs import JobQueue
+
+    monkeypatch.setenv('PINSIGHT_SYNTHETIC_ONLY', 'true')
+    monkeypatch.setattr(settings, 'JOB_PROVIDER_MODE', 'synthetic')
+    monkeypatch.setattr(settings, 'UPLOAD_SCHEDULE_ENRICHMENT', True)
+    with SessionLocal() as db:
+        p = PortfolioManagerService(db, user_id=owned[0]).save_uploaded_portfolio(
+            [HoldingBase(ticker='SYNTH', name='SYNTH', quantity=2, average_cost=100)],
+            'synthetic-opt-out.csv', source_content=b'synthetic-opt-out',
+        )
+        portfolio = p.id
+    for _ in range(4):
+        with SessionLocal.begin() as db:
+            queue = JobQueue(db)
+            queue.dispatch()
+            lease = queue.claim()
+        with SessionLocal.begin() as db:
+            queue = JobQueue(db)
+            assert queue.publish(lease, execute_stage(lease.stage, queue.inputs(lease), 'synthetic'))
+    with SessionLocal() as db:
+        before = PortfolioReadService(db, user_id=owned[0]).read_bundle(portfolio_id=portfolio)
+        assert before.fundamentals_summary.available and before.fundamentals_summary.coverage_pct == 100
+        assert before.holdings[0].name == 'Synthetic holding' and before.summary.total_value_exact == '222.00'
+    monkeypatch.setattr(settings, 'JOB_PROVIDER_MODE', 'offline')
+    if opt_out == 'flag':
+        monkeypatch.setenv('PINSIGHT_SYNTHETIC_ONLY', 'false')
+    else:
+        monkeypatch.setattr(settings, 'APP_ENV', 'development')
+    with SessionLocal() as db:
+        after = PortfolioReadService(db, user_id=owned[0]).read_bundle(portfolio_id=portfolio)
+        assert after.summary.total_value_exact is None
+        assert after.holdings[0].name == 'SYNTH' and after.holdings[0].sector == 'Unknown'
+        assert not after.fundamentals_summary.available
+        assert after.fundamentals_summary.holdings_with_data == 0
+        assert after.fundamentals_summary.coverage_pct == 0
