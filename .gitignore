@@ -31,6 +31,7 @@ htmlcov/
 # Node / Next.js
 node_modules/
 .next/
+.next-w8-accept/
 out/
 .vercel/
 npm-debug.log*

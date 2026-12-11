@@ -136,7 +136,7 @@ def test_check_verifies_host_api_and_fails_closed(monkeypatch, tmp_path):
     assert '"passed": false' in (tmp_path / ".local-reports" / "w1.json").read_text()
 
 
-@pytest.mark.parametrize("stage,failed,expected", [("w1", False, 0), ("w1", True, 1), ("w4", False, 0), ("w5", False, 0), ("w5", True, 1), ("w6", False, 0), ("w6", True, 1), ("w7", False, 0), ("w7", True, 1), ("audit", False, 0), ("audit", True, 1), ("core", False, 1)])
+@pytest.mark.parametrize("stage,failed,expected", [("w1", False, 0), ("w1", True, 1), ("w4", False, 0), ("w5", False, 0), ("w5", True, 1), ("w6", False, 0), ("w6", True, 1), ("w7", False, 0), ("w7", True, 1), ("audit", False, 0), ("audit", True, 1), ("w8", False, 0), ("w8", True, 1), ("core", False, 1)])
 def test_gate_fails_closed_and_redacts_output(monkeypatch, tmp_path, stage, failed, expected):
     path = Path(__file__).resolve().parents[2] / "scripts/check_workable_core.py"
     spec = importlib.util.spec_from_file_location("gate_cli", path)
@@ -177,6 +177,21 @@ def test_w1_artifact_is_explicit_and_runtime_networks_are_scoped():
     assert w6_artifact['uses'] == artifact['uses']
     assert w6_artifact['with']['retention-days'] == 14
     assert w6_artifact['if'] == 'always()'
+    w8_artifact = next(s for s in ci['jobs']['backend']['steps']
+                       if s.get('name') == 'Retain sanitized W8 browser report')
+    assert w8_artifact['with']['path'] == '.local-reports/w8.json'
+    assert w8_artifact['uses'] == artifact['uses']
+    assert w8_artifact['if'] == 'always()'
+    screenshots = next(s for s in ci['jobs']['backend']['steps']
+                       if s.get('name') == 'Retain synthetic W8 screenshots')
+    assert screenshots['with']['path'].splitlines() == [
+        '.local-reports/w8-screenshots/desktop-upload.png',
+        '.local-reports/w8-screenshots/desktop-holdings.png',
+        '.local-reports/w8-screenshots/mobile-upload.png',
+        '.local-reports/w8-screenshots/mobile-holdings.png',
+    ]
+    assert screenshots['if'] == 'success()'
+    assert screenshots['with']['if-no-files-found'] == 'error'
     compose = yaml.safe_load((root / "compose.w1.yml").read_text())
     assert compose["networks"]["private"]["internal"] is True
     assert "ports" not in compose["services"]["postgres"]

@@ -112,6 +112,8 @@ class RefreshResponse(BaseModel):
     portfolio_id:        int
     filename:            str
     holdings_parsed:     int
+    revision_id:         Optional[int] = None
+    job_id:              Optional[int] = None
     rows_skipped:        int
     pre_refresh_snapshot_id:  Optional[int] = None
     post_refresh_snapshot_id: Optional[int] = None

@@ -1,22 +1,23 @@
 'use client'
 
-import { useState }               from 'react'
+import { useFilterStore } from '@/store/filterStore'
 import { usePortfolio }            from '@/hooks/usePortfolio'
 import { PageLoader }              from '@/components/common/LoadingSpinner'
 import { TooltipHelp }             from '@/components/common/TooltipHelp'
 import { SectorAllocationChart }   from '@/components/charts/SectorAllocationChart'
-import { formatCurrency, SECTOR_COLORS, DEFAULT_SECTOR_COLOR } from '@/constants'
+import { SECTOR_COLORS, DEFAULT_SECTOR_COLOR } from '@/constants'
+import { formatPositionMoney } from '@/lib/valuation'
 import { cn }                      from '@/lib/utils'
 
 export default function SectorsPage() {
-  const { sectors, loading, error } = usePortfolio()
-  const [selectedSector, setSelectedSector] = useState<string | null>(null)
+  const { sectors, summary, loading, error, refetch } = usePortfolio()
+  const { selectedSector, toggleSector, clearFilters } = useFilterStore()
 
   if (loading) return <PageLoader />
-  if (error) return <p className="text-red-500 text-sm">{error}</p>
+  if (error) return <section role="alert" className="space-y-3 text-sm text-red-800"><p>{error}</p><button type="button" onClick={refetch} className="underline">Retry allocation</button></section>
 
   function handleSectorClick(sector: string) {
-    setSelectedSector((prev) => prev === sector ? null : sector)
+    toggleSector(sector)
   }
 
   return (
@@ -24,10 +25,11 @@ export default function SectorsPage() {
       <div>
         <h1 className="text-xl font-bold text-slate-900">Sector Allocation</h1>
         <p className="text-sm text-slate-500 mt-1">
-          Portfolio exposure broken down by sector. Click a sector to highlight it.
+          Shares of available priced value, grouped by sector. Holdings without usable prices are excluded.
         </p>
       </div>
 
+      {summary?.allocation_available === false && <p role="status" className="text-sm text-amber-900">Allocation is unavailable until usable non-zero prices are present.</p>}
       {/* Donut chart */}
       <SectorAllocationChart
         sectors={sectors}
@@ -43,15 +45,15 @@ export default function SectorsPage() {
           <TooltipHelp metric="sector_concentration" />
           {selectedSector && (
             <button
-              onClick={() => setSelectedSector(null)}
+              onClick={clearFilters}
               className="ml-auto text-xs text-indigo-600 hover:text-indigo-800 font-medium"
             >
               Clear filter ✕
             </button>
           )}
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+        <div role="region" aria-label="Scrollable allocation" tabIndex={0} className="overflow-x-auto">
+          <table aria-label="Allocation of available priced value" className="w-full text-sm">
             <thead>
               <tr className="bg-slate-50 border-b border-slate-100">
                 {['Sector', 'Holdings', 'Value (₹)', 'Weight %', 'Bar'].map((h) => (
@@ -69,7 +71,6 @@ export default function SectorsPage() {
                   return (
                     <tr
                       key={s.sector}
-                      onClick={() => handleSectorClick(s.sector)}
                       className={cn(
                         'cursor-pointer transition-colors',
                         isSelected ? 'bg-indigo-50' : 'hover:bg-slate-50',
@@ -86,16 +87,16 @@ export default function SectorsPage() {
                             'text-xs font-medium',
                             isSelected ? 'text-indigo-800 font-semibold' : 'text-slate-800',
                           )}>
-                            {s.sector}
+                            <button type="button" aria-pressed={isSelected} onClick={() => handleSectorClick(s.sector)}>{s.sector}</button>
                           </span>
                         </div>
                       </td>
                       <td className="px-4 py-3 text-xs text-slate-500">{s.num_holdings}</td>
                       <td className="px-4 py-3 text-xs text-slate-700 font-medium tabular-nums">
-                        {formatCurrency(s.value)}
+                        {formatPositionMoney(s.value_exact, s.value)}
                       </td>
                       <td className="px-4 py-3 text-xs font-bold text-slate-800 tabular-nums">
-                        {s.weight_pct.toFixed(1)}%
+                        {s.weight_pct.toFixed(4)}%
                       </td>
                       <td className="px-4 py-3 w-48">
                         <div className="h-2 w-full rounded-full bg-slate-100">

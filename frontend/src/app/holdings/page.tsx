@@ -6,26 +6,25 @@ import { formatPositionMoney, formatPositionPercent } from '@/lib/valuation'
 import { usePortfolio }         from '@/hooks/usePortfolio'
 import { PageLoader }           from '@/components/common/LoadingSpinner'
 import { TooltipHelp }          from '@/components/common/TooltipHelp'
-import { QuickActionBar }       from '@/components/ui/QuickActionBar'
-import { InlineHelperText }     from '@/components/ui/InlineHelperText'
 import { SECTOR_COLORS, DEFAULT_SECTOR_COLOR } from '@/constants'
 import { cn }                   from '@/lib/utils'
-import { Users, GitFork }       from 'lucide-react'
-import type { Holding }         from '@/types'
 
 export default function HoldingsPage() {
-  const { holdings, summary, loading, error } = usePortfolio()
+  const { holdings, summary, meta, loading, error, refetch } = usePortfolio()
 
   if (loading) return <PageLoader />
-  if (error) return <p className="text-red-500 text-sm">{error}</p>
+  if (error) return <section role="alert" className="space-y-3 text-sm text-red-800"><p>{error}</p><button type="button" onClick={refetch} className="underline">Retry holdings</button></section>
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6">
+      <header><h1 className="text-xl font-bold text-slate-900">Holdings</h1><p className="mt-1 text-sm text-slate-600">{meta?.portfolio_name} · Revision {meta?.revision_id ?? "—"}</p></header>
+      {summary?.valuation_complete === false && <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Partial price coverage: {summary.priced_holdings ?? 0} of {summary.num_holdings} holdings have usable prices. Available value covers only that subset; whole-portfolio P&amp;L is unavailable.</p>}
+      {holdings.length === 0 && <p className="text-sm text-slate-600">No saved holdings. Upload a portfolio to begin.</p>}
       {/* Summary strip */}
       {summary && (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
           {[
-            { label: 'Total Value', value: formatPositionMoney(summary.total_value_exact, summary.total_value) },
+            { label: summary.valuation_complete === false ? 'Available value' : 'Total Value', value: formatPositionMoney(summary.total_value_exact, summary.total_value) },
             { label: 'Total Cost',  value: formatPositionMoney(summary.total_cost_exact, summary.total_cost) },
             { label: 'Total P&L',   value: formatPositionMoney(summary.total_pnl_exact, summary.total_pnl), colored: true, positive: summary.total_pnl != null && summary.total_pnl >= 0 },
             { label: 'P&L %',       value: formatPositionPercent(summary.total_pnl_pct_exact, summary.total_pnl_pct), colored: true, positive: summary.total_pnl_pct != null && summary.total_pnl_pct >= 0 },
@@ -40,36 +39,15 @@ export default function HoldingsPage() {
         </div>
       )}
 
-      {/* Workflow CTAs */}
-      <QuickActionBar
-        actions={[
-          {
-            icon: Users,
-            label: 'Compare Peers',
-            description: 'Select a holding to benchmark',
-            href: '/peers',
-            color: 'emerald',
-          },
-          {
-            icon: GitFork,
-            label: 'Simulate Rebalancing',
-            description: 'Try weight changes in sandbox',
-            href: '/simulate',
-            color: 'violet',
-          },
-        ]}
-      />
-
       {/* Holdings table */}
       <div className="card overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
           <h3 className="text-sm font-semibold text-slate-800">
             All Holdings · {holdings.length} stocks
           </h3>
-          <InlineHelperText text="Click Peer Compare to benchmark any stock" />
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+        <div role="region" aria-label="Scrollable saved holdings" tabIndex={0} className="overflow-x-auto">
+          <table aria-label="Saved holdings" className="w-full text-sm">
             <thead>
               <tr className="bg-slate-50 border-b border-slate-100">
                 {[
@@ -100,8 +78,8 @@ export default function HoldingsPage() {
                   <td className="px-4 py-3 text-xs text-slate-700 max-w-[160px] truncate">{h.name}</td>
                   <td className="px-4 py-3">
                     <span
-                      className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium text-white"
-                      style={{ backgroundColor: SECTOR_COLORS[h.sector ?? ''] ?? DEFAULT_SECTOR_COLOR }}
+                      className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium bg-slate-100 text-slate-800"
+                      style={{ borderLeft: '3px solid ' + (SECTOR_COLORS[h.sector ?? ''] ?? DEFAULT_SECTOR_COLOR) }}
                     >
                       {h.sector ?? 'Unknown'}
                     </span>

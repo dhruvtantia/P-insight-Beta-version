@@ -35,6 +35,9 @@ import functools
 from hashlib import sha256
 import logging
 import os
+import re
+import time
+from uuid import uuid4
 from json import JSONDecodeError
 from typing import Optional
 
@@ -190,10 +193,36 @@ def _decode_local_identity(token: str) -> dict:
         or os.environ.get("PINSIGHT_SYNTHETIC_ONLY") != "true"
     ):
         raise AuthError("Local identity is unavailable")
-    identity = _LOCAL_IDENTITIES.get(token)
+    parts = token.split('.')
+    if len(parts) != 1:
+        if (len(parts) != 3 or not re.fullmatch(r'[0-9]{10}', parts[1])
+                or not re.fullmatch(r'[a-f0-9]{32}', parts[2])):
+            raise AuthError("Invalid local identity")
+        now = int(time.time())
+        if not now < int(parts[1]) <= now + 3600:
+            raise AuthError("Local session expired")
+    identity = _LOCAL_IDENTITIES.get(parts[0])
     if identity is None:
         raise AuthError("Invalid local identity")
     return {"sub": identity[0], "email": identity[1]}
+
+
+def create_local_browser_session(account: str) -> dict:
+    """Non-secret synthetic adapter only; never a production credential issuer.
+
+    Nonces distinguish local browser logins so rejecting one session does not
+    permanently reject the native fixture or every future login for that user.
+    These tokens intentionally have no real-user authentication strength.
+    """
+    if (settings.APP_ENV not in {'development', 'test'}
+            or not settings.AUTH_ENABLED or not settings.LOCAL_IDENTITY_ENABLED
+            or os.environ.get('PINSIGHT_SYNTHETIC_ONLY') != 'true'):
+        raise HTTPException(status_code=404, detail='Not found')
+    key = {'first': 'local-fixture-1', 'second': 'local-fixture-2'}[account]
+    expires_at = int(time.time()) + 3600
+    subject, email = _LOCAL_IDENTITIES[key]
+    return {'access_token': f'{key}.{expires_at}.{uuid4().hex}', 'expires_at': expires_at,
+            'user_id': subject, 'email': email}
 
 
 def get_current_user(

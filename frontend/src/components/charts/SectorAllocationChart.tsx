@@ -140,7 +140,7 @@ export function SectorAllocationChart({
       {loading ? (
         <ChartSkeleton />
       ) : sectors.length === 0 ? (
-        <div className="flex flex-1 items-center justify-center py-12 text-sm text-slate-400">
+        <div className="flex flex-1 items-center justify-center py-12 text-sm text-slate-600">
           No sector data available
         </div>
       ) : (
@@ -194,7 +194,7 @@ export function SectorAllocationChart({
 
             {/* Centre label: total portfolio value */}
             <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-              <span className="text-[9px] font-medium text-slate-400 uppercase tracking-widest leading-none">
+              <span className="text-[9px] font-medium text-slate-600 uppercase tracking-widest leading-none">
                 {partial ? 'Available' : 'Total'}
               </span>
               <span className="text-[11px] font-bold text-slate-800 mt-1 leading-none tabular-nums">

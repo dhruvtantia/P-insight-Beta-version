@@ -1,6 +1,6 @@
 # W8: core browser contract and implementation record
 
-Started: 2026-12-11. Status: IN_PROGRESS. Owner: M10 / Codex.
+Started: 2026-12-11. Status: IMPLEMENTED; exact-head regression/review gate applies. Owner: M10 / Codex.
 Issue: [M10 #43](https://github.com/dhruvtantia/P-insight-Beta-version/issues/43).
 Session followup: [#51](https://github.com/dhruvtantia/P-insight-Beta-version/issues/51).
 
@@ -78,4 +78,69 @@ customer data, purchases and deployment retain their existing scope.
 
 ## Results
 
-Implementation and final evidence will be recorded here as each step passes.
+- Session loop: seven new backend cases failed before the adapter existed;
+  210 focused identity/account cases then passed. Real Chrome verified anonymous
+  redirect, login, reload, backend token rejection on logout and a fresh login
+  for the same user. Transport tests cover delayed JSON/multipart replies,
+  stale 401s, provider sign-out and independent backend/provider failures.
+- Selection loop: a real browser reproduced W8FIRST remaining absent after
+  switching from W8SECOND. The shared provider and scoped bundle now pass that
+  regression. Accepted portfolio/revision selection comes from one server list;
+  outstanding prior requests cannot publish into a newer selection.
+- Progress loop: refresh originally omitted revision/job IDs from its response.
+  The failing receipt test and 65 adjacent import/session cases now pass with
+  additive acknowledgement fields. Upload/refresh share one wizard; bounded
+  owner-scoped retry metadata survives reload without storing source bytes.
+  Five terminal states stop polling; retry retains its uncertain command key.
+- Shell loop: the 390px browser now reports document/main widths of 390px.
+  Contrast failures in hints, gain/loss and sector badges were repaired. The
+  mobile preview additionally exposed a keyboard-inaccessible scroll region;
+  core table containers now have labels and keyboard focus.
+- The real PostgreSQL/API/worker browser suite passed all 18 desktop/mobile
+  cases, with no retries. It caught and repaired a late progress read that could
+  override a user's navigation. It also covers returning from an earlier saved
+  import to a newer unconfirmed command, then recovering its exact receipt.
+- All 155 frontend checks, strict lint (zero warnings), production build/types,
+  generated API contract comparison, dependency advisory gate (zero advisories)
+  and 31 root tooling checks passed. The production browser smoke rejected three
+  anonymous private routes, exposed no synthetic controls and made no private or
+  provider requests; no runtime exception occurred. Mobile upload/holdings
+  screenshots were inspected and WCAG A/AA automated checks passed.
+- Final acceptance is repeated on clean committed source. The linked M10 issue
+  and draft PR record its exact head, full W0–W8 regression and CI artifacts.
+  Reports carry the tested tree, source cleanliness, executed counts, screenshot
+  digests and disposable process/database cleanup. Browser services use a source
+  copy so Next's generated declarations cannot alter the reviewed checkout.
+
+## Reproduce
+
+Use the repository's pinned Python environment, Node `.node-version` and pnpm
+version; install locked backend development dependencies and run
+`pnpm install --frozen-lockfile` from `frontend`. Docker must be available.
+
+```sh
+# From the repository root, using the activated backend Python environment:
+python scripts/local_runtime.py up
+python scripts/check_workable_core.py --stage w8
+
+# Browser-only acceptance (its database and runtime are disposable):
+python scripts/check_w8_browser.py
+
+# From frontend:
+pnpm run test:w8-state
+pnpm run check:api-types
+```
+
+The browser runner installs no packages. Run `pnpm exec playwright install
+--with-deps chromium` first, or use an already installed Chrome with
+`PINSIGHT_BROWSER_CHANNEL=chrome`. The runner requires all 18 cases, no uncaught
+browser exceptions and no outbound non-local requests. `CI=true` requires clean
+tracked source; `PINSIGHT_EXPECTED_COMMIT` binds the full 40-character source SHA.
+Raw fault logs stay ignored locally; CI retains only allowlisted sanitized JSON
+and four synthetic PNGs. `python scripts/local_runtime.py stop` retains W1 data.
+
+For interactive synthetic use, point `NEXT_PUBLIC_API_URL` at W1's
+`http://127.0.0.1:58000`, set `NEXT_PUBLIC_LOCAL_IDENTITY_ENABLED=true` and run
+`pnpm dev`. Both backend and frontend guards are required. Login tokens last one
+hour; source bytes and holdings are never stored by the progress/session adapter.
+Customer-provider activation and W9 remain separate gates.

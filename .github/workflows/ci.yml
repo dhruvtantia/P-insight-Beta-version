@@ -12,7 +12,7 @@ jobs:
   backend:
     name: Backend (ruff + pytest + alembic)
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: backend
@@ -144,6 +144,28 @@ jobs:
           PINSIGHT_EXPECTED_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
         run: python scripts/check_w0_w7_audit.py
 
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5, node24
+        with:
+          package_json_file: frontend/package.json
+          run_install: false
+
+      - name: Install locked W8 browser tools
+        working-directory: frontend
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium
+
+      - name: W8 real browser acceptance (disposable PostgreSQL)
+        working-directory: .
+        env:
+          PINSIGHT_EXPECTED_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python scripts/check_w8_browser.py
+
       - name: Stop W1 runtime
         if: always()
         working-directory: .
@@ -209,6 +231,30 @@ jobs:
           path: .local-reports/w0-w7-audit.json
           include-hidden-files: true
           if-no-files-found: warn
+          retention-days: 14
+
+      - name: Retain sanitized W8 browser report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: w8-browser-report-${{ github.run_attempt }}
+          path: .local-reports/w8.json
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Retain synthetic W8 screenshots
+        if: success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: w8-synthetic-screenshots-${{ github.run_attempt }}
+          path: |
+            .local-reports/w8-screenshots/desktop-upload.png
+            .local-reports/w8-screenshots/desktop-holdings.png
+            .local-reports/w8-screenshots/mobile-upload.png
+            .local-reports/w8-screenshots/mobile-holdings.png
+          include-hidden-files: true
+          if-no-files-found: error
           retention-days: 14
 
       - name: Retain sanitized Python license inventories
@@ -287,6 +333,9 @@ jobs:
 
       - name: Upload asset-class UI contract
         run: pnpm run test:upload-asset-class
+
+      - name: W8 session and progress state contracts
+        run: pnpm run test:w8-state
 
       - name: Frontend license inventory (not approval)
         run: pnpm run license:inventory "$RUNNER_TEMP/frontend-licenses.json"

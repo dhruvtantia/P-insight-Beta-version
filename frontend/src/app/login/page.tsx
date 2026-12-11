@@ -1,112 +1,54 @@
 'use client'
 
-/**
- * /login — Supabase email/password sign-in
- * -------------------------------------------
- * Placeholder-safe: fully wired to AuthContext, but until a real Supabase
- * project is configured (.env.local), submitting shows a clear
- * "not configured yet" message instead of a confusing network failure.
- */
-
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
-import Link from 'next/link'
-import { LogIn, AlertCircle } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
 
 export default function LoginPage() {
   const router = useRouter()
-  const { signIn, configured } = useAuth()
+  const { user, loading, configured, localEnabled, notice, canRetrySession, retrySession, signIn, signInLocal } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const localUi = process.env.NODE_ENV === 'development' && process.env.NEXT_PUBLIC_LOCAL_IDENTITY_ENABLED === 'true'
+  useEffect(() => { if (!loading && user) router.replace('/dashboard') }, [loading, user, router])
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault()
-    setError(null)
+  const submit = async (action: () => Promise<{ error: string | null }>) => {
+    if (submitting) return
     setSubmitting(true)
-    const { error } = await signIn(email, password)
-    setSubmitting(false)
-    if (error) {
-      setError(error)
-      return
-    }
-    router.push('/dashboard')
+    setError(null)
+    try { const result = await action(); setError(result.error); if (!result.error) router.replace('/dashboard') }
+    finally { setSubmitting(false) }
   }
+  const handleSubmit = (event: FormEvent) => { event.preventDefault(); void submit(() => signIn(email, password)) }
 
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
-      <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
-        <div className="mb-6 flex items-center gap-2">
-          <LogIn className="h-5 w-5 text-slate-700" />
-          <h1 className="text-lg font-semibold text-slate-900">Log in to P-Insight</h1>
-        </div>
-
-        {!configured && (
-          <div className="mb-4 flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>
-              Supabase isn&apos;t connected yet — this form is wired but placeholder-only.
-              Set <code className="font-mono">NEXT_PUBLIC_SUPABASE_URL</code> and{' '}
-              <code className="font-mono">NEXT_PUBLIC_SUPABASE_ANON_KEY</code> in{' '}
-              <code className="font-mono">.env.local</code> to go live.
-            </span>
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label htmlFor="email" className="mb-1 block text-sm font-medium text-slate-700">
-              Email
-            </label>
-            <input
-              id="email"
-              type="email"
-              autoComplete="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none"
-              placeholder="you@example.com"
-            />
-          </div>
-          <div>
-            <label htmlFor="password" className="mb-1 block text-sm font-medium text-slate-700">
-              Password
-            </label>
-            <input
-              id="password"
-              type="password"
-              autoComplete="current-password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none"
-              placeholder="••••••••"
-            />
-          </div>
-
-          {error && (
-            <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
-          )}
-
-          <button
-            type="submit"
-            disabled={submitting}
-            className="w-full rounded-md bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
-          >
+  return <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-8">
+    <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+      <p className="mb-2 text-sm font-semibold text-indigo-700">P-Insight</p>
+      <h1 className="text-xl font-semibold text-slate-900">Log in to your portfolio</h1>
+      {notice && <p role="status" className="mt-4 rounded-md bg-amber-50 p-3 text-sm text-amber-900">{notice}</p>}
+      {canRetrySession && <button type="button" onClick={retrySession} disabled={loading} className="mt-3 text-sm font-semibold text-indigo-700 underline">Retry saved session</button>}
+      {error && <p role="alert" className="mt-4 rounded-md bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+      {loading ? <p role="status" className="mt-4 text-sm text-slate-600">Checking your session…</p>
+        : localUi && localEnabled ? <section aria-label="Local synthetic sign-in" className="mt-5 space-y-3">
+          <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-900">Local synthetic test accounts. Use synthetic files only.</p>
+          {(['first', 'second'] as const).map((account, index) => <button key={account} type="button" disabled={submitting}
+            onClick={() => void submit(() => signInLocal(account))}
+            className="w-full rounded-lg bg-indigo-700 px-4 py-3 text-sm font-semibold text-white hover:bg-indigo-800 disabled:opacity-60">
+            Sign in as synthetic user {index + 1}
+          </button>)}
+        </section> : configured ? <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+          <div><label htmlFor="email" className="mb-1 block text-sm text-slate-700">Email</label>
+            <input id="email" type="email" autoComplete="email" required value={email} onChange={event => setEmail(event.target.value)}
+              className="w-full rounded-md border border-slate-400 px-3 py-2" /></div>
+          <div><label htmlFor="password" className="mb-1 block text-sm text-slate-700">Password</label>
+            <input id="password" type="password" autoComplete="current-password" required value={password} onChange={event => setPassword(event.target.value)}
+              className="w-full rounded-md border border-slate-400 px-3 py-2" /></div>
+          <button type="submit" disabled={submitting} className="w-full rounded-md bg-indigo-700 px-4 py-3 text-sm font-semibold text-white disabled:opacity-60">
             {submitting ? 'Logging in…' : 'Log in'}
           </button>
-        </form>
-
-        <p className="mt-4 text-center text-sm text-slate-500">
-          Don&apos;t have an account?{' '}
-          <Link href="/signup" className="font-medium text-slate-900 underline">
-            Sign up
-          </Link>
-        </p>
-      </div>
+        </form> : <p role="status" className="mt-5 text-sm text-slate-600">Sign-in is unavailable. Contact the person who invited you.</p>}
     </div>
-  )
+  </main>
 }

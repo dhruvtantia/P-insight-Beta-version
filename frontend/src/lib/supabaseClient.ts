@@ -18,23 +18,28 @@
  */
 
 import { createClient, type Session, type SupabaseClient, type User } from '@supabase/supabase-js'
+import { sessionBoundary } from './sessionBoundary'
 
 const RAW_URL = process.env.NEXT_PUBLIC_SUPABASE_URL
 const RAW_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 
 /** True once real Supabase project values are set in .env.local. */
-export const isSupabaseConfigured = Boolean(RAW_URL && RAW_ANON_KEY)
+export const isLocalIdentityEnabled = process.env.NODE_ENV === 'development'
+  && process.env.NEXT_PUBLIC_LOCAL_IDENTITY_ENABLED === 'true'
+export const isSupabaseConfigured = !isLocalIdentityEnabled
+  && process.env.NEXT_PUBLIC_AUTH_PROVIDER_APPROVED === 'true'
+  && Boolean(RAW_URL && RAW_ANON_KEY)
 
 // Syntactically valid placeholders so createClient() never throws at
 // import time, even before a real project exists.
-const SUPABASE_URL = RAW_URL || 'https://placeholder.supabase.co'
-const SUPABASE_ANON_KEY = RAW_ANON_KEY || 'placeholder-anon-key'
+const SUPABASE_URL = isSupabaseConfigured ? RAW_URL! : 'https://placeholder.supabase.co'
+const SUPABASE_ANON_KEY = isSupabaseConfigured ? RAW_ANON_KEY! : 'placeholder-anon-key'
 
 export const supabase: SupabaseClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
   auth: {
-    persistSession: true,
-    autoRefreshToken: true,
-    detectSessionInUrl: true,
+    persistSession: isSupabaseConfigured,
+    autoRefreshToken: isSupabaseConfigured,
+    detectSessionInUrl: isSupabaseConfigured,
   },
 })
 
@@ -45,9 +50,7 @@ export const supabase: SupabaseClient = createClient(SUPABASE_URL, SUPABASE_ANON
  * token as unscoped/legacy when AUTH_ENABLED=False.
  */
 export async function getAccessToken(): Promise<string | null> {
-  if (!isSupabaseConfigured) return null
-  const { data } = await supabase.auth.getSession()
-  return data.session?.access_token ?? null
+  return sessionBoundary.accessToken
 }
 
 export type { Session, User }

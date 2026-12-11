@@ -23,6 +23,7 @@ from app.core.config import settings
 from app.core.errors import install_error_handlers
 from app.core.upload_boundary import UploadBoundaryMiddleware
 from app.api.v1.router import api_router
+from app.api.local_identity import router as local_identity_router
 from app.db.init_db import init_db
 
 
@@ -80,6 +81,7 @@ app.add_middleware(
 # ─── Routes ───────────────────────────────────────────────────────────────────
 
 app.include_router(api_router)
+app.include_router(local_identity_router)
 
 
 # ─── Health / Readiness ───────────────────────────────────────────────────────

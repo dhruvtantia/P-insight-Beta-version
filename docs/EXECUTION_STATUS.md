@@ -4,18 +4,18 @@ Updated: 2026-12-11 (current W-stage checkpoint; historical B/C evidence retaine
 
 ## Current workable-core checkpoint
 
-W0–W3 foundations are merged; W4–W7 and the audit remain separate draft PRs.
-The requested ordered agent code reviews are complete. Three additional
-findings were reproduced and repaired in a separate followup above audit #60:
-worksheet relationship preflight, accepted-symbol continuity and synthetic
-fundamentals opt-out. See the [review record](audits/W0_W7_REVIEW_RECORD.md),
-[stocktake](audits/W0_W7_STOCKTAKE.md) and prior [audit repairs](audits/W0_W7_FINDINGS.md).
-Full local verification passed: 1,817 backend tests, 141 frontend tests,
-82 PostgreSQL checks, 31 root tooling checks and runtime/identity stress sanity.
-Published CI and independent/owner acceptance state are maintained in
-[review plan #59](https://github.com/dhruvtantia/P-insight-Beta-version/issues/59)
-and the linked audit/review drafts. W8 waits for authorized attachment and
-verification of the complete reviewed stack. W7 baseline: `7bfa92ac8e8cf4559a8080f3b1b439d5b382b60f`.
+The owner authorized the ordered merges of W4 #54 → W5 #56 → W6 #57 → W7 #58
+→ audit #60 → followup #61. W0–W7 and all reviewed repairs are now on main
+`8a8e9cd91f9faab524dadae620077e61b2d12be1`, tree
+`f3534e590c4817518964ba2fa072dfd58c0ed1bb`. CI #127 and all downloaded
+source/cleanup reports passed; [attachment record #59](https://github.com/dhruvtantia/P-insight-Beta-version/issues/59)
+contains the exact merge history. The repeated pre-W8 baseline passed 1,817
+backend, 141 frontend, 82 PostgreSQL and 31 tooling checks.
+W8 implementation covers session/transport, shared selection, resumable progress,
+responsive core navigation and real browser acceptance. All 18 browser cases and
+155 frontend checks passed locally; clean-source W0–W8 regression and exact-head
+CI evidence belong to the linked M10 issue/draft PR. See
+[W8_CORE_BROWSER](W8_CORE_BROWSER.md). W9 release rehearsal remains separate.
 The B/C delivery entries below are historical evidence, not the current next-action queue.
 
 ## Current Release Direction
@@ -160,7 +160,7 @@ GitHub Issues own live delivery state. The checkpoint owns the durable navigatio
 
 ## Historical B/C Next-Session Note
 
-The current next action is the W0–W7 staged review in issue #59. The older
+The current work is W8 under its browser contract. The older
 queue below is retained as historical context and does not restart W2/W3.
 
 Read CORE_RELEASE, DATA_RESIDENCY and live delivery issues, then verify GitHub/local main and open drafts. PR #28's token slice and PR #27/C0 are accepted; do not repeat them. Next code is concurrent provisioning/private access, then API/revisions. Prepare an India-only service/data-flow/cost review for C1; do not apply the older Render template or assume a Mumbai database proves residency. B06 license/notices/choices and owner-admin enforcement remain gates for affected use/release. PR #25 needs current-main integration and separate delivery. Exact-backport review expires 2026-12-16 without automatic renewal. Preserve local evidence/installations/locked worktree; do not publish private findings or delete tracked runtime. Revisit B04 revision fencing when B09 lands.

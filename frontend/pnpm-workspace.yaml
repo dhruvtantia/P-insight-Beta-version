@@ -7,6 +7,7 @@ engineStrict: true
 strictDepBuilds: true
 verifyDepsBeforeRun: error
 overrides:
+  playwright-core: 1.65.1
   postcss@<8.5.31: 8.5.31
   sharp@<0.35.5: 0.35.5
   postcss-selector-parser@<7.1.6: 7.1.6

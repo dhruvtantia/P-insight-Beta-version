@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import type { ApiDurableJobStatus } from '@/generated/api-contracts'
-import { uploadApi } from '@/services/api'
+import { uploadApi, ApiError } from '@/services/api'
 
 const terminal = new Set(['succeeded', 'partial', 'failed', 'cancelled', 'superseded'])
 const messages: Record<ApiDurableJobStatus['state'], string> = {
@@ -44,69 +44,102 @@ export function JobProgress({ job, busy = false, onCancel, onRetry }: {
   </section>
 }
 
-export function DurableJobPanel({ portfolioId }: { portfolioId: number }) {
-  const [job, setJob] = useState<ApiDurableJobStatus | null>(null)
+export function isTerminalJob(state: string) { return terminal.has(state) }
+export function pollingDelay(attempt: number) { return Math.min(10_000, 1000 * 2 ** Math.min(4, Math.max(0, attempt))) }
+
+export function DurableJobPanel({ portfolioId, revisionId, jobId, onJobChange }: {
+  portfolioId: number; revisionId?: number | null; jobId?: number | null
+  onJobChange?: (job: ApiDurableJobStatus) => void
+}) {
+  const origin = [portfolioId, revisionId ?? '', jobId ?? ''].join(':')
+  const [override, setOverride] = useState<{ origin: string; jobId: number } | null>(null)
+  const selectedJob = override?.origin === origin ? override.jobId : jobId
+  const selection = origin + ':' + (selectedJob ?? '')
+  const [saved, setSaved] = useState<{ selection: string; job: ApiDurableJobStatus | null } | null>(null)
+  const job = saved?.selection === selection ? saved.job : null
   const [error, setError] = useState<string | null>(null)
-  const [loaded, setLoaded] = useState(false)
-  const acting = useRef(false)
   const [busy, setBusy] = useState(false)
+  const [check, setCheck] = useState(0)
+  const acting = useRef(false)
   const version = useRef<object>({})
+  const invalidate = useCallback(() => { version.current = {} }, [])
   const retryCommand = useRef(new JobRetryCommand())
-  const alive = useRef(true)
-  const refresh = useCallback(async () => {
-    if (acting.current) return
-    const requestVersion = version.current
-    try {
-      const response = await uploadApi.statusV2(portfolioId)
-      if (!alive.current || requestVersion !== version.current) return
-      setJob(response.job ?? null)
-      setLoaded(true)
-      setError(null)
-    } catch {
-      if (alive.current && requestVersion === version.current) setError('Status is unavailable. Your import is saved; check again shortly.')
-    }
-  }, [portfolioId])
+  const onChange = useRef(onJobChange)
+  onChange.current = onJobChange
+
   useEffect(() => {
-    alive.current = true
-    version.current = {}
-    setJob(null)
-    setLoaded(false)
+    const token = {}
+    version.current = token
+    let disposed = false
+    let timer: ReturnType<typeof setTimeout>
+    let attempt = 0
+    let previous = ''
+    setError(null)
     setBusy(false)
     acting.current = false
-    setError(null)
-    let timer: ReturnType<typeof setTimeout>
-    let disposed = false
     const poll = async () => {
-      await refresh()
-      if (!disposed) timer = setTimeout(poll, 2000)
+      if (disposed || token !== version.current) return
+      try {
+        const response = selectedJob ? await uploadApi.job(selectedJob)
+          : (await uploadApi.statusV2(portfolioId)).job ?? null
+        if (disposed || token !== version.current) return
+        if (response && (response.portfolio_id !== portfolioId
+          || (revisionId != null && response.revision_id !== revisionId))) {
+          setError('Saved progress does not match this portfolio revision.')
+          return
+        }
+        setSaved({ selection, job: response })
+        setError(null)
+        if (response) onChange.current?.(response)
+        if (!response || terminal.has(response.state)) return
+        const signature = [response.job_id, response.state, JSON.stringify(response.stage_counts), response.attempts].join(':')
+        attempt = signature === previous ? attempt + 1 : 0
+        previous = signature
+      } catch (failure) {
+        if (disposed || token !== version.current) return
+        setError('Status is unavailable. Your import is saved; check again shortly.')
+        if (failure instanceof ApiError && [401, 404, 409].includes(failure.statusCode ?? 0)) return
+        attempt++
+      }
+      if (!disposed && token === version.current) timer = setTimeout(poll, pollingDelay(attempt))
     }
     void poll()
-    return () => { disposed = true; alive.current = false; version.current = {}; clearTimeout(timer) }
-  }, [refresh])
+    return () => { disposed = true; clearTimeout(timer); invalidate() }
+  }, [portfolioId, revisionId, selectedJob, selection, check, invalidate])
+
   const action = async (kind: 'cancel' | 'retry') => {
     if (!job || acting.current) return
     acting.current = true
-    version.current = {}
-    const requestVersion = version.current
+    const token = {}
+    version.current = token
     setBusy(true)
     try {
       const next = kind === 'cancel' ? await uploadApi.cancelJob(job.job_id)
         : await uploadApi.retryJob(job.job_id, retryCommand.current.forJob(job.job_id))
-      if (alive.current && requestVersion === version.current) {
-        setJob(next)
-        setError(null)
-        retryCommand.current.settled()
-      }
+      if (version.current !== token) return
+      retryCommand.current.settled()
+      onChange.current?.(next)
+      setOverride({ origin, jobId: next.job_id })
+      setSaved({ selection, job: next })
+      setError(null)
     } catch {
-      if (alive.current && requestVersion === version.current) setError('Response unavailable. Check status or repeat the same action safely.')
+      if (version.current === token) setError('Response unavailable. Check status or repeat the same action safely.')
     } finally {
-      if (alive.current && requestVersion === version.current) { acting.current = false; setBusy(false) }
+      if (version.current === token) {
+        acting.current = false
+        setBusy(false)
+        setCheck(value => value + 1)
+      }
     }
   }
+
   return <div className="w-full">
     {job ? <JobProgress job={job} busy={busy} onCancel={() => void action('cancel')} onRetry={() => void action('retry')} />
-      : <p className="text-sm text-slate-500">{loaded ? 'Enrichment has not been started. Your imported holdings are available.' : 'Checking enrichment status…'}</p>}
-    {error && <p role="alert" className="mt-2 text-sm text-amber-700">{error} <button type="button" onClick={() => void refresh()}>Check status</button></p>}
-    {job && terminal.has(job.state) && <p className="mt-1 text-xs text-slate-500">Progress is saved and survives a server restart.</p>}
+      : <p role="status" className="text-sm text-slate-600">{saved?.selection === selection
+        ? 'Enrichment has not been started. Your imported holdings are available.' : 'Checking enrichment status…'}</p>}
+    {error && <p role="alert" className="mt-2 text-sm text-amber-800">{error}
+      {' '}<button type="button" onClick={() => setCheck(value => value + 1)} className="underline">Check status</button>
+    </p>}
+    {job && terminal.has(job.state) && <p className="mt-2 text-xs text-slate-600">Progress is saved. Automatic polling has stopped.</p>}
   </div>
 }

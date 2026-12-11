@@ -12,7 +12,9 @@
 import type { DataMode, PortfolioSummary, Holding, SectorAllocation, PortfolioFullResponse, RiskMetrics, FinancialRatio, FinancialRatiosResponse, PortfolioInsight, NewsResponse, EventsResponse, WatchlistItem, WatchlistItemInput, UploadResponse, PeerComparisonData, NewsEventType, LiveQuotesResponse, LiveProviderStatus, IndicesResponse, QuantFullResponse, OptimizationFullResponse, PortfolioMeta, PortfolioListResponse, SnapshotSummary, SnapshotDetail, PortfolioDelta, BrokerListResponse, BrokerConnection, BrokerConnectResponse, BrokerSyncResponse, AdvisorStatus, AIAdvisorResponse, AdvisorQueryRequest, PortfolioContextPayload, ConversationTurn, PortfolioHistoryResponse, BenchmarkPoint, HoldingsStatusResponse, HistoryBuildStatusResponse, SincePurchaseResponse, MarketOverviewResponse, FeatureId, FeatureRegistryResponse } from '@/types'
 import type { ApiDurableJobStatus, ApiFeatureRegistryResponse, ApiParseResponse, ApiRefreshResponse, ApiV2ConfirmResponse, ApiV2StatusResponse } from '@/generated/api-contracts'
 
-import { getAccessToken } from '@/lib/supabaseClient'
+import { getAccessToken, supabase, isSupabaseConfigured } from '@/lib/supabaseClient'
+import { sessionBoundary, expireSession } from '@/lib/sessionBoundary'
+import type { AuthChangeEvent, Session } from '@supabase/supabase-js'
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000'
 const MARKET_OVERVIEW_CLIENT_CACHE_MS = 5_000
@@ -37,6 +39,8 @@ export type ApiErrorType =
   | 'client_error'          // 4xx (other than 404) — bad request
   | 'parse_error'           // response arrived but wasn't valid JSON
   | 'unknown'               // none of the above
+  | 'session_expired'
+  | 'session_changed'
 
 export class ApiError extends Error {
   constructor(
@@ -52,9 +56,13 @@ export class ApiError extends Error {
   get friendlyMessage(): string {
     switch (this.errorType) {
       case 'network_unreachable':
-        return 'Backend unreachable — make sure the server is running on port 8000.'
+        return 'The service is unavailable. Check your connection and try again.'
       case 'timeout':
-        return 'Request timed out — the backend may be overloaded. Previous data is preserved.'
+        return 'The request timed out. Check your connection and try again.'
+      case 'session_expired':
+        return 'Your session has ended. Sign in again to continue.'
+      case 'session_changed':
+        return 'This request belongs to an earlier session.'
       case 'not_found':
         return `Resource not found (404).`
       case 'server_error':
@@ -107,111 +115,76 @@ function formatApiErrorDetail(detail: unknown, fallback: string): string {
 
 const API_TIMEOUT_MS = 15_000
 
-async function apiFetch<T>(endpoint: string, options?: RequestInit): Promise<T> {
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), API_TIMEOUT_MS)
+export const identityApi = {
+  startLocal: (account: 'first' | 'second') => apiFetch<import('@/generated/api-contracts').ApiLocalSessionResponse>(
+    '/local/session', { method: 'POST', body: JSON.stringify({ account }) }),
+  current: () => apiFetch<import('@/generated/api-contracts').ApiSessionUserResponse>('/api/v1/account/session'),
+  providerSession: () => supabase.auth.getSession(),
+  subscribe: (callback: (event: AuthChangeEvent, session: Session | null) => void) => supabase.auth.onAuthStateChange(callback),
+  signIn: (email: string, password: string) => supabase.auth.signInWithPassword({ email, password }),
+  async revokeSession(token: string, provider: 'local' | 'provider') {
+    const outcomes = await Promise.allSettled([
+      request<void>('/api/v1/account/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + token } }, false, false)
+        .catch(error => { if (!(error instanceof ApiError && error.statusCode === 401)) throw error }),
+      provider === 'provider' && isSupabaseConfigured
+        ? supabase.auth.signOut({ scope: 'local' }).then(({ error }) => { if (error) throw error })
+        : Promise.resolve(),
+    ])
+    if (outcomes.some(result => result.status === 'rejected')) throw new Error('Session revocation could not be confirmed')
+  },
+}
 
+async function request<T>(endpoint: string, options: RequestInit = {}, multipart = false, invalidateOn401 = true): Promise<T> {
+  const scope = sessionBoundary.request()
+  const timer = setTimeout(() => scope.controller.abort(), API_TIMEOUT_MS)
+  const assertCurrent = () => {
+    if (!scope.current()) throw new ApiError('Session changed', 'session_changed')
+  }
   try {
     const authHeaders = await buildAuthHeaders()
-    const response = await fetch(`${BASE_URL}${endpoint}`, {
-      headers: { 'Content-Type': 'application/json', ...authHeaders },
-      ...options,
-      signal: controller.signal,
-    })
-
+    assertCurrent()
+    const headers = new Headers(options.headers)
+    if (!multipart && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
+    for (const [key, value] of Object.entries(authHeaders)) {
+      if (!headers.has(key)) headers.set(key, value)
+    }
+    const response = await fetch(BASE_URL + endpoint, { ...options, headers, signal: scope.controller.signal })
+    assertCurrent()
     if (!response.ok) {
-      const body = await response.json().catch(() => ({ detail: response.statusText }))
-      const detail = formatApiErrorDetail(body?.detail, `HTTP ${response.status}`)
-      const errorType: ApiErrorType =
-        response.status === 404 ? 'not_found'    :
-        response.status >= 500  ? 'server_error' : 'client_error'
-      throw new ApiError(detail, errorType, response.status)
+      const body = await response.json().catch(() => null)
+      assertCurrent()
+      if (response.status === 401 && headers.has('Authorization') && invalidateOn401) {
+        expireSession(scope.version)
+        throw new ApiError('Session ended', 'session_expired', 401)
+      }
+      const detail = formatApiErrorDetail(body?.detail, 'Request could not be completed')
+      throw new ApiError(detail, response.status === 404 ? 'not_found'
+        : response.status >= 500 ? 'server_error' : 'client_error', response.status)
     }
-
-    try {
-      return await response.json()
-    } catch {
-      throw new ApiError('Response was not valid JSON', 'parse_error')
-    }
-  } catch (err) {
-    // Re-throw already-classified errors unchanged
-    if (err instanceof ApiError) throw err
-
-    // AbortController fired — the request exceeded API_TIMEOUT_MS
-    if (err instanceof Error && err.name === 'AbortError') {
-      throw new ApiError(
-        `Request timed out after ${API_TIMEOUT_MS / 1000}s (${endpoint})`,
-        'timeout',
-      )
-    }
-
-    // Network-level failure: backend unreachable, CORS block, DNS failure, etc.
-    // Browser exposes these as TypeError with "Failed to fetch" or similar text.
-    if (err instanceof TypeError) {
-      throw new ApiError(
-        `Backend unreachable (${endpoint}): ${err.message}`,
-        'network_unreachable',
-      )
-    }
-
-    // Anything else (programming error, unexpected throw)
-    throw new ApiError(
-      err instanceof Error ? err.message : 'Unknown error',
-      'unknown',
-    )
+    if (response.status === 204) return undefined as T
+    let result: T
+    try { result = await response.json() }
+    catch { assertCurrent(); throw new ApiError('Response was not valid JSON', 'parse_error') }
+    assertCurrent()
+    return result
+  } catch (error) {
+    if (error instanceof ApiError) throw error
+    assertCurrent()
+    if (error instanceof Error && error.name === 'AbortError') throw new ApiError('Request timed out', 'timeout')
+    if (error instanceof TypeError) throw new ApiError('Service unavailable', 'network_unreachable')
+    throw new ApiError('Request could not be completed', 'unknown')
   } finally {
     clearTimeout(timer)
+    scope.release()
   }
 }
 
-async function formFetch<T>(endpoint: string, formData: FormData): Promise<T> {
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), API_TIMEOUT_MS)
+function apiFetch<T>(endpoint: string, options?: RequestInit): Promise<T> {
+  return request<T>(endpoint, options)
+}
 
-  try {
-    const authHeaders = await buildAuthHeaders()
-    const response = await fetch(`${BASE_URL}${endpoint}`, {
-      method: 'POST',
-      headers: authHeaders,
-      body: formData,
-      signal: controller.signal,
-    })
-
-    if (!response.ok) {
-      const body = await response.json().catch(() => ({ detail: response.statusText }))
-      const detail = formatApiErrorDetail(body?.detail, `HTTP ${response.status}`)
-      const errorType: ApiErrorType =
-        response.status === 404 ? 'not_found'    :
-        response.status >= 500  ? 'server_error' : 'client_error'
-      throw new ApiError(detail, errorType, response.status)
-    }
-
-    try {
-      return await response.json()
-    } catch {
-      throw new ApiError('Response was not valid JSON', 'parse_error')
-    }
-  } catch (err) {
-    if (err instanceof ApiError) throw err
-    if (err instanceof Error && err.name === 'AbortError') {
-      throw new ApiError(
-        `Request timed out after ${API_TIMEOUT_MS / 1000}s (${endpoint})`,
-        'timeout',
-      )
-    }
-    if (err instanceof TypeError) {
-      throw new ApiError(
-        `Backend unreachable (${endpoint}): ${err.message}`,
-        'network_unreachable',
-      )
-    }
-    throw new ApiError(
-      err instanceof Error ? err.message : 'Unknown error',
-      'unknown',
-    )
-  } finally {
-    clearTimeout(timer)
-  }
+function formFetch<T>(endpoint: string, formData: FormData): Promise<T> {
+  return request<T>(endpoint, { method: 'POST', body: formData }, true)
 }
 
 function withMode(endpoint: string, mode: DataMode): string {
@@ -219,10 +192,12 @@ function withMode(endpoint: string, mode: DataMode): string {
 }
 
 let marketOverviewCache: {
+  scope: number
   data: MarketOverviewResponse | null
   fetchedAt: number
   inflight: Promise<MarketOverviewResponse> | null
 } = {
+  scope: sessionBoundary.version,
   data: null,
   fetchedAt: 0,
   inflight: null,
@@ -318,6 +293,8 @@ export const uploadApi = {
 
 export const marketApi = {
   getOverview: async () => {
+    const scope = sessionBoundary.version
+    if (marketOverviewCache.scope !== scope) marketOverviewCache = { scope, data: null, fetchedAt: 0, inflight: null }
     const now = Date.now()
     if (
       marketOverviewCache.data &&
@@ -332,7 +309,9 @@ export const marketApi = {
 
     const request = apiFetch<MarketOverviewResponse>('/api/v1/market/overview')
       .then((data) => {
+        if (scope !== sessionBoundary.version) throw new ApiError('Session changed', 'session_changed')
         marketOverviewCache = {
+          scope,
           data,
           fetchedAt: Date.now(),
           inflight: null,
@@ -340,7 +319,7 @@ export const marketApi = {
         return data
       })
       .catch((error) => {
-        marketOverviewCache.inflight = null
+        if (marketOverviewCache.scope === scope && marketOverviewCache.inflight === request) marketOverviewCache.inflight = null
         throw error
       })
 

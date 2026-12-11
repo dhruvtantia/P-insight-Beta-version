@@ -1,8 +1,10 @@
 # P-Insight: Executable Plan From Current State To A Workable Product
 
-**Status (2026-12-11):** W0–W3 merged foundations; W4–W7 CI-verified drafts;
-ordered agent code reviews and repairs complete. Owner/independent acceptance,
-authorized attachment and post-merge verification remain before W8.
+**Status (2026-12-11):** W0–W7, audit and review repairs are merged into main
+`8a8e9cd91f9faab524dadae620077e61b2d12be1`. Post-merge CI #127, downloaded
+source/cleanup reports and the repeated local regression passed. W8 is now
+implemented under the [browser contract](W8_CORE_BROWSER.md), with the exact-head
+regression and review gate retained; W9 remains deferred.
 The original planning baseline was main `487d60869197fff0490abe0492ed8122dcdb0510`
 on 2026-12-02; it is historical, not the current source anchor.
 
@@ -10,12 +12,12 @@ on 2026-12-02; it is historical, not the current source anchor.
 
 **Baseline update:** PR #31 (`fix: remove build and dependency security blockers`) was merged after its backend and frontend GitHub checks passed. Its merge commit is now the recorded `main` baseline above.
 
-**Current checkpoint:** W0–W3 foundations are merged; W4–W7 implementations are
-CI-verified drafts. The [ordered code-review record](audits/W0_W7_REVIEW_RECORD.md)
-records three additional repaired findings and the completed 1,817-test backend
-gate with 82 native checks. Follow its attachment checklist before W8/W9.
-The [stocktake](audits/W0_W7_STOCKTAKE.md) is the current stage inventory;
-older initial-state assessments below remain historical context.
+**Current checkpoint:** the complete reviewed stack is merged. The
+[ordered code-review record](audits/W0_W7_REVIEW_RECORD.md) records its repaired
+findings; [attachment issue #59](https://github.com/dhruvtantia/P-insight-Beta-version/issues/59)
+records all six merges and final verification. W8's baseline recheck passed
+1,817 backend, 141 frontend, 82 native and 31 tooling tests. Older draft-state
+and initial-state entries below are historical context.
 
 ## 1. The Short Version
 
@@ -407,6 +409,9 @@ Exit criteria:
 - A revision-scoped read cannot see a different user's or different revision's rows.
 
 ### W8 - Make the core browser experience real
+
+Status: IMPLEMENTED; exact-head regression/CI and draft review gate retained.
+[Contract and step evidence](W8_CORE_BROWSER.md).
 
 **Goal:** connect existing UI components to the canonical contracts.
 

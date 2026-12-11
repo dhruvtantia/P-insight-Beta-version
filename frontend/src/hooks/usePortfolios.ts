@@ -1,125 +1,97 @@
-/**
- * usePortfolios Hook
- * ------------------
- * Fetches and manages all portfolios via the /api/v1/portfolios endpoints.
- * Syncs results into the global portfolioStore.
- *
- * Usage:
- *   const { portfolios, activePortfolioId, activate, rename, remove, loading } = usePortfolios()
- */
-
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
-import { portfolioMgmtApi } from '@/services/api'
+import { createContext, createElement, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { portfolioMgmtApi, ApiError } from '@/services/api'
 import { usePortfolioStore } from '@/store/portfolioStore'
+import { useFilterStore } from '@/store/filterStore'
 import type { PortfolioMeta } from '@/types'
 
 export interface UsePortfoliosReturn {
-  portfolios:         PortfolioMeta[]
-  activePortfolioId:  number | null
-  loading:            boolean
-  error:              string | null
-  refetch:            () => Promise<void>
-  activate:           (portfolioId: number) => Promise<void>
-  rename:             (portfolioId: number, name: string) => Promise<void>
-  remove:             (portfolioId: number) => Promise<void>
-  create:             (name: string, description?: string) => Promise<PortfolioMeta>
-  /** Optimistically update a single portfolio in the store (e.g. after refresh). */
-  updatePortfolio:    (updated: PortfolioMeta) => void
+  portfolios: PortfolioMeta[]
+  activePortfolioId: number | null
+  loading: boolean
+  loaded: boolean
+  busy: boolean
+  version: number
+  error: string | null
+  refetch: () => Promise<void>
+  activate: (portfolioId: number) => Promise<void>
+  rename: (portfolioId: number, name: string) => Promise<void>
+  remove: (portfolioId: number) => Promise<void>
+  create: (name: string, description?: string) => Promise<PortfolioMeta>
+  updatePortfolio: (updated: PortfolioMeta) => void
+}
+
+const PortfoliosContext = createContext<UsePortfoliosReturn | null>(null)
+
+export function PortfoliosProvider({ children }: { children: ReactNode }) {
+  const { portfolios, activePortfolioId, loaded } = usePortfolioStore()
+  const [loading, setLoading] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [version, setVersion] = useState(0)
+  const [error, setError] = useState<string | null>(null)
+  const generation = useRef(0)
+  const alive = useRef(true)
+  const acting = useRef(false)
+  const invalidate = useCallback(() => { generation.current++ }, [])
+
+  const refetch = useCallback(async () => {
+    const request = ++generation.current
+    setLoading(true)
+    setError(null)
+    usePortfolioStore.setState({ loaded: false })
+    try {
+      const response = await portfolioMgmtApi.list()
+      if (!alive.current || request !== generation.current) return
+      usePortfolioStore.setState({ portfolios: response.portfolios, activePortfolioId: response.active_id, loaded: true })
+      setVersion(value => value + 1)
+    } catch (failure) {
+      if (!alive.current || request !== generation.current) return
+      setError(failure instanceof ApiError ? failure.friendlyMessage : 'Could not load saved portfolios. Try again.')
+    } finally {
+      if (alive.current && request === generation.current) setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    alive.current = true
+    void refetch()
+    return () => { alive.current = false; invalidate() }
+  }, [refetch, invalidate])
+
+  const command = useCallback(async <T,>(operation: () => Promise<T>): Promise<T> => {
+    if (acting.current) throw new Error('Another portfolio action is in progress.')
+    acting.current = true
+    generation.current++
+    setBusy(true)
+    setLoading(true)
+    usePortfolioStore.setState({ loaded: false })
+    useFilterStore.getState().clearFilters()
+    try {
+      const result = await operation()
+      if (alive.current) await refetch()
+      return result
+    } catch (failure) {
+      // The server may have committed before a reply was lost. Reconcile its selection.
+      if (alive.current) await refetch()
+      throw failure
+    } finally {
+      if (alive.current) { acting.current = false; setBusy(false) }
+    }
+  }, [refetch])
+
+  const activate = useCallback(async (id: number) => { await command(() => portfolioMgmtApi.activate(id)) }, [command])
+  const rename = useCallback(async (id: number, name: string) => { await command(() => portfolioMgmtApi.rename(id, name)) }, [command])
+  const remove = useCallback(async (id: number) => { await command(() => portfolioMgmtApi.delete(id)) }, [command])
+  const create = useCallback((name: string, description?: string) => command(() => portfolioMgmtApi.create(name, description)), [command])
+  const updatePortfolio = useCallback((_updated: PortfolioMeta) => { void refetch() }, [refetch])
+
+  return createElement(PortfoliosContext.Provider, { value: { portfolios, activePortfolioId, loaded, loading, busy,
+    version, error, refetch, activate, rename, remove, create, updatePortfolio } }, children)
 }
 
 export function usePortfolios(): UsePortfoliosReturn {
-  const {
-    portfolios,
-    activePortfolioId,
-    setPortfolios,
-    setActivePortfolioId,
-    setLoaded,
-    upsertPortfolio,
-    removePortfolio,
-  } = usePortfolioStore()
-
-  const [loading, setLoading] = useState(true)
-  const [error,   setError]   = useState<string | null>(null)
-
-  const fetchAll = useCallback(async () => {
-    setLoading(true)
-    setError(null)
-    try {
-      const data = await portfolioMgmtApi.list()
-      setPortfolios(data.portfolios)
-      setActivePortfolioId(data.active_id)
-      setLoaded(true)
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Failed to load portfolios'
-      setError(msg)
-      console.error('[usePortfolios] fetch failed:', err)
-    } finally {
-      setLoading(false)
-    }
-  }, [setPortfolios, setActivePortfolioId, setLoaded])
-
-  // Load on mount (only once — store persists for session lifetime)
-  useEffect(() => {
-    fetchAll()
-  }, [fetchAll])
-
-  const activate = useCallback(async (portfolioId: number) => {
-    try {
-      await portfolioMgmtApi.activate(portfolioId)
-      // Mark all portfolios inactive, then activate the target
-      setPortfolios(
-        portfolios.map((p) => ({ ...p, is_active: p.id === portfolioId }))
-      )
-      setActivePortfolioId(portfolioId)
-    } catch (err) {
-      console.error('[usePortfolios] activate failed:', err)
-      throw err
-    }
-  }, [portfolios, setPortfolios, setActivePortfolioId])
-
-  const rename = useCallback(async (portfolioId: number, name: string) => {
-    try {
-      const updated = await portfolioMgmtApi.rename(portfolioId, name)
-      upsertPortfolio(updated)
-    } catch (err) {
-      console.error('[usePortfolios] rename failed:', err)
-      throw err
-    }
-  }, [upsertPortfolio])
-
-  const remove = useCallback(async (portfolioId: number) => {
-    try {
-      await portfolioMgmtApi.delete(portfolioId)
-      removePortfolio(portfolioId)
-    } catch (err) {
-      console.error('[usePortfolios] delete failed:', err)
-      throw err
-    }
-  }, [removePortfolio])
-
-  const create = useCallback(async (name: string, description?: string): Promise<PortfolioMeta> => {
-    try {
-      const created = await portfolioMgmtApi.create(name, description)
-      upsertPortfolio(created)
-      return created
-    } catch (err) {
-      console.error('[usePortfolios] create failed:', err)
-      throw err
-    }
-  }, [upsertPortfolio])
-
-  return {
-    portfolios,
-    activePortfolioId,
-    loading,
-    error,
-    refetch: fetchAll,
-    activate,
-    rename,
-    remove,
-    create,
-    updatePortfolio: upsertPortfolio,
-  }
+  const context = useContext(PortfoliosContext)
+  if (!context) throw new Error('usePortfolios must be used within PortfoliosProvider')
+  return context
 }

@@ -10,7 +10,7 @@ const compat = new FlatCompat({
 });
 
 const config = [
-  { ignores: ['.next/**', 'next-env.d.ts', 'src/generated/**'] },
+  { ignores: ['.next/**', '.next-w8-accept/**', 'next-env.d.ts', 'src/generated/**'] },
   ...compat.extends('next/core-web-vitals'),
   { linterOptions: { reportUnusedDisableDirectives: 'error' } },
 ];
