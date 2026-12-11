@@ -19,6 +19,11 @@ The initial fundamentals contract is a P/E multiple, not an unspecified metric
 bag. Live eligibility and corporate-action normalization are never inferred from
 a syntactically valid uploaded ticker.
 
+Observation and peer identifiers retain the supported import symbol alphabet,
+including ampersands, underscores, hyphens and BSE qualifiers, within the same
+20-character bound. A symbol accepted in preview must also persist and remain
+readable through provider stages; this does not establish market eligibility.
+
 The offline adapter records unavailable capabilities honestly. A guarded local
 fixture supplies fixed labelled observations, including missing, stale, failed,
 unsupported and malformed foreign-currency scenarios. External feeds remain

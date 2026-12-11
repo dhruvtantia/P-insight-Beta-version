@@ -1,5 +1,6 @@
 """W6 normalized-unit, provider-budget and honest partial-valuation contracts."""
 from datetime import datetime, timedelta, timezone
+import json
 import threading
 import time
 
@@ -46,6 +47,49 @@ def sample(**updates):
         metric="close",
         **updates,
     )
+
+
+@pytest.mark.parametrize('ticker', ['SYNTH&CO', 'SYNTH&CO.BO', 'SYNTH_CO', 'SYNTH-CO'])
+@pytest.mark.parametrize('price', ['110', ''])
+def test_previewed_symbol_survives_owned_acceptance_and_core_reads(client, owned, ticker, price):
+    from tests.test_w4_financial_identifier_contract import source_file
+
+    owner, _ = owned
+    app.dependency_overrides[get_current_user_id] = lambda: owner
+    try:
+        content = source_file('csv', ticker=ticker, quantity='2', current_price=price)
+        upload = {'file': ('synthetic-symbol.csv', content)}
+        preview = client.post('/api/v1/upload/parse', files=upload)
+        assert preview.status_code == 200 and preview.json()['rows_invalid'] == 0
+        parsed = preview.json()
+        confirmed = client.post('/api/v1/upload/v2/confirm', files=upload, data={
+            'column_mapping': json.dumps(parsed['detected_mapping']),
+            'source_digest': parsed['source_digest'],
+            'import_command_id': parsed['import_command_id'],
+        })
+        assert confirmed.status_code == 200
+        portfolio = confirmed.json()['portfolio_id']
+        core = client.get(f'/api/v1/portfolio/full?portfolio_id={portfolio}')
+        assert core.status_code == 200 and core.json()['holdings'][0]['ticker'] == ticker
+        assert core.json()['summary']['total_value_exact'] == ('220.00' if price else None)
+        observations = client.get(f'/api/v1/portfolios/{portfolio}/observations')
+        assert observations.status_code == 200
+        assert {o['ticker'] for o in observations.json()['observations']} == {ticker}
+    finally:
+        app.dependency_overrides.pop(get_current_user_id, None)
+
+
+@pytest.mark.parametrize('peer', ['SYNTH&CO', 'SYNTH&CO.BO', 'SYNTH_CO', 'SYNTH-CO'])
+def test_peer_identifiers_use_the_same_supported_symbol_alphabet(peer):
+    payload = sample()
+    payload.update(kind='peers', metric='symbols', unit='ticker_list', value=[peer])
+    assert Observation.model_validate(payload).value == [peer]
+
+
+@pytest.mark.parametrize('ticker', ['SYNTH & CO', 'SYNTH/CO', 'ЅYNTH'])
+def test_observation_identifiers_still_reject_ambiguous_or_non_ascii_symbols(ticker):
+    with pytest.raises(ValueError):
+        unavailable(ticker, 'price')
 
 
 @pytest.mark.parametrize(
@@ -225,6 +269,26 @@ def run_stages(mode):
             q = JobQueue(db)
             result = execute_stage(lease.stage, q.inputs(lease), mode)
             assert q.publish(lease, result)
+
+
+@pytest.mark.parametrize('mode', ['offline', 'synthetic'])
+def test_supported_symbol_characters_survive_all_durable_stages(owned, fixture_mode, mode):
+    owner, _ = owned
+    tickers = ['SYNTH&CO', 'SYNTH&CO.BO', 'SYNTH_CO', 'SYNTH-CO']
+    portfolio, _ = create(owner, [
+        HoldingBase(ticker=ticker, name=ticker, quantity=2, average_cost=100)
+        for ticker in tickers
+    ])
+    run_stages(mode)
+    with SessionLocal() as db:
+        p = db.get(Portfolio, portfolio)
+        observations = current_observations(db, p)
+        assert {o.ticker for o in observations} == set(tickers)
+        assert {o.kind for o in observations} == {
+            'instrument', 'profile', 'price', 'fundamentals', 'peers', 'history',
+        }
+        job = db.scalar(select(DurableJob).where(DurableJob.portfolio_id == portfolio))
+        assert job.state == ('partial' if mode == 'offline' else 'succeeded')
 
 
 @pytest.mark.asyncio

@@ -14,9 +14,9 @@ proof databases, retaining the W1 and backup volumes. W8/W9 remain deferred.
 | Order | Scope / reviewed source | Review state | Evidence and disposition |
 | --- | --- | --- | --- |
 | A | W0–W3 foundations; merged #48/#49/#53/#55 and current audit repairs | Reviewed | Runtime/configuration, identity, owner/source/revision boundaries inspected; 437 focused tests pass. Prior audit repairs remain required dependencies. |
-| B | W4 #54 `efd8e99c7947d7867a51339037c49099f816d4a0` plus audit dependencies | Repair verified locally; native proof pending | R01 repaired; 396 focused import/ownership/archive tests pass. Bounded parsing, receipts, original bytes and transactional wrappers inspected. |
-| C | W5 #56 `ce3bed0ae1e559e100a5405e23ea1f5fb8092a6e` plus audit dependencies | Pending | Job/outbox state machine, lease/heartbeat/attempt budgets, crash and publication fences |
-| D | W6 #57 `c2355bbad168b9c40ae9f10f912e194669169232` plus audit dependencies | Pending | Observation contracts, provider budgets, current-run selection and disabled external feeds |
+| B | W4 #54 `efd8e99c7947d7867a51339037c49099f816d4a0` plus audit dependencies | Reviewed with R01 repaired | 396 focused tests and 19 clean-source PostgreSQL/API checks pass; original bytes, receipts, retry/rollback and all five HTTP wrappers checked. |
+| C | W5 #56 `ce3bed0ae1e559e100a5405e23ea1f5fb8092a6e` plus audit dependencies | Reviewed | Owner → portfolio → job → stage ordering, publication/lease fences, worker/IPC bounds, retry/cancel and history-run selection inspected; all 44 focused tests pass. Full crash matrix remains a final-stack regression requirement. |
+| D | W6 #57 `c2355bbad168b9c40ae9f10f912e194669169232` plus audit dependencies | R02 repaired; native proof pending | Contracts, budgets, trust/current-run selection and disabled feeds inspected; 236 focused provider/import/job/read checks pass. |
 | E | W7 #58 `7bfa92ac8e8cf4559a8080f3b1b439d5b382b60f` and audit #60 | Pending | Decimal ledger, provenance/read pinning, exact and nullable API/UI values, repaired lock ordering |
 | F | Combined stack and followups | Pending | All findings resolved; complete regression, final-source CI/reports and attachment checklist |
 
@@ -43,6 +43,24 @@ out-of-package targets. Supported absolute and relative targets retain exact
 values. Nine focused cases cover ordinary values, precision and malformed roots;
 all 396 adjacent import checks pass. The W4 PostgreSQL proof additionally checks
 both relocated paths across all five HTTP wrappers without database mutations.
+The clean repair commit is `b2637b8`; all 19 native checks passed and its report
+confirms unchanged tracked source and removed disposable database.
+
+### R02 — P1: accepted symbols fail observation persistence (W4/W6/W7)
+
+W4 accepts canonical symbols containing `&`, including their BSE suffix, while
+W6's observation ticker schema rejected that character. A successful preview
+therefore led to a 500 and rolled-back confirmation, with or without a reported
+price. The peer-list schema also disagreed about `&` and `_`. Four HTTP
+acceptance cases and three peer cases failed before the repair.
+
+Observation and peer identifiers now share a bounded 20-character alphabet that
+includes supported ampersand, underscore and hyphen symbols, retaining the prior
+legacy aliases. API/OpenAPI validation is aligned. Seventeen new cases exercise
+preview → confirmation → observations/core reads, peer identity, invalid-symbol
+refusal and all four durable stages in offline/synthetic modes. All 236 focused
+provider/import/job/read regressions pass. The W6 native proof now also imports,
+processes and reads these supported symbols.
 
 ## Verification and GitHub record
 
