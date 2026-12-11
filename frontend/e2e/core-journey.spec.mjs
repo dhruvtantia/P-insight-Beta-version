@@ -68,7 +68,10 @@ async function importFile(page, content = csv, name = 'synthetic.csv') {
 async function owned(page) { return (await (await page.request.get(api + '/api/v1/portfolios/', { headers: await headers(page) })).json()).portfolios; }
 async function waitTerminal(page, id) {
   await expect.poll(async () => {
-    const response = await page.request.get(api + '/api/v1/upload/jobs/' + id, { headers: await headers(page) });
+    // The observer is an idempotent read. Retry one transport reset only;
+    // HTTP errors, wrong ownership and non-terminal results still fail normally.
+    const response = await page.request.get(api + '/api/v1/upload/jobs/' + id,
+      { headers: await headers(page), timeout: 5000, maxRetries: 1 });
     expect(response.status()).toBe(200);
     return (await response.json()).state;
   }, { timeout: 40_000 }).toMatch(/^(succeeded|partial|failed|cancelled|superseded)$/);

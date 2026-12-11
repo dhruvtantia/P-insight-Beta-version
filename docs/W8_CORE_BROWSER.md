@@ -116,6 +116,11 @@ customer data, purchases and deployment retain their existing scope.
   W8 artifact names. Those expectations now cover the additions without relaxing
   immutable actions, frozen installation or artifact allowlists; all 41 adjacent
   build/runtime checks passed before the full regression was repeated.
+- The subsequent clean-source run passed all backend/native checks but its
+  browser status observer hit one `ECONNRESET` (17/18 cases passed); exact-head
+  Linux CI passed all 18. The observer's idempotent GET now permits one bounded
+  transport-reset retry with a five-second request timeout. HTTP failures and
+  terminal/ownership assertions remain strict; whole-test retries remain zero.
 
 ## Reproduce
 
