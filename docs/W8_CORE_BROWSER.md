@@ -111,6 +111,11 @@ customer data, purchases and deployment retain their existing scope.
   Reports carry the tested tree, source cleanliness, executed counts, screenshot
   digests and disposable process/database cleanup. Browser services use a source
   copy so Next's generated declarations cannot alter the reviewed checkout.
+- The first full backend run exposed three exact build-contract expectations
+  that needed the pinned browser override, larger backend CI budget and explicit
+  W8 artifact names. Those expectations now cover the additions without relaxing
+  immutable actions, frozen installation or artifact allowlists; all 41 adjacent
+  build/runtime checks passed before the full regression was repeated.
 
 ## Reproduce
 
