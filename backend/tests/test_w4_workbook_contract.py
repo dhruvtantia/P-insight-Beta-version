@@ -216,3 +216,16 @@ def test_relationship_located_worksheet_requires_a_worksheet_root(monkeypatch):
             'synthetic.xlsx', relocated_worksheet('xl/custom/positions.xml', invalid_root=True),
         )
     assert error.value.status_code == 422
+
+
+@pytest.mark.parametrize('part', ['xl/custom/positions.rels', 'xl/custom/positions.RELS'])
+def test_worksheet_cannot_alias_a_reserved_relationship_part(part, monkeypatch):
+    from app.services import upload_file_utils
+
+    def must_not_parse(*args, **kwargs):
+        pytest.fail('A worksheet using a reserved relationship part reached the workbook reader')
+
+    monkeypatch.setattr(upload_file_utils, 'load_workbook', must_not_parse)
+    with pytest.raises(UploadServiceError) as error:
+        load_dataframe_from_upload('synthetic.xlsx', relocated_worksheet(part))
+    assert error.value.status_code == 422

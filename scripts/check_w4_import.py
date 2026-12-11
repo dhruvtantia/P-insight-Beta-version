@@ -317,6 +317,11 @@ def main():
                     result = request(path, content=bad, filename='relocated.xlsx',
                                      fields=fields(bad, 'synthetic-relocated-worksheet', mapping))
                     assert result.status_code == 422 and state() == before
+        reserved = relocated_worksheet('xl/custom/positions.RELS')
+        for path in reject_paths:
+            result = request(path, content=reserved, filename='relocated.xlsx',
+                             fields=fields(reserved, 'synthetic-reserved-worksheet', mapping))
+            assert result.status_code == 422 and state() == before
         checked('relationship-located worksheets retain exact values and reject lossy or malformed data across all wrappers')
 
         original_accept = RevisionService.accept

@@ -77,7 +77,7 @@ class WorkbookXMLInspector:
                 _invalid()
             resolved = normpath(target[1:] if target.startswith('/') else
                                 join(dirname(dirname(self.part_name)), target))
-            if resolved in ('.', '..') or resolved.startswith(('../', '/')) or resolved.endswith('.rels'):
+            if resolved in ('.', '..') or resolved.startswith(('../', '/')) or resolved.lower().endswith('.rels'):
                 _invalid()
             self.budget.worksheet_parts.add(resolved)
         if any(word in attrs.get('ContentType', '').lower() for word in ('macroenabled', 'vbaproject')):
