@@ -130,6 +130,12 @@ customer data, purchases and deployment retain their existing scope.
   Retry keys now persist in a bounded owner/portfolio/revision scope; an explicit
   recovery control replays the same command. Logout clears the metadata, storage
   failures are labelled and an older acknowledgement cannot clear a newer key.
+- Local native acceptance also exposed an early database-startup failure. A
+  controlled probe proved that the image's temporary Unix-socket server could
+  report ready before its TCP interface existed. All W4–W8/audit waiters now use
+  one TCP readiness helper and W1's container healthcheck uses TCP as well.
+  W4 retains a delayed-bootstrap protocol regression; all 20 focused W4 checks
+  passed. The final native total is 83 (20/24/16/15/8), including that new check.
 
 ## Reproduce
 

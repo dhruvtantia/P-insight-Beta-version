@@ -15,7 +15,7 @@ import time
 from uuid import uuid4
 from unittest.mock import patch
 
-from check_w4_import import run, free_port, checkout_identity, ROOT, BACKEND
+from check_w4_import import run, free_port, checkout_identity, ROOT, BACKEND, postgres_tcp_ready
 
 
 def main():
@@ -67,7 +67,7 @@ def main():
         run(['docker', 'run', '--rm', '-d', '--name', name, '-e', 'POSTGRES_PASSWORD=synthetic-only',
              '-e', 'POSTGRES_DB=pinsight_w5', '-p', '127.0.0.1::5432', 'postgres:16'])
         created = True
-        until(lambda: run(['docker', 'exec', name, 'pg_isready', '-U', 'postgres'], check=False).returncode == 0)
+        until(lambda: postgres_tcp_ready(name))
         port = run(['docker', 'port', name, '5432']).stdout.strip().rsplit(':', 1)[1]
         env['DATABASE_URL'] = f'postgresql+psycopg2://postgres:synthetic-only@127.0.0.1:{port}/pinsight_w5'
         run([sys.executable, '-m', 'alembic', 'upgrade', 'c8e4f2a19073'], env=env)

@@ -28,7 +28,7 @@ services:
     volumes:
       - data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U p_insight -d p_insight"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U p_insight -d p_insight"]
       interval: 2s
       timeout: 3s
       retries: 30

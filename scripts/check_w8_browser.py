@@ -14,7 +14,7 @@ import time
 from urllib.request import urlopen
 from uuid import uuid4
 
-from check_w4_import import ROOT, BACKEND, run, free_port, checkout_identity
+from check_w4_import import ROOT, BACKEND, run, free_port, checkout_identity, postgres_tcp_ready
 
 
 def main():
@@ -64,7 +64,7 @@ def main():
         run(['docker', 'run', '--rm', '-d', '--name', name, '-e', 'POSTGRES_PASSWORD=synthetic-only',
              '-e', 'POSTGRES_DB=pinsight_w8', '-p', '127.0.0.1::5432', 'postgres:16'])
         created = True
-        until(lambda: run(['docker', 'exec', name, 'pg_isready', '-U', 'postgres'], check=False).returncode == 0)
+        until(lambda: postgres_tcp_ready(name))
         db_port = run(['docker', 'port', name, '5432']).stdout.strip().rsplit(':', 1)[1]
         api_port, frontend_port = free_port(), free_port()
         while frontend_port == api_port:
