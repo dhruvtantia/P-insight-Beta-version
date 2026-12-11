@@ -7,8 +7,10 @@ import { DataClassificationBadge } from '@/components/portfolio/DataClassificati
 import { PortfolioRefreshPanel } from '@/components/portfolio/PortfolioRefreshPanel'
 import { DurableJobPanel } from '@/components/upload/DurableJobPanel'
 import type { PortfolioMeta } from '@/types'
+import { useAuth } from '@/context/AuthContext'
 
 export default function PortfoliosPage() {
+  const { user } = useAuth()
   const { portfolios, activePortfolioId, loading, busy, error, refetch, activate, rename, remove, create, updatePortfolio } = usePortfolios()
   const [newName, setNewName] = useState('')
   const [editing, setEditing] = useState<number | null>(null)
@@ -82,7 +84,7 @@ export default function PortfoliosPage() {
           className="rounded-md border border-red-300 px-3 py-2 text-red-800 disabled:opacity-50">Delete</button>
       </div>
       {viewingJob === portfolio.id && <section aria-label="Saved import progress" className="space-y-3">
-        <DurableJobPanel portfolioId={portfolio.id} revisionId={portfolio.active_revision_id} />
+        <DurableJobPanel ownerId={user?.id ?? ''} portfolioId={portfolio.id} revisionId={portfolio.active_revision_id} />
         <Link href={'/upload?portfolio_id=' + portfolio.id + '&revision_id=' + portfolio.active_revision_id} className="text-sm text-indigo-700 underline">Open saved progress</Link>
       </section>}
       {refreshing === portfolio.id && <PortfolioRefreshPanel portfolio={portfolio} onCancel={() => setRefreshing(null)}

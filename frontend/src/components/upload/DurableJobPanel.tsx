@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ApiDurableJobStatus } from '@/generated/api-contracts'
 import { uploadApi, ApiError } from '@/services/api'
 
@@ -19,11 +19,39 @@ const messages: Record<ApiDurableJobStatus['state'], string> = {
 // Preserve the command across uncertain responses; a fresh run gets a fresh key.
 export class JobRetryCommand {
   private command: { jobId: number; key: string } | null = null
+  private persistenceFailed = false
+  constructor(private storageKey?: string) { this.command = this.restore() }
+  private restore(): { jobId: number; key: string } | null {
+    if (!this.storageKey) return null
+    let raw: string | null
+    try { raw = sessionStorage.getItem(this.storageKey) }
+    catch { this.persistenceFailed = true; return null }
+    if (!raw || raw.length > 256) return null
+    try {
+      const value = JSON.parse(raw)
+      if (!Number.isSafeInteger(value?.jobId) || value.jobId <= 0 || typeof value.key !== 'string'
+        || !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(value.key)) return null
+      return { jobId: value.jobId, key: value.key }
+    } catch { return null }
+  }
+  get storageWarning() { return Boolean(this.storageKey && this.persistenceFailed) }
+  pendingFor(jobId: number) { return this.command?.jobId === jobId }
   forJob(jobId: number): string {
+    const saved = this.restore()
+    if (saved?.jobId === jobId) this.command = saved
     if (this.command?.jobId !== jobId) this.command = { jobId, key: crypto.randomUUID() }
+    if (this.storageKey) {
+      try { sessionStorage.setItem(this.storageKey, JSON.stringify(this.command)); this.persistenceFailed = false }
+      catch { this.persistenceFailed = true }
+    }
     return this.command.key
   }
-  settled() { this.command = null }
+  settled() {
+    if (this.storageKey && this.restore()?.key === this.command?.key) {
+      try { sessionStorage.removeItem(this.storageKey) } catch { this.persistenceFailed = true }
+    }
+    this.command = null
+  }
 }
 
 export function JobProgress({ job, busy = false, onCancel, onRetry }: {
@@ -47,8 +75,8 @@ export function JobProgress({ job, busy = false, onCancel, onRetry }: {
 export function isTerminalJob(state: string) { return terminal.has(state) }
 export function pollingDelay(attempt: number) { return Math.min(10_000, 1000 * 2 ** Math.min(4, Math.max(0, attempt))) }
 
-export function DurableJobPanel({ portfolioId, revisionId, jobId, onJobChange }: {
-  portfolioId: number; revisionId?: number | null; jobId?: number | null
+export function DurableJobPanel({ ownerId, portfolioId, revisionId, jobId, onJobChange }: {
+  ownerId: string; portfolioId: number; revisionId?: number | null; jobId?: number | null
   onJobChange?: (job: ApiDurableJobStatus) => void
 }) {
   const origin = [portfolioId, revisionId ?? '', jobId ?? ''].join(':')
@@ -63,7 +91,8 @@ export function DurableJobPanel({ portfolioId, revisionId, jobId, onJobChange }:
   const acting = useRef(false)
   const version = useRef<object>({})
   const invalidate = useCallback(() => { version.current = {} }, [])
-  const retryCommand = useRef(new JobRetryCommand())
+  const retryCommand = useMemo(() => new JobRetryCommand('p-insight-job-retry:'
+    + ownerId + ':' + portfolioId + ':' + (revisionId ?? 'current')), [ownerId, portfolioId, revisionId])
   const onChange = useRef(onJobChange)
   onChange.current = onJobChange
 
@@ -115,9 +144,9 @@ export function DurableJobPanel({ portfolioId, revisionId, jobId, onJobChange }:
     setBusy(true)
     try {
       const next = kind === 'cancel' ? await uploadApi.cancelJob(job.job_id)
-        : await uploadApi.retryJob(job.job_id, retryCommand.current.forJob(job.job_id))
+        : await uploadApi.retryJob(job.job_id, retryCommand.forJob(job.job_id))
       if (version.current !== token) return
-      retryCommand.current.settled()
+      retryCommand.settled()
       onChange.current?.(next)
       setOverride({ origin, jobId: next.job_id })
       setSaved({ selection, job: next })
@@ -137,6 +166,14 @@ export function DurableJobPanel({ portfolioId, revisionId, jobId, onJobChange }:
     {job ? <JobProgress job={job} busy={busy} onCancel={() => void action('cancel')} onRetry={() => void action('retry')} />
       : <p role="status" className="text-sm text-slate-600">{saved?.selection === selection
         ? 'Enrichment has not been started. Your imported holdings are available.' : 'Checking enrichment status…'}</p>}
+    {job && retryCommand.pendingFor(job.job_id) && <div role="status" className="mt-3 space-y-2 rounded-md bg-amber-50 p-3 text-sm text-amber-900">
+      <p>The retry result is unconfirmed. Recover the same command without creating another run.</p>
+      {retryCommand.storageWarning && <p>Keep this page open until confirmed; this browser cannot save retry details.</p>}
+      <div className="flex flex-wrap gap-4">
+        <button type="button" disabled={busy} onClick={() => void action('retry')} className="font-semibold text-indigo-700 underline disabled:opacity-50">Recover retry result</button>
+        <a href={'/upload?portfolio_id=' + portfolioId} className="text-indigo-700 underline">Open latest progress</a>
+      </div>
+    </div>}
     {error && <p role="alert" className="mt-2 text-sm text-amber-800">{error}
       {' '}<button type="button" onClick={() => setCheck(value => value + 1)} className="underline">Check status</button>
     </p>}

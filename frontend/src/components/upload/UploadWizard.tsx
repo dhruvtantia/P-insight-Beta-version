@@ -285,7 +285,7 @@ function WizardBody({ refreshPortfolio, onSaved, onCancel }: UploadWizardProps) 
       {step === 'saved' && progress && <>
         <p role="status" className="text-sm text-emerald-800">Your accepted import is saved. Portfolio {progress.portfolioId} · Revision {progress.revisionId}.</p>
         {currentRevision !== null && currentRevision !== progress.revisionId && <p className="text-sm text-amber-900">A newer revision is active. This page shows the saved job for the earlier revision.</p>}
-        <DurableJobPanel key={[progress.portfolioId,progress.revisionId].join(':')} portfolioId={progress.portfolioId}
+        <DurableJobPanel key={[progress.portfolioId,progress.revisionId].join(':')} ownerId={owner} portfolioId={progress.portfolioId}
           revisionId={progress.revisionId} jobId={progress.jobId} onJobChange={jobChanged} />
         <div className="flex flex-wrap gap-3">
           <button type="button" disabled={loading} onClick={() => void openPortfolio('/dashboard')} className="rounded-md bg-indigo-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Go to Dashboard</button>

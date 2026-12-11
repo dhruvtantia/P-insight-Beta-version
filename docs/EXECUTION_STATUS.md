@@ -13,7 +13,7 @@ contains the exact merge history. The repeated pre-W8 baseline passed 1,817
 backend, 141 frontend, 82 PostgreSQL and 31 tooling checks.
 W8 implementation covers session/transport, shared selection, resumable progress,
 responsive core navigation and real browser acceptance. All 18 browser cases and
-155 frontend checks passed locally; clean-source W0–W8 regression and exact-head
+157 frontend checks passed locally; clean-source W0–W8 regression and exact-head
 CI evidence belong to the linked M10 issue/draft PR. See
 [W8_CORE_BROWSER](W8_CORE_BROWSER.md). W9 release rehearsal remains separate.
 The B/C delivery entries below are historical evidence, not the current next-action queue.

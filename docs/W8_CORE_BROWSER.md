@@ -43,6 +43,9 @@ data only within the same owner, mode, portfolio and revision scope.
 
 Progress stores only bounded owner-scoped command/identifier metadata, never
 source file bytes or holdings. Reload resolves the owned server job and revision.
+An uncertain enrichment retry also retains its owner/portfolio/revision-scoped
+command before sending it. Its recovery control remains available after reload
+even when the original job is no longer current; replay recovers the accepted run.
 Polling backs off, survives temporary errors and stops on every terminal state;
 no elapsed timer turns processing into success. Retry/cancel use durable server
 commands and retain uncertain retry identity. Deferred direct routes and sidebar
@@ -100,7 +103,7 @@ customer data, purchases and deployment retain their existing scope.
   cases, with no retries. It caught and repaired a late progress read that could
   override a user's navigation. It also covers returning from an earlier saved
   import to a newer unconfirmed command, then recovering its exact receipt.
-- All 155 frontend checks, strict lint (zero warnings), production build/types,
+- All 157 frontend checks, strict lint (zero warnings), production build/types,
   generated API contract comparison, dependency advisory gate (zero advisories)
   and 31 root tooling checks passed. The production browser smoke rejected three
   anonymous private routes, exposed no synthetic controls and made no private or
@@ -121,6 +124,12 @@ customer data, purchases and deployment retain their existing scope.
   Linux CI passed all 18. The observer's idempotent GET now permits one bounded
   transport-reset retry with a five-second request timeout. HTTP failures and
   terminal/ownership assertions remain strict; whole-test retries remain zero.
+- Final review added the accepted-retry/lost-reply/reload case. The old UI could
+  hide Retry once the original job became non-current. Both new persistence tests
+  and the real desktop/mobile regression reproduced that gap before the fix.
+  Retry keys now persist in a bounded owner/portfolio/revision scope; an explicit
+  recovery control replays the same command. Logout clears the metadata, storage
+  failures are labelled and an older acknowledgement cannot clear a newer key.
 
 ## Reproduce
 

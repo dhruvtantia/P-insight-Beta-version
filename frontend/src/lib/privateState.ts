@@ -14,6 +14,7 @@ export function clearPrivateState(clearProgress = true) {
   try {
     for (const key of Object.keys(sessionStorage)) {
       if (key.startsWith('p-insight-progress:') || key.startsWith('p-insight-pending:')
+        || key.startsWith('p-insight-job-retry:')
         || key === 'p-insight-local-session') sessionStorage.removeItem(key)
     }
   } catch { /* In-memory data is still cleared when storage is unavailable. */ }

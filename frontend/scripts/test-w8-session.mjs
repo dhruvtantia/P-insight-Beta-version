@@ -151,3 +151,38 @@ test('polling backs off within a fixed ceiling and identifies all terminal outco
   for(const state of ['succeeded','partial','failed','cancelled','superseded'])assert.equal(isTerminalJob(state),true);
   for(const state of ['queued','running','retrying'])assert.equal(isTerminalJob(state),false);
 });
+
+test('uncertain job retry survives recreation only in its owner/portfolio/revision scope', t => {
+  const original=Object.getOwnPropertyDescriptor(globalThis,'sessionStorage');
+  const values=new Map();
+  Object.defineProperty(globalThis,'sessionStorage',{configurable:true,value:{getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)}});
+  t.after(()=>{if(original)Object.defineProperty(globalThis,'sessionStorage',original);else delete globalThis.sessionStorage});
+  const {JobRetryCommand}=load('src/components/upload/DurableJobPanel.tsx');
+  const key='p-insight-job-retry:first:7:9';
+  const first=new JobRetryCommand(key);
+  const command=first.forJob(11);
+  const restored=new JobRetryCommand(key);
+  assert.equal(restored.pendingFor(11),true);
+  assert.equal(restored.forJob(11),command);
+  assert.notEqual(new JobRetryCommand('p-insight-job-retry:second:7:9').forJob(11),command);
+  // An older acknowledgement cannot erase a newer command from another panel.
+  const newer=new JobRetryCommand(key);newer.forJob(12);
+  restored.settled();
+  assert.equal(new JobRetryCommand(key).pendingFor(12),true);
+  newer.settled();assert.equal(values.has(key),false);
+});
+
+test('job retry rejects malformed stored identifiers and reports unavailable persistence', t => {
+  const original=Object.getOwnPropertyDescriptor(globalThis,'sessionStorage');
+  const values=new Map();const key='p-insight-job-retry:first:7:9';
+  Object.defineProperty(globalThis,'sessionStorage',{configurable:true,value:{getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)}});
+  t.after(()=>{if(original)Object.defineProperty(globalThis,'sessionStorage',original);else delete globalThis.sessionStorage});
+  const {JobRetryCommand}=load('src/components/upload/DurableJobPanel.tsx');
+  for(const value of [JSON.stringify({jobId:-1,key:'untrusted'}),'x'.repeat(4096),'not-json']){
+    values.set(key,value);const invalid=new JobRetryCommand(key);
+    assert.equal(invalid.pendingFor(11),false);assert.equal(invalid.storageWarning,false);
+  }
+  Object.defineProperty(globalThis,'sessionStorage',{configurable:true,get(){throw new Error('storage disabled')}});
+  const unavailable=new JobRetryCommand(key);const command=unavailable.forJob(11);
+  assert.equal(unavailable.forJob(11),command);assert.equal(unavailable.storageWarning,true);
+});

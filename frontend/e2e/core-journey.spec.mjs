@@ -189,10 +189,25 @@ test('cancel/retry survives reload and terminal jobs stop automatic polling', as
   const saved = await importFile(page);
   await page.getByRole('button', { name: 'Cancel enrichment', exact: true }).click();
   await expect(page.getByText('Enrichment was cancelled.', { exact: false })).toBeVisible();
+  let acceptedRetry, retryCommand;
+  await page.route('**/api/v1/upload/jobs/' + saved.jobId + '/retry', async route => {
+    const command = route.request().postDataJSON().command_id;
+    if (acceptedRetry) { expect(command).toBe(retryCommand); return route.continue(); }
+    retryCommand = command;
+    const response = await route.fetch(); expect(response.status()).toBe(200);
+    acceptedRetry = await response.json();
+    await route.abort('connectionreset');
+  });
   await page.getByRole('button', { name: 'Retry enrichment', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Recover retry result', exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Retry enrichment', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Recover retry result', exact: true }).click();
   await expect(page.getByText('Enrichment is queued.', { exact: false })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp('job_id=' + acceptedRetry.job_id + '$'));
   const next = Number(new URL(page.url()).searchParams.get('job_id'));
   expect(next).not.toBe(saved.jobId);
+  expect(next).toBe(acceptedRetry.job_id);
   await page.reload(); await expect(page.getByText('Enrichment is queued.', { exact: false })).toBeVisible();
   startWorker(); await waitTerminal(page, next);
   await expect(page.getByText('Progress is saved. Automatic polling has stopped.', { exact: true })).toBeVisible({ timeout: 15_000 });
@@ -204,6 +219,8 @@ test('cancel/retry survives reload and terminal jobs stop automatic polling', as
 
 test('late old-session data and foreign direct progress never appear after logout', async ({ page }) => {
   const saved = await importFile(page);
+  await page.evaluate(({ owner, jobId }) => sessionStorage.setItem('p-insight-job-retry:' + owner + ':pending',
+    JSON.stringify({ jobId, key: crypto.randomUUID() })), { owner: (await session(page)).user.id, jobId: saved.jobId });
   await page.getByRole('button', { name: 'Go to Dashboard', exact: true }).click();
   await expect(page.getByText('W8ALPHA', { exact: true }).first()).toBeVisible();
   let release, holding = false;
@@ -216,6 +233,7 @@ test('late old-session data and foreign direct progress never appear after logou
   await page.getByRole('button', { name: 'Reload portfolio', exact: true }).click();
   await expect.poll(() => holding).toBe(true);
   await logout(page); await signIn(page, 2);
+  expect(await page.evaluate(() => Object.keys(sessionStorage).filter(key => key.startsWith('p-insight-job-retry:')))).toEqual([]);
   release();
   await expect(page.getByText('No portfolio uploaded yet', { exact: true })).toBeVisible();
   await expect(page.getByText('W8ALPHA', { exact: true })).toHaveCount(0);
