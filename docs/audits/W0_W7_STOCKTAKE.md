@@ -15,8 +15,8 @@ observation persistence, and synthetic fundamentals remaining available after
 opt-out. The [review record](W0_W7_REVIEW_RECORD.md) contains reproductions,
 repairs, review links and the attachment checklist.
 
-The combined clean-source gate at `3ba3a07e99216bad428960612fc216ae20f0b1c6`
-passed 1,805 backend tests, 141 frontend tests, 82 native PostgreSQL checks and
+The combined clean-source gate at `699cf65b8cf22a627eee56f9cdc2da5009193b76`
+passed 1,817 backend tests, 141 frontend tests, 82 native PostgreSQL checks and
 31 root tooling tests, plus runtime/identity stress checks. All native reports
 confirm source identity, unchanged tracked source and cleanup. Original stage
 and audit heads remain preserved; the reviewed result includes audit #60 and

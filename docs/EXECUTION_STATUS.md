@@ -10,7 +10,7 @@ findings were reproduced and repaired in a separate followup above audit #60:
 worksheet relationship preflight, accepted-symbol continuity and synthetic
 fundamentals opt-out. See the [review record](audits/W0_W7_REVIEW_RECORD.md),
 [stocktake](audits/W0_W7_STOCKTAKE.md) and prior [audit repairs](audits/W0_W7_FINDINGS.md).
-Full local verification passed: 1,805 backend tests, 141 frontend tests,
+Full local verification passed: 1,817 backend tests, 141 frontend tests,
 82 PostgreSQL checks, 31 root tooling checks and runtime/identity stress sanity.
 Published CI and independent/owner acceptance state are maintained in
 [review plan #59](https://github.com/dhruvtantia/P-insight-Beta-version/issues/59)

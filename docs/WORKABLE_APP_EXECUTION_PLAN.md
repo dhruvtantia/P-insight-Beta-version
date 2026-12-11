@@ -12,7 +12,7 @@ on 2026-12-02; it is historical, not the current source anchor.
 
 **Current checkpoint:** W0–W3 foundations are merged; W4–W7 implementations are
 CI-verified drafts. The [ordered code-review record](audits/W0_W7_REVIEW_RECORD.md)
-records three additional repaired findings and the completed 1,805-test backend
+records three additional repaired findings and the completed 1,817-test backend
 gate with 82 native checks. Follow its attachment checklist before W8/W9.
 The [stocktake](audits/W0_W7_STOCKTAKE.md) is the current stage inventory;
 older initial-state assessments below remain historical context.
