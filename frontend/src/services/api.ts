@@ -794,10 +794,13 @@ export const historyApi = {
    * Computed from avg_cost × quantity vs current_price × quantity (DB only, no re-fetch).
    * Powers the "Since Purchase" panel on the Changes page.
    */
-  getSincePurchase: (portfolioId: number) =>
-    apiFetch<SincePurchaseResponse>(
-      `/api/v1/portfolios/${portfolioId}/holdings/since-purchase`
-    ),
+  getSincePurchase: (portfolioId: number, selection?: Omit<PortfolioReadSelection, 'portfolioId'>) => {
+    const params = new URLSearchParams()
+    if (selection?.revisionId !== undefined) params.set('revision_id', String(selection.revisionId))
+    if (selection?.expectedReadToken !== undefined) params.set('expected_read_token', selection.expectedReadToken)
+    const query = params.size ? `?${params}` : ''
+    return apiFetch<SincePurchaseResponse>(`/api/v1/portfolios/${portfolioId}/holdings/since-purchase${query}`)
+  },
 }
 
 // ─── Health Check ─────────────────────────────────────────────────────────────

@@ -286,3 +286,31 @@ test('sorting and percentage display preserve exact decimal significance', () =>
   assert.equal(formatPositionPercent('-0.0001'), '-0.0001%')
   assert.equal(formatPositionPercent(null), '—')
 })
+
+
+const { SincePurchasePanel } = load('src/components/portfolio/SincePurchasePanel.tsx')
+const sincePurchase = {
+  portfolio_id: 7, holdings: [{ ticker: 'TINY', name: 'Tiny', quantity: .000001, average_cost: .0001,
+    current_price: 10000, invested: 0, invested_exact: '0.00', current_value: .01, current_value_exact: '0.01',
+    pnl: .01, pnl_exact: '0.01', pnl_pct: null, pnl_pct_exact: null, price_source: 'uploaded_current_price' }],
+  summary: { total_invested: 0, total_invested_exact: '0.00', total_current_value: .01, total_current_value_exact: '0.01',
+    total_pnl: .01, total_pnl_exact: '0.01', total_pnl_pct: null, total_pnl_pct_exact: null,
+    winners: 1, losers: 0, flat: 0, priced_holdings: 1, missing_holdings: 0, coverage_pct: 100, valuation_complete: true,
+    price_freshness_note: 'Stored reported prices.' },
+}
+
+test('since-purchase panel cannot turn an unavailable return into zero percent', () => {
+  const markup = renderToStaticMarkup(React.createElement(SincePurchasePanel, { data: sincePurchase }))
+  assert.doesNotMatch(markup, /0\.0%/)
+  assert.match(markup, /₹0.01/)
+})
+
+test('since-purchase panel labels partial coverage and preserves authoritative amounts', () => {
+  const data = { ...sincePurchase, summary: { ...sincePurchase.summary,
+    total_current_value_exact: '999999999999999999999.99', total_pnl: null, total_pnl_exact: null,
+    priced_holdings: 1, missing_holdings: 1, coverage_pct: 50, valuation_complete: false } }
+  const markup = renderToStaticMarkup(React.createElement(SincePurchasePanel, { data }))
+  assert.match(markup, /Available value \(partial\)/)
+  assert.match(markup, /50% coverage/)
+  assert.match(markup, /₹99,99,99,99,99,99,99,99,99,999.99/)
+})

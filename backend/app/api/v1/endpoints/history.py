@@ -29,12 +29,14 @@ GET /portfolios/{id}/holdings/since-purchase
   Per-holding P&L computed from average_cost × quantity vs current_price × quantity.
   No extra data fetches needed — all values are already in the DB from upload.
   Powers the "Since Purchase" panel on the Changes page.
-  Honest about price freshness: current_price was fetched at upload time.
+  Reuses the accepted-position ledger and stored normalized price observations.
+  Reported file timestamps describe recording time, not a verified market quote.
 """
 
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from decimal import Decimal
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -43,8 +45,8 @@ from app.core.public_errors import FailureReason, public_reason
 
 from app.core.dependencies import DbSession, CurrentUserId, assert_portfolio_owned
 from app.services.feature_registry import require_feature
-from app.market_data.read import observation_for, usable
 from app.market_data.contracts import Observation
+from app.schemas.portfolio import ReadProvenance
 
 
 def _require_history_feature():
@@ -145,6 +147,13 @@ class SincePurchaseHolding(BaseModel):
     pnl_pct:         Optional[float] = None   # pnl / invested × 100
     price_source:    str             # canonical price state for this holding
     price_observation: Observation | None = None
+    quantity_exact: str | None = None
+    average_cost_exact: str | None = None
+    invested_exact: str | None = None
+    current_value_exact: str | None = None
+    pnl_exact: str | None = None
+    pnl_pct_exact: str | None = None
+    provenance: ReadProvenance | None = None
 
 
 class SincePurchaseSummary(BaseModel):
@@ -160,12 +169,19 @@ class SincePurchaseSummary(BaseModel):
     missing_holdings: int = 0
     coverage_pct: float = 0
     valuation_complete: bool = False
+    total_invested_exact: str | None = None
+    total_current_value_exact: str | None = None
+    total_pnl_exact: str | None = None
+    total_pnl_pct_exact: str | None = None
+    provenance: ReadProvenance | None = None
 
 
 class SincePurchaseResponse(BaseModel):
     portfolio_id: int
     holdings:     list[SincePurchaseHolding]
     summary:      SincePurchaseSummary
+    revision_id: int | None = None
+    provenance: ReadProvenance | None = None
 
 
 class HoldingStatus(BaseModel):
@@ -607,106 +623,55 @@ async def get_holdings_since_purchase(
     portfolio_id: int,
     db: DbSession,
     user_id: CurrentUserId = None,
+    revision_id: int | None = Query(None, ge=1),
+    expected_read_token: str | None = Query(None, pattern=r'^[a-f0-9]{64}$'),
 ) -> SincePurchaseResponse:
     """
     Returns per-holding P&L computed from average_cost × quantity vs
     current_price × quantity.
 
-    All values come from the DB — no extra network calls at request time.
-    current_price is the live price fetched once at upload time; if it was
-    not available at upload, we fall back to average_cost (zero P&L shown).
-
-    Price freshness is reported honestly in summary.price_freshness_note.
-
-    This powers the "Since Purchase" panel on the Changes page and answers
-    the question: "How am I doing vs what I paid?"
+    Reuses the W7 accepted-position ledger and W6 price trust policy. Missing
+    values remain unavailable. Reported prices retain recorded provenance;
+    return excludes dividends, fees, tax, cash flows and FX. No provider calls.
     """
-    from app.models.portfolio import Portfolio
     from app.services.portfolio_service import PortfolioReadService
-
-    portfolio = db.query(Portfolio).filter(Portfolio.id == portfolio_id).first()
-    if portfolio is None:
-        raise HTTPException(status_code=404, detail=f"Portfolio {portfolio_id} not found")
-
-    holdings_db = sorted(
-        PortfolioReadService(db, user_id=user_id).get_portfolio_holdings(portfolio_id),
-        key=lambda holding: holding.ticker,
+    bundle = PortfolioReadService(db, user_id=user_id).read_bundle(
+        portfolio_id=portfolio_id, revision_id=revision_id, expected_read_token=expected_read_token,
     )
-
-    if any(h.currency!='INR' for h in holdings_db):
+    if any(h.currency != 'INR' for h in bundle.holdings):
         raise HTTPException(422,'Since-purchase values require verified INR holdings.')
-    result_holdings: list[SincePurchaseHolding] = []
-    total_invested = 0.0
-    total_current  = 0.0
-    any_live_price = False
-
-    for h in holdings_db:
-        qty         = float(h.quantity or 0)
-        avg_cost    = float(h.average_cost or 0)
-        observation=observation_for(h)
-        cur_price=observation.value
-        price_status=observation.quality
-        trusted_price=usable(observation,h)
-
-        invested      = avg_cost * qty
-        current_value = cur_price * qty if trusted_price else None
-        pnl           = (current_value - invested) if current_value is not None else None
-        pnl_pct       = (pnl / invested * 100) if (pnl is not None and invested > 0) else None
-        price_source  = price_status
-
-        if trusted_price:
-            any_live_price = True
-
-        total_invested += invested
-        if current_value is not None:
-            total_current += current_value
-
-        result_holdings.append(
-            SincePurchaseHolding(
-                ticker=h.ticker,
-                name=h.name or h.ticker,
-                sector=h.sector,
-                quantity=qty,
-                average_cost=avg_cost,
-                current_price=cur_price,
-                invested=invested,
-                current_value=current_value,
-                pnl=pnl,
-                pnl_pct=pnl_pct,
-                price_source=price_source,
-                price_observation=observation,
-            )
-        )
-
-    # Sort: biggest winners first, then losers, then no-price holdings
-    result_holdings.sort(
-        key=lambda x: (x.pnl is None, -(x.pnl or 0)),
-    )
-
-    priced_count=sum(h.current_value is not None for h in result_holdings)
-    complete=bool(result_holdings) and priced_count==len(result_holdings)
-    total_pnl     = (total_current - total_invested) if complete else None
-    total_pnl_pct = (total_pnl / total_invested * 100) if (total_pnl is not None and total_invested > 0) else None
+    result_holdings = [SincePurchaseHolding(
+        ticker=h.ticker, name=h.name, sector=h.sector, quantity=h.quantity, average_cost=h.average_cost,
+        current_price=h.current_price, invested=h.cost_basis, current_value=h.market_value,
+        pnl=h.pnl, pnl_pct=h.pnl_pct, price_source=h.price_status, price_observation=h.price_observation,
+        quantity_exact=h.quantity_exact, average_cost_exact=h.average_cost_exact,
+        invested_exact=h.cost_basis_exact, current_value_exact=h.market_value_exact,
+        pnl_exact=h.pnl_exact, pnl_pct_exact=h.pnl_pct_exact, provenance=h.provenance,
+    ) for h in bundle.holdings]
+    result_holdings.sort(key=lambda h: (h.pnl_exact is None, -Decimal(h.pnl_exact) if h.pnl_exact is not None else Decimal(0)))
     winners = sum(1 for h in result_holdings if h.pnl is not None and h.pnl > 0)
     losers  = sum(1 for h in result_holdings if h.pnl is not None and h.pnl < 0)
     flat    = len(result_holdings) - winners - losers
 
-    freshness_note = 'Stored price provenance is shown per holding. Uploaded prices are user reports; unavailable inputs are excluded.'
+    summary = bundle.summary
+    freshness_note = 'Stored price provenance is shown per holding. Uploaded prices are user reports; unavailable inputs are excluded. Position return excludes dividends, fees, tax and FX.'
 
     return SincePurchaseResponse(
         portfolio_id=portfolio_id,
         holdings=result_holdings,
+        revision_id=bundle.meta.revision_id,
+        provenance=bundle.meta.provenance,
         summary=SincePurchaseSummary(
-            total_invested=round(total_invested, 2),
-            total_current_value=round(total_current, 2) if any_live_price else None,
-            total_pnl=round(total_pnl, 2) if total_pnl is not None else None,
-            total_pnl_pct=round(total_pnl_pct, 2) if total_pnl_pct is not None else None,
+            total_invested=summary.total_cost, total_current_value=summary.total_value,
+            total_pnl=summary.total_pnl, total_pnl_pct=summary.total_pnl_pct,
+            total_invested_exact=summary.total_cost_exact, total_current_value_exact=summary.total_value_exact,
+            total_pnl_exact=summary.total_pnl_exact, total_pnl_pct_exact=summary.total_pnl_pct_exact,
+            provenance=summary.provenance,
             winners=winners,
             losers=losers,
             flat=flat,
             price_freshness_note=freshness_note,
-            priced_holdings=priced_count, missing_holdings=len(result_holdings)-priced_count,
-            coverage_pct=round(100*priced_count/len(result_holdings),2) if result_holdings else 0,
-            valuation_complete=complete,
+            priced_holdings=summary.priced_holdings, missing_holdings=summary.missing_holdings,
+            coverage_pct=summary.coverage_pct, valuation_complete=summary.valuation_complete,
         ),
     )

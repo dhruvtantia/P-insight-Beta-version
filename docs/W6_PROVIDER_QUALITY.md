@@ -1,6 +1,8 @@
 # W6 provider normalization and data quality
 
-Status: LOCAL_VERIFIED. W6 implementation and regression acceptance are complete.
+Status: CI_VERIFIED. W6 implementation and regression checks pass; draft #57
+review, merge and post-merge attachment remain pending.
+Current cross-stage evidence: [W0–W7 stocktake](audits/W0_W7_STOCKTAKE.md).
 Stacked on verified W5; existing W4 and W5 drafts remain preserved and unmerged.
 Exact-head CI and review evidence are maintained on the separate stacked W6 draft PR.
 

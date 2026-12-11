@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import select
 
 from app.core.config import settings
-from app.ingestion.metadata import upload_label, upload_portfolio_name, validate_source_filename
+from app.ingestion.metadata import upload_label, upload_portfolio_name, validate_source_filename, portfolio_display_name
 from app.core.public_errors import FailureReason, public_reason
 from app.services.computation_cache import invalidate_private_computations
 from app.services.import_lock import lock_import_owner
@@ -104,10 +104,11 @@ class PortfolioManagerService:
     # ─── Rename ───────────────────────────────────────────────────────────────
 
     def rename(self, portfolio_id: int, name: str) -> Optional[PortfolioMeta]:
+        name = portfolio_display_name(name)
         p = self.get_by_id(portfolio_id)
         if p is None:
             return None
-        p.name = name.strip()
+        p.name = name
         p.updated_at = datetime.now(timezone.utc)
         self.db.commit()
         invalidate_private_computations()
@@ -140,17 +141,18 @@ class PortfolioManagerService:
 
             RevisionService(self.db, user_id=p.user_id).remove_for_portfolio(portfolio_id=p.id)
         self.db.delete(p)
-        self.db.commit()
-
         if was_active:
             latest = (
                 self._scope(self.db.query(Portfolio))
-                .order_by(Portfolio.updated_at.desc())
+                .filter(Portfolio.id != portfolio_id)
+                .order_by(Portfolio.updated_at.desc(), Portfolio.id.desc())
                 .first()
             )
             if latest:
                 latest.is_active = True
-                self.db.commit()
+        # Source removal, deletion and replacement selection are one decision.
+        # Retain the owner lock until all effects commit or all roll back.
+        self.db.commit()
 
         invalidate_private_computations()
         return DeleteResponse(
@@ -185,6 +187,9 @@ class PortfolioManagerService:
         now = datetime.now(timezone.utc)
         portfolio_name = upload_portfolio_name(filename, name)
 
+        # Direct service callers must use the same owner -> portfolio order as
+        # canonical imports, workers and coherent reads.
+        lock_import_owner(self.db, user_id=self.user_id)
         # Deactivate only this tenant's other portfolios.
         self._scope(self.db.query(Portfolio)).update({Portfolio.is_active: False})
 
@@ -488,6 +493,7 @@ class PortfolioManagerService:
 
     def create_manual(self, name: str, description: Optional[str] = None) -> Portfolio:
         """Create an empty manual portfolio (no holdings yet)."""
+        name = portfolio_display_name(name)
         p = Portfolio(
             user_id=self.user_id,
             name=name,

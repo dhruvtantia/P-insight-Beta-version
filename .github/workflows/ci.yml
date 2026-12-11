@@ -138,6 +138,12 @@ jobs:
           PINSIGHT_EXPECTED_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
         run: python scripts/check_w7_read_model.py
 
+      - name: W0-W7 integration audit (disposable PostgreSQL)
+        working-directory: .
+        env:
+          PINSIGHT_EXPECTED_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python scripts/check_w0_w7_audit.py
+
       - name: Stop W1 runtime
         if: always()
         working-directory: .
@@ -191,6 +197,16 @@ jobs:
         with:
           name: w7-read-model-report-${{ github.run_attempt }}
           path: .local-reports/w7.json
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Retain sanitized W0-W7 audit report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: w0-w7-audit-report-${{ github.run_attempt }}
+          path: .local-reports/w0-w7-audit.json
           include-hidden-files: true
           if-no-files-found: warn
           retention-days: 14

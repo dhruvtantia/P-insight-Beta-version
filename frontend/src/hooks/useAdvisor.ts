@@ -309,7 +309,7 @@ export function useAdvisor(): UseAdvisorResult {
         setIsThinking(false)
       }
     },
-    [aiEnabled, activePortfolioId, engineInput, isThinking],
+    [aiEnabled, activePortfolioId, engineInput, isThinking, messages],
   )
 
   const clearMessages = useCallback(() => setMessages([]), [])

@@ -1,6 +1,8 @@
 # W7 portfolio read model and calculations
 
-Status: LOCAL_VERIFIED. W7 implementation and regression acceptance are complete.
+Status: CI_VERIFIED. W7 implementation and regression checks pass; draft #58
+review, merge and post-merge attachment remain pending.
+Current cross-stage evidence: [W0–W7 stocktake](audits/W0_W7_STOCKTAKE.md).
 Stacked on verified W6; W4, W5 and W6 remain preserved as unmerged draft PRs.
 Exact-head CI and review evidence are maintained on the separate W7 draft PR.
 

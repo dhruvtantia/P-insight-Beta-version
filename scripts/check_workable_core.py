@@ -13,23 +13,27 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--stage", choices=["w1", "w4", "w5", "w6", "w7", "core"], default="core")
+    parser.add_argument("--stage", choices=["w1", "w4", "w5", "w6", "w7", "audit", "core"], default="core")
     args = parser.parse_args()
     now = datetime.now(timezone.utc)
     report = {"started": now.isoformat(), "stage": args.stage, "passed": False, "checks": []}
     commands = [
         ("backend-lint", [sys.executable, "-m", "ruff", "check", "app", "tests", "scripts", "../scripts"], ROOT / "backend"),
         ("backend-tests", [sys.executable, "-m", "pytest", "tests", "-q"], ROOT / "backend"),
-        ("runtime" if args.stage not in {'w4', 'w5', 'w6', 'w7'} else 'W0-W4 import acceptance',
-         [sys.executable, "scripts/local_runtime.py", "check"] if args.stage not in {'w4', 'w5', 'w6', 'w7'}
+        ("runtime" if args.stage not in {'w4', 'w5', 'w6', 'w7', 'audit'} else 'W0-W4 import acceptance',
+         [sys.executable, "scripts/local_runtime.py", "check"] if args.stage not in {'w4', 'w5', 'w6', 'w7', 'audit'}
          else [sys.executable, "scripts/check_w4_import.py"], ROOT),
     ]
-    if args.stage in {'w5','w6','w7'}:
+    if args.stage in {'w5','w6','w7','audit'}:
         commands.append(('W5 durable jobs acceptance', [sys.executable, 'scripts/check_w5_jobs.py'], ROOT))
-    if args.stage in {'w6','w7'}:
+    if args.stage in {'w6','w7','audit'}:
         commands.append(('W6 provider quality acceptance', [sys.executable,'scripts/check_w6_providers.py'], ROOT))
-    if args.stage == 'w7':
+    if args.stage in {'w7','audit'}:
         commands.append(('W7 portfolio read acceptance', [sys.executable,'scripts/check_w7_read_model.py'], ROOT))
+    if args.stage == 'audit':
+        commands[2:2] = [('W1 runtime regression', [sys.executable, 'scripts/local_runtime.py', 'check'], ROOT),
+                         ('W2 identity regression', [sys.executable, 'scripts/check_local_identity.py'], ROOT)]
+        commands.append(('W0-W7 integration audit', [sys.executable, 'scripts/check_w0_w7_audit.py'], ROOT))
     try:
         report["commit"] = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
         report["dirty"] = bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT, text=True))
@@ -47,7 +51,7 @@ def main():
             if result.returncode:
                 break
         else:
-            report["passed"] = args.stage in {"w1", "w4", "w5", "w6", "w7"}
+            report["passed"] = args.stage in {"w1", "w4", "w5", "w6", "w7", "audit"}
             if args.stage == "core":
                 report["blocked"] = "W8-W9 browser/release acceptance remain open"
     except (OSError, subprocess.SubprocessError):

@@ -1,10 +1,20 @@
 # P-Insight: Executable Plan From Current State To A Workable Product
 
-**Status:** planned, based on repository main `487d60869197fff0490abe0492ed8122dcdb0510` and the live GitHub state checked on 2026-12-02.
+**Status (2026-12-10):** W0–W3 merged foundations; W4–W7 CI-verified drafts;
+cross-stage stocktake/repairs and full local regression complete, review pending.
+The original planning baseline was main `487d60869197fff0490abe0492ed8122dcdb0510`
+on 2026-12-02; it is historical, not the current source anchor.
 
 **Purpose:** turn the current codebase into a usable local application first, then into a private India-only operated release, and finally into the broader product roadmap. This is an execution plan, not a claim that the unfinished stages are already complete.
 
 **Baseline update:** PR #31 (`fix: remove build and dependency security blockers`) was merged after its backend and frontend GitHub checks passed. Its merge commit is now the recorded `main` baseline above.
+
+**Current checkpoint:** W0–W3 foundations are merged; W4–W7 implementations are
+CI-verified drafts. Before W8/W9, complete the staged reviews in the
+[cross-stage audit and review plan](audits/W0_W7_AUDIT_PLAN.md); the audit's
+1,775-test backend gate and 79 native checks pass.
+The [stocktake](audits/W0_W7_STOCKTAKE.md) is the current stage inventory;
+older initial-state assessments below remain historical context.
 
 ## 1. The Short Version
 
@@ -316,11 +326,11 @@ Exit criteria:
 
 ### W5 - Replace process-local background work with durable jobs
 
-**Implementation status (2026-12-10): LOCAL_VERIFIED.** The full W5 gate and
+**Implementation status (2026-12-10): CI_VERIFIED; draft #56 review/merge pending.** The full W5 gate and
 regressions through W4 pass. See [W5_DURABLE_JOBS.md](W5_DURABLE_JOBS.md) for the
 queue/lease contract, repeatable crash matrix and completion evidence. The
 separate stacked draft PR retains review/CI evidence; W4 PR #54 remains unmerged.
-Live providers/read models/browser release remain W6–W9 work.
+W6/W7 are implemented as subsequent drafts; browser/release work remains W8/W9.
 
 **Goal:** make enrichment survive API restarts and become observable.
 
@@ -346,7 +356,7 @@ Exit criteria:
 
 ### W6 - Normalize providers and make data quality visible
 
-**Implementation status: LOCAL_VERIFIED; W6 implementation and regression acceptance complete.**
+**Implementation status: CI_VERIFIED; draft #57 review/merge pending.**
 See [W6_PROVIDER_QUALITY.md](W6_PROVIDER_QUALITY.md) and
 [provider rights/retention](PROVIDER_RIGHTS_AND_RETENTION.md). The W4/W5 drafts
 remain preserved; this stage enables no external customer-facing feed.
@@ -372,7 +382,7 @@ Exit criteria:
 
 ### W7 - Build the core read model and calculations
 
-**Implementation status: LOCAL_VERIFIED; W7 implementation and regression acceptance complete.**
+**Implementation status: CI_VERIFIED; draft #58 review/merge pending.**
 See [W7_PORTFOLIO_READ_MODEL.md](W7_PORTFOLIO_READ_MODEL.md) for the accepted-position
 ledger, decimal methodology, revision/observation pinning and concurrency proof.
 W4–W6 drafts remain preserved and unmerged.
@@ -544,7 +554,11 @@ For each week/session, record only:
 
 Useful visible artifacts are a working browser journey, a database state report, a fault-test report, screenshots, an API contract diff and a staging runbook. A higher test count without a new end-to-end artifact is not progress toward usability.
 
-## 10. The First Codex Task After This Plan
+## 10. Historical First Task After The Initial Plan
+
+This initial W1 → W5 queue has been implemented. Use the current stocktake and
+review issue #59 for the next action; retain the original instructions below as
+planning history.
 
 The next implementation task should be exactly this, and no broader:
 

@@ -117,16 +117,16 @@ export function WatchlistTable({
     return statusByTicker[ticker] ?? statusByTicker[ticker.toUpperCase()]
   }
 
-  function sortableLivePrice(ticker: string) {
-    const price = getTickerPrice(ticker)
-    const status = getTickerStatus(ticker)
-    const isLive = price !== undefined && quoteHealth !== 'failed' && (
-      status === 'live' || (status === undefined && quoteHealth === 'ready')
-    )
-    return isLive ? price : -Infinity
-  }
-
   const sorted = useMemo(() => {
+    function sortableLivePrice(ticker: string) {
+      const price = livePrices[ticker] ?? livePrices[ticker.toUpperCase()]
+      const status = statusByTicker[ticker] ?? statusByTicker[ticker.toUpperCase()]
+      const isLive = price !== undefined && quoteHealth !== 'failed' && (
+        status === 'live' || (status === undefined && quoteHealth === 'ready')
+      )
+      return isLive ? price : -Infinity
+    }
+
     return [...items].sort((a, b) => {
       let cmp = 0
       if (sortKey === 'ticker')       cmp = a.ticker.localeCompare(b.ticker)
