@@ -139,6 +139,13 @@ durability work. No deployment is implied by passing local tests.
 
 ## W5 Durable-Work Handoff
 
+Historical design proposal below. Implemented W5 uses the four stages
+`enrichment`, `prices`, `history`, `finalize`; parse/accept belong to the atomic
+import command and are not separate queued stages. See
+[W5_DURABLE_JOBS.md](W5_DURABLE_JOBS.md) for the current workflow and
+[the stocktake](audits/W0_W7_STOCKTAKE.md) for accepted versus review-pending state.
+
+
 This section fixes the cross-module contract; it does not claim the W5 schema,
 queue, dispatcher or worker exists. W5 owns implementation and failure tests.
 

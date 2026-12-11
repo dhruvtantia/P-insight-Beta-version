@@ -28,7 +28,7 @@ import {
   GitCompare, Loader2, AlertTriangle,
   MessageCircle, ArrowRight, Camera,
   BarChart2, TrendingUp, ArrowUpRight, ArrowDownRight,
-  Info, Clock, CheckCircle2, XCircle, ChevronDown,
+  Info, Clock, CheckCircle2, XCircle,
 } from 'lucide-react'
 import Link from 'next/link'
 import { usePortfolioStore }              from '@/store/portfolioStore'
@@ -36,6 +36,7 @@ import { usePortfolios }                  from '@/hooks/usePortfolios'
 import { useSnapshots }                   from '@/hooks/useSnapshots'
 import { useSnapshotHistory }             from '@/hooks/useSnapshotHistory'
 import { usePortfolioHistory }            from '@/hooks/usePortfolioHistory'
+import { SincePurchasePanel } from '@/components/portfolio/SincePurchasePanel'
 import { SnapshotComparisonPanel }        from '@/components/portfolio/SnapshotComparisonPanel'
 import { PortfolioHistoryChart }          from '@/components/portfolio/PortfolioHistoryChart'
 import { SectorHistoryChart }             from '@/components/portfolio/SectorHistoryChart'
@@ -43,7 +44,7 @@ import { DiversificationHistoryChart }    from '@/components/portfolio/Diversifi
 import { EvolutionInsights }              from '@/components/portfolio/EvolutionInsights'
 import { SECTOR_COLORS, DEFAULT_SECTOR_COLOR } from '@/constants'
 import { historyApi }                     from '@/services/api'
-import type { SnapshotSummary, SnapshotDetail, SincePurchaseResponse, SincePurchaseHolding } from '@/types'
+import type { SnapshotSummary, SnapshotDetail, SincePurchaseResponse } from '@/types'
 import { cn }                             from '@/lib/utils'
 
 // ─── useSincePurchase hook (inline) ──────────────────────────────────────────
@@ -129,145 +130,6 @@ function HistoryBuildBanner({
 // Per-holding P&L vs average purchase price.
 // Uses data already in the DB (no extra fetches at request time).
 // Works even with 1 snapshot — answers "how am I doing vs what I paid?"
-
-function fmtCurrency(v: number): string {
-  const abs = Math.abs(v)
-  if (abs >= 1_00_00_000) return `₹${(v / 1_00_00_000).toFixed(1)}Cr`
-  if (abs >= 1_00_000)    return `₹${(v / 1_00_000).toFixed(1)}L`
-  if (abs >= 1_000)       return `₹${(v / 1_000).toFixed(1)}K`
-  return `₹${v.toFixed(0)}`
-}
-
-function SincePurchasePanel({ data }: { data: SincePurchaseResponse }) {
-  const [expanded, setExpanded] = useState(false)
-  const { summary, holdings } = data
-
-  const hasPnl        = summary.total_pnl !== null
-  const totalPnl      = summary.total_pnl ?? 0
-  const totalPnlPct   = summary.total_pnl_pct ?? 0
-  const isPositive    = totalPnl >= 0
-
-  return (
-    <div className="card overflow-hidden">
-      {/* ── Header ── */}
-      <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
-        <div>
-          <h3 className="text-sm font-semibold text-slate-800">Since Purchase</h3>
-          <p className="text-xs text-slate-500 mt-0.5">
-            P&amp;L vs average cost · prices from upload
-          </p>
-        </div>
-        {hasPnl && (
-          <div className={cn(
-            'text-right',
-            isPositive ? 'text-emerald-600' : 'text-red-500',
-          )}>
-            <p className="text-base font-bold tabular-nums">
-              {isPositive ? '+' : ''}{fmtCurrency(totalPnl)}
-            </p>
-            <p className="text-xs font-medium tabular-nums">
-              {isPositive ? '+' : ''}{totalPnlPct.toFixed(1)}%
-            </p>
-          </div>
-        )}
-      </div>
-
-      {/* ── Summary strip ── */}
-      <div className="grid grid-cols-3 divide-x divide-slate-100 border-b border-slate-100">
-        <div className="px-4 py-3 text-center">
-          <p className="text-[10px] text-slate-400 uppercase tracking-wide mb-0.5">Invested</p>
-          <p className="text-sm font-semibold text-slate-800 tabular-nums">
-            {fmtCurrency(summary.total_invested)}
-          </p>
-        </div>
-        <div className="px-4 py-3 text-center">
-          <p className="text-[10px] text-slate-400 uppercase tracking-wide mb-0.5">Current value</p>
-          <p className="text-sm font-semibold text-slate-800 tabular-nums">
-            {summary.total_current_value != null ? fmtCurrency(summary.total_current_value) : '—'}
-          </p>
-        </div>
-        <div className="px-4 py-3 text-center">
-          <p className="text-[10px] text-slate-400 uppercase tracking-wide mb-0.5">Winners / Losers</p>
-          <p className="text-sm font-semibold tabular-nums">
-            <span className="text-emerald-600">{summary.winners}↑</span>
-            {' / '}
-            <span className="text-red-500">{summary.losers}↓</span>
-            {summary.flat > 0 && (
-              <span className="text-slate-400 ml-1">·{summary.flat}—</span>
-            )}
-          </p>
-        </div>
-      </div>
-
-      {/* ── Per-holding table (top 5 + expand) ── */}
-      <div>
-        {holdings.slice(0, expanded ? holdings.length : 5).map((h: SincePurchaseHolding) => {
-          const positive = (h.pnl ?? 0) >= 0
-          const hasPrice = h.pnl !== null
-          return (
-            <div
-              key={h.ticker}
-              className="flex items-center gap-3 px-5 py-2.5 border-b border-slate-50 last:border-0 hover:bg-slate-50/50"
-            >
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-semibold text-slate-800 font-mono">{h.ticker}</span>
-                  {h.sector && (
-                    <span className="text-[10px] text-slate-400 truncate max-w-[80px]">{h.sector}</span>
-                  )}
-                </div>
-                <p className="text-[10px] text-slate-400 mt-0.5">
-                  {h.quantity.toLocaleString('en-IN')} × ₹{h.average_cost.toLocaleString('en-IN')}
-                  {h.current_price != null && (
-                    <span> → ₹{h.current_price.toLocaleString('en-IN')}</span>
-                  )}
-                </p>
-              </div>
-
-              <div className="shrink-0 text-right">
-                {hasPrice ? (
-                  <>
-                    <p className={cn(
-                      'text-xs font-semibold tabular-nums',
-                      positive ? 'text-emerald-600' : 'text-red-500',
-                    )}>
-                      {positive ? '+' : ''}{fmtCurrency(h.pnl!)}
-                    </p>
-                    <p className={cn(
-                      'text-[10px] tabular-nums',
-                      positive ? 'text-emerald-500' : 'text-red-400',
-                    )}>
-                      {positive ? '+' : ''}{(h.pnl_pct ?? 0).toFixed(1)}%
-                    </p>
-                  </>
-                ) : (
-                  <p className="text-[10px] text-slate-400">No price</p>
-                )}
-              </div>
-            </div>
-          )
-        })}
-
-        {/* Expand / collapse */}
-        {holdings.length > 5 && (
-          <button
-            onClick={() => setExpanded(e => !e)}
-            className="w-full flex items-center justify-center gap-1.5 py-2.5 text-xs text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50/50 transition-colors"
-          >
-            <ChevronDown className={cn('h-3.5 w-3.5 transition-transform', expanded ? 'rotate-180' : '')} />
-            {expanded ? 'Show less' : `Show all ${holdings.length} holdings`}
-          </button>
-        )}
-      </div>
-
-      {/* ── Price freshness note ── */}
-      <div className="px-5 py-2.5 border-t border-slate-100 bg-slate-50/50 flex items-start gap-1.5">
-        <Info className="h-3 w-3 shrink-0 text-slate-400 mt-0.5" />
-        <p className="text-[10px] text-slate-400">{summary.price_freshness_note}</p>
-      </div>
-    </div>
-  )
-}
 
 // ─── Allocation Drift Panel ───────────────────────────────────────────────────
 

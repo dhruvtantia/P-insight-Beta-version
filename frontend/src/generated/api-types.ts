@@ -1411,14 +1411,9 @@ export interface paths {
          * @description Returns per-holding P&L computed from average_cost × quantity vs
          *     current_price × quantity.
          *
-         *     All values come from the DB — no extra network calls at request time.
-         *     current_price is the live price fetched once at upload time; if it was
-         *     not available at upload, we fall back to average_cost (zero P&L shown).
-         *
-         *     Price freshness is reported honestly in summary.price_freshness_note.
-         *
-         *     This powers the "Since Purchase" panel on the Changes page and answers
-         *     the question: "How am I doing vs what I paid?"
+         *     Reuses the W7 accepted-position ledger and W6 price trust policy. Missing
+         *     values remain unavailable. Reported prices retain recorded provenance;
+         *     return excludes dividends, fees, tax, cash flows and FX. No provider calls.
          */
         get: operations["get_holdings_since_purchase_api_v1_portfolios__portfolio_id__holdings_since_purchase_get"];
         put?: never;
@@ -3988,6 +3983,19 @@ export interface components {
             /** Price Source */
             price_source: string;
             price_observation?: components["schemas"]["Observation"] | null;
+            /** Quantity Exact */
+            quantity_exact?: string | null;
+            /** Average Cost Exact */
+            average_cost_exact?: string | null;
+            /** Invested Exact */
+            invested_exact?: string | null;
+            /** Current Value Exact */
+            current_value_exact?: string | null;
+            /** Pnl Exact */
+            pnl_exact?: string | null;
+            /** Pnl Pct Exact */
+            pnl_pct_exact?: string | null;
+            provenance?: components["schemas"]["ReadProvenance"] | null;
         };
         /** SincePurchaseResponse */
         SincePurchaseResponse: {
@@ -3996,6 +4004,9 @@ export interface components {
             /** Holdings */
             holdings: components["schemas"]["SincePurchaseHolding"][];
             summary: components["schemas"]["SincePurchaseSummary"];
+            /** Revision Id */
+            revision_id?: number | null;
+            provenance?: components["schemas"]["ReadProvenance"] | null;
         };
         /** SincePurchaseSummary */
         SincePurchaseSummary: {
@@ -4035,6 +4046,15 @@ export interface components {
              * @default false
              */
             valuation_complete: boolean;
+            /** Total Invested Exact */
+            total_invested_exact?: string | null;
+            /** Total Current Value Exact */
+            total_current_value_exact?: string | null;
+            /** Total Pnl Exact */
+            total_pnl_exact?: string | null;
+            /** Total Pnl Pct Exact */
+            total_pnl_pct_exact?: string | null;
+            provenance?: components["schemas"]["ReadProvenance"] | null;
         };
         /** SnapshotBrief */
         SnapshotBrief: {
@@ -6643,7 +6663,10 @@ export interface operations {
     };
     get_holdings_since_purchase_api_v1_portfolios__portfolio_id__holdings_since_purchase_get: {
         parameters: {
-            query?: never;
+            query?: {
+                revision_id?: number | null;
+                expected_read_token?: string | null;
+            };
             header?: {
                 authorization?: string | null;
             };

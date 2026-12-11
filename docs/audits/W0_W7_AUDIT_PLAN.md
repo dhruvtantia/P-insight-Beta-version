@@ -1,6 +1,6 @@
 # W0–W7 integration audit and review plan
 
-Status: PLANNED; execution begins after this plan is recorded.
+Status: EXECUTING; repairs and focused checks complete, final regression/CI verification pending.
 Baseline: W7 `7bfa92ac8e8cf4559a8080f3b1b439d5b382b60f`, tree
 `636020d2d7e29ab3aef798b8b4167d47eb81dc22`.
 Previous verification: CI #117, 1,760 backend tests, 139 frontend checks and

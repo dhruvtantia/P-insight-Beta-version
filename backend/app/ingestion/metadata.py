@@ -14,11 +14,17 @@ def upload_label(prefix: str, filename: str, suffix: str = '', *, limit: int) ->
     return prefix + display + suffix
 
 
+def portfolio_display_name(name: str) -> str:
+    if not isinstance(name, str):
+        raise ValueError('Invalid portfolio name.')
+    value = name.strip()
+    if not value or len(value) > 100 or any(ord(char) < 32 or ord(char) == 127 for char in value):
+        raise ValueError('Invalid portfolio name.')
+    return value
+
+
 def upload_portfolio_name(filename: str, name: str | None) -> str:
     validate_source_filename(filename)
     if not name:
         return upload_label('Upload — ', filename, limit=100)
-    value = name.strip()
-    if not value or len(value) > 100 or any(ord(char) < 32 or ord(char) == 127 for char in value):
-        raise ValueError('Invalid upload portfolio name.')
-    return value
+    return portfolio_display_name(name)

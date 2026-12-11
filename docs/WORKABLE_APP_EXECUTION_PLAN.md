@@ -6,6 +6,11 @@
 
 **Baseline update:** PR #31 (`fix: remove build and dependency security blockers`) was merged after its backend and frontend GitHub checks passed. Its merge commit is now the recorded `main` baseline above.
 
+**Current checkpoint:** W0–W3 foundations are merged; W4–W7 implementations are
+CI-verified drafts. Before W8/W9, execute the [cross-stage audit and review plan](audits/W0_W7_AUDIT_PLAN.md).
+The [stocktake](audits/W0_W7_STOCKTAKE.md) is the current stage inventory;
+older initial-state assessments below remain historical context.
+
 ## 1. The Short Version
 
 Build one small, dependable product spine before building the large feature set:

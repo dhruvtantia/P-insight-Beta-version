@@ -1,6 +1,11 @@
 """
 Portfolio History Service
 --------------------------
+Current ownership: W5 durable job/stage records are authoritative for owned
+revision status. Provider-building functions below are legacy integration
+helpers; active HTTP imports do not schedule them in BackgroundTasks. External
+feeds remain disabled outside explicit mocked integration tests.
+
 Fetches and persists daily portfolio value and benchmark history.
 
 Called once at upload time (background task).  Data is then reused by

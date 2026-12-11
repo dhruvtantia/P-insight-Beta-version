@@ -1,6 +1,15 @@
 # P-Insight: Execution Checkpoint
 
-Updated: 2026-10-28. [Operating plan](EXECUTION_PLAN.md) | [Release decisions and gates](PRODUCTION_READINESS.md).
+Updated: 2026-12-10 (current W-stage checkpoint; historical B/C evidence retained). [Operating plan](EXECUTION_PLAN.md) | [Release decisions and gates](PRODUCTION_READINESS.md).
+
+## Current workable-core checkpoint
+
+W0–W3 foundations are merged; W4–W7 implementations have passed CI and remain
+separate draft PRs awaiting review. Before W8/W9, the current work is the
+[W0–W7 integration audit and stocktake](audits/W0_W7_STOCKTAKE.md), its
+[repair register](audits/W0_W7_FINDINGS.md) and staged GitHub review sessions.
+Audit final verification is in progress. W7 baseline: `7bfa92ac8e8cf4559a8080f3b1b439d5b382b60f`.
+The B/C delivery entries below are historical evidence, not the current next-action queue.
 
 ## Current Release Direction
 

@@ -237,6 +237,14 @@ export interface HistoryBuildStatusResponse {
 
 /** Per-holding P&L vs average purchase price. */
 export interface SincePurchaseHolding {
+  quantity_exact?: string | null
+  average_cost_exact?: string | null
+  invested_exact?: string | null
+  current_value_exact?: string | null
+  pnl_exact?: string | null
+  pnl_pct_exact?: string | null
+  price_observation?: import('@/generated/api-types').components['schemas']['Observation'] | null
+  provenance?: import('@/generated/api-types').components['schemas']['ReadProvenance'] | null
   ticker:        string
   name:          string
   sector:        string | null
@@ -251,6 +259,15 @@ export interface SincePurchaseHolding {
 }
 
 export interface SincePurchaseSummary {
+  total_invested_exact?: string | null
+  total_current_value_exact?: string | null
+  total_pnl_exact?: string | null
+  total_pnl_pct_exact?: string | null
+  priced_holdings?: number
+  missing_holdings?: number
+  coverage_pct?: number
+  valuation_complete?: boolean
+  provenance?: import('@/generated/api-types').components['schemas']['ReadProvenance'] | null
   total_invested:       number
   total_current_value:  number | null
   total_pnl:            number | null
@@ -262,6 +279,8 @@ export interface SincePurchaseSummary {
 }
 
 export interface SincePurchaseResponse {
+  revision_id?: number | null
+  provenance?: import('@/generated/api-types').components['schemas']['ReadProvenance'] | null
   portfolio_id: number
   holdings:     SincePurchaseHolding[]
   summary:      SincePurchaseSummary

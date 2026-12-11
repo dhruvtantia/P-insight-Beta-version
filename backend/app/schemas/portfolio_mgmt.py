@@ -8,12 +8,25 @@ Kept separate from schemas/portfolio.py which handles analytics responses.
 from __future__ import annotations
 
 import json
-from pydantic import BaseModel, Field, computed_field
+import math
+from pydantic import BaseModel, Field, computed_field, field_validator
+from app.ingestion.metadata import portfolio_display_name
 from typing import Optional, Any, Literal
 from datetime import datetime
 
 # Sources that can be refreshed by the user (re-upload or broker sync)
 _REFRESHABLE_SOURCES = {"uploaded", "broker"}
+
+
+def _finite_metadata_number(value):
+    number = float(value)
+    if not math.isfinite(number):
+        raise ValueError('Invalid source metadata number')
+    return number
+
+
+def _invalid_metadata_constant(value):
+    raise ValueError('Invalid source metadata constant')
 
 
 class PortfolioMeta(BaseModel):
@@ -48,7 +61,9 @@ class PortfolioMeta(BaseModel):
         if not self.source_metadata:
             return {}
         try:
-            return json.loads(self.source_metadata)
+            value = json.loads(self.source_metadata, parse_float=_finite_metadata_number,
+                               parse_constant=_invalid_metadata_constant)
+            return value if isinstance(value, dict) else {}
         except Exception:
             return {}
 
@@ -61,11 +76,21 @@ class PortfolioListResponse(BaseModel):
 class PortfolioRenameRequest(BaseModel):
     name: str = Field(..., min_length=1, max_length=100)
 
+    @field_validator('name', mode='before')
+    @classmethod
+    def valid_name(cls, value):
+        return portfolio_display_name(value)
+
 
 class PortfolioCreateRequest(BaseModel):
     name:        str = Field(..., min_length=1, max_length=100)
     source:      Literal["manual"] = "manual"
     description: Optional[str] = None
+
+    @field_validator('name', mode='before')
+    @classmethod
+    def valid_name(cls, value):
+        return portfolio_display_name(value)
 
 
 class ActivateResponse(BaseModel):

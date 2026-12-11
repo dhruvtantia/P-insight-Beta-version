@@ -13,7 +13,7 @@ import json
 import os
 from types import SimpleNamespace
 
-from sqlalchemy import select, text
+from sqlalchemy import select
 
 from app.core.errors import PublicServiceError
 from app.core.public_errors import FailureReason, public_reason
@@ -21,7 +21,6 @@ from app.market_data.read import usable
 from app.market_data.storage import current_observations, price_for
 from app.models.portfolio import Holding, Portfolio
 from app.models.revision import HoldingRevision, PortfolioRevision, SourceObject
-from app.models.user import User
 from app.models.jobs import DurableJob
 from app.schemas.portfolio import (
     FundamentalsSummary,
@@ -245,32 +244,9 @@ def read_current_bundle(
     Identity, accepted positions, observations and derived metadata therefore
     belong to one revision/run. There are no provider or deferred-feature calls.
     """
-    if db.bind.dialect.name == "postgresql":
-        from app.core.config import settings
+    from app.services.import_lock import lock_read_owner
 
-        for option, seconds in (
-            ("lock_timeout", settings.UPLOAD_DB_LOCK_TIMEOUT_SECONDS),
-            ("statement_timeout", settings.UPLOAD_DB_STATEMENT_TIMEOUT_SECONDS),
-        ):
-            db.execute(
-                text("select set_config(:option, :budget, true)"),
-                {"option": option, "budget": f"{max(1, int(seconds * 1000))}ms"},
-            )
-        if user_id is None:
-            from app.services.import_lock import LEGACY_OWNER_LOCK_ID
-
-            db.execute(
-                text("select pg_advisory_xact_lock_shared(:scope)"), {"scope": LEGACY_OWNER_LOCK_ID}
-            )
-    if user_id is not None:
-        owner = db.scalar(
-            select(User)
-            .where(User.id == user_id)
-            .with_for_update(read=True)
-            .execution_options(populate_existing=True)
-        )
-        if owner is None or owner.is_disabled:
-            raise PublicServiceError(403, "Account is unavailable.")
+    lock_read_owner(db, user_id=user_id)
     query = select(Portfolio).where(
         Portfolio.user_id == user_id if user_id is not None else Portfolio.user_id.is_(None)
     )

@@ -205,7 +205,7 @@ export function FundamentalsTable({ holdings, loading = false, thresholds }: Pro
 
   // Build threshold-aware columns. Uses backend thresholds when available,
   // falls back to compile-time defaults so the table renders during loading.
-  const COLUMNS = buildColumns(thresholds ?? DEFAULT_THRESHOLDS)
+  const COLUMNS = useMemo(() => buildColumns(thresholds ?? DEFAULT_THRESHOLDS), [thresholds])
 
   function handleSort(key: SortKey) {
     if (sortKey === key) {
@@ -231,7 +231,7 @@ export function FundamentalsTable({ holdings, loading = false, thresholds }: Pro
       if (vb === null) return -1
       return sortAsc ? va - vb : vb - va
     })
-  }, [holdings, sortKey, sortAsc, loading])
+  }, [holdings, sortKey, sortAsc, loading, COLUMNS])
 
   // ── Loading skeleton ─────────────────────────────────────────────────────
   if (loading) {

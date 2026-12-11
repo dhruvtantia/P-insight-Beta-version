@@ -4216,7 +4216,7 @@
           "History"
         ],
         "summary": "Per-holding P&L since average purchase price",
-        "description": "Returns per-holding P&L computed from average_cost \u00d7 quantity vs\ncurrent_price \u00d7 quantity.\n\nAll values come from the DB \u2014 no extra network calls at request time.\ncurrent_price is the live price fetched once at upload time; if it was\nnot available at upload, we fall back to average_cost (zero P&L shown).\n\nPrice freshness is reported honestly in summary.price_freshness_note.\n\nThis powers the \"Since Purchase\" panel on the Changes page and answers\nthe question: \"How am I doing vs what I paid?\"",
+        "description": "Returns per-holding P&L computed from average_cost \u00d7 quantity vs\ncurrent_price \u00d7 quantity.\n\nReuses the W7 accepted-position ledger and W6 price trust policy. Missing\nvalues remain unavailable. Reported prices retain recorded provenance;\nreturn excludes dividends, fees, tax, cash flows and FX. No provider calls.",
         "operationId": "get_holdings_since_purchase_api_v1_portfolios__portfolio_id__holdings_since_purchase_get",
         "parameters": [
           {
@@ -4226,6 +4226,40 @@
             "schema": {
               "type": "integer",
               "title": "Portfolio Id"
+            }
+          },
+          {
+            "name": "revision_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Revision Id"
+            }
+          },
+          {
+            "name": "expected_read_token",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Expected Read Token"
             }
           },
           {
@@ -11092,6 +11126,82 @@
                 "type": "null"
               }
             ]
+          },
+          "quantity_exact": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity Exact"
+          },
+          "average_cost_exact": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Cost Exact"
+          },
+          "invested_exact": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invested Exact"
+          },
+          "current_value_exact": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Value Exact"
+          },
+          "pnl_exact": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pnl Exact"
+          },
+          "pnl_pct_exact": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pnl Pct Exact"
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadProvenance"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -11120,6 +11230,27 @@
           },
           "summary": {
             "$ref": "#/components/schemas/SincePurchaseSummary"
+          },
+          "revision_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision Id"
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadProvenance"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -11204,6 +11335,60 @@
             "type": "boolean",
             "title": "Valuation Complete",
             "default": false
+          },
+          "total_invested_exact": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Invested Exact"
+          },
+          "total_current_value_exact": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Current Value Exact"
+          },
+          "total_pnl_exact": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Pnl Exact"
+          },
+          "total_pnl_pct_exact": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Pnl Pct Exact"
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadProvenance"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
