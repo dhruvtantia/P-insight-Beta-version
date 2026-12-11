@@ -6,6 +6,7 @@ boundary. It gives the frontend and optional backend modules one stable place
 to discover whether a feature is attached, degraded, or intentionally disabled.
 """
 
+from app.core.provider_policy import external_provider_allowed
 from collections.abc import Callable
 
 from app.core.config import settings
@@ -66,9 +67,9 @@ def get_feature_registry() -> FeatureRegistryResponse:
         YFINANCE_AVAILABLE = False
 
     live_dep = _dep(
-        "yfinance",
-        "enabled" if YFINANCE_AVAILABLE and settings.LIVE_API_ENABLED else "degraded",
-        None if YFINANCE_AVAILABLE and settings.LIVE_API_ENABLED else "Live market data is disabled or yfinance is unavailable.",
+        "market_provider",
+        "enabled" if YFINANCE_AVAILABLE and external_provider_allowed() else "degraded",
+        None if YFINANCE_AVAILABLE and external_provider_allowed() else "No approved external market feed is enabled.",
     )
 
     ai_dep = _dep(

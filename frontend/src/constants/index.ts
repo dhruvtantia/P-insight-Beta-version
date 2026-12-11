@@ -84,7 +84,8 @@ export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost
 export const CURRENCY_SYMBOL = '₹'
 export const LOCALE = 'en-IN'
 
-export function formatCurrency(value: number): string {
+export function formatCurrency(value: number | null | undefined): string {
+  if (value == null || !Number.isFinite(value)) return '—'
   return new Intl.NumberFormat(LOCALE, {
     style: 'currency',
     currency: 'INR',
@@ -93,7 +94,8 @@ export function formatCurrency(value: number): string {
   }).format(value)
 }
 
-export function formatPct(value: number, decimals = 2): string {
+export function formatPct(value: number | null | undefined, decimals = 2): string {
+  if (value == null || !Number.isFinite(value)) return '—'
   return `${value >= 0 ? '+' : ''}${value.toFixed(decimals)}%`
 }
 

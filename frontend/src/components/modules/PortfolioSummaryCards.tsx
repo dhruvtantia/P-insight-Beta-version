@@ -113,7 +113,7 @@ export function PortfolioSummaryCards({ summary, loading = false }: PortfolioSum
     )
   }
 
-  const pnlPositive = summary ? summary.total_pnl >= 0 : null
+  const pnlPositive = summary?.total_pnl != null ? summary.total_pnl >= 0 : null
   const PnLIcon = pnlPositive === false ? TrendingDown : TrendingUp
 
   const cards: CardConfig[] = [
@@ -128,12 +128,10 @@ export function PortfolioSummaryCards({ summary, loading = false }: PortfolioSum
       tooltipText: 'The total amount you have invested — calculated as the sum of (quantity × average cost) for each holding.',
     },
     {
-      title:     'Current Value',
+      title:     summary?.valuation_complete === false ? 'Available Value (partial)' : 'Current Value',
       value:     summary ? formatCurrency(summary.total_value) : '—',
-      subtitle:  summary
-        ? `${summary.total_value >= summary.total_cost ? '▲' : '▼'} vs ₹${Math.round(summary.total_cost / 100000)}L invested`
-        : 'No data',
-      positive:  summary ? summary.total_value >= summary.total_cost : null,
+      subtitle: summary ? `${summary.priced_holdings ?? 0}/${summary.num_holdings} holdings priced · ${summary.coverage_pct ?? 0}% coverage` : 'No data',
+      positive: null,
       Icon:      IndianRupee,
       iconBg:    'bg-indigo-50',
       iconColor: 'text-indigo-600',
@@ -142,9 +140,9 @@ export function PortfolioSummaryCards({ summary, loading = false }: PortfolioSum
     {
       title:     'Unrealised P&L',
       value:     summary ? formatCurrency(summary.total_pnl) : '—',
-      subtitle:  summary
+      subtitle: summary?.total_pnl != null && summary.total_cost != null && summary.total_cost > 0
         ? `${pnlPositive ? '▲ Profit' : '▼ Loss'} of ${Math.abs(summary.total_pnl / summary.total_cost * 100).toFixed(1)}% on invested capital`
-        : 'No data',
+        : 'Unavailable until all holdings have usable prices',
       positive:  pnlPositive,
       Icon:      PnLIcon,
       iconBg:    pnlPositive === false ? 'bg-red-50' : 'bg-emerald-50',

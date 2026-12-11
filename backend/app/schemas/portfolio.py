@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field, ConfigDict
 from typing import Optional, Literal
 from datetime import datetime
 from app.core.public_errors import SafePriceReason
+from app.market_data.contracts import Observation
 
 
 # ─── Holding Schemas ──────────────────────────────────────────────────────────
@@ -89,12 +90,16 @@ class HoldingResponse(HoldingBase):
         return None
 
 
-class HoldingEnriched(HoldingBase):
+class ObservedHolding(HoldingBase):
+    price_observation: Observation | None = None
+
+
+class HoldingEnriched(ObservedHolding):
     """
     HoldingBase extended with pre-computed portfolio-level metrics.
     Returned by /portfolio/full — saves frontend from recomputing these.
     """
-    market_value: Optional[float] = Field(None, description="quantity × current_price (or avg_cost fallback)")
+    market_value: Optional[float] = Field(None, description="quantity × a usable observed current_price; unavailable otherwise")
     pnl:          Optional[float] = Field(None, description="(current_price − avg_cost) × quantity")
     pnl_pct:      Optional[float] = Field(None, description="P&L as % of cost basis")
     weight:       Optional[float] = Field(None, description="holding's % share of total portfolio value")
@@ -126,10 +131,17 @@ class PortfolioResponse(PortfolioBase):
 
 class PortfolioSummary(BaseModel):
     """High-level portfolio KPIs for the dashboard header cards."""
-    total_value: float
-    total_cost: float
-    total_pnl: float
-    total_pnl_pct: float
+    total_value: float | None
+    total_cost: float | None
+    total_pnl: float | None
+    total_pnl_pct: float | None
+    valuation_complete: bool = False
+    priced_holdings: int = 0
+    missing_holdings: int = 0
+    coverage_pct: float = 0
+    currency: str = 'INR'
+    valuation_basis: str = 'available_prices'
+    unsupported_currency_holdings: int = 0
     num_holdings: int
     top_sector: Optional[str] = None
     data_source: str = "unknown"

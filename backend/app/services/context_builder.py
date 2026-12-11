@@ -42,9 +42,9 @@ logger = logging.getLogger(__name__)
 class HoldingCtx:
     ticker:     str
     name:       str
-    weight_pct: float
-    value:      float
-    pnl_pct:    float
+    weight_pct: float | None
+    value:      float | None
+    pnl_pct:    float | None
     sector:     str
 
 
@@ -99,10 +99,10 @@ class PortfolioContext:
     source:         str
 
     # KPIs
-    total_value:    float
-    total_cost:     float
-    total_pnl:      float
-    total_pnl_pct:  float
+    total_value:    float | None
+    total_cost:     float | None
+    total_pnl:      float | None
+    total_pnl_pct:  float | None
     num_holdings:   int
 
     # Holdings
@@ -204,14 +204,14 @@ class PortfolioContextBuilder:
             HoldingCtx(
                 ticker     = h.get("ticker") or "",
                 name       = h.get("name") or "",
-                weight_pct = round(float(h.get("weight") or 0), 2),
-                value      = round(float(h.get("market_value") or 0), 2),
-                pnl_pct    = round(float(h.get("pnl_pct") or 0), 2),
+                weight_pct = round(h["weight"],2) if h.get("weight") is not None else None,
+                value      = round(h["market_value"],2) if h.get("market_value") is not None else None,
+                pnl_pct    = round(h["pnl_pct"],2) if h.get("pnl_pct") is not None else None,
                 sector     = h.get("sector") or "Unknown",
             )
             for h in enriched
         ]
-        rows.sort(key=lambda x: x.weight_pct, reverse=True)
+        rows.sort(key=lambda x: x.weight_pct if x.weight_pct is not None else -1, reverse=True)
         return rows[:top_n]
 
     def _build_sector_context(self, sectors: list[SectorAllocation]) -> list[SectorCtx]:

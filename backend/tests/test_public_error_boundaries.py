@@ -17,6 +17,10 @@ PRIVATE_DETAIL = "fixture-password=private /private/fixture.db https://private.e
 CSV = b"ticker,quantity,average_cost\nTCS,10,1000\n"
 
 
+# External adapters are exercised with mocked transports in this integration profile.
+pytestmark = pytest.mark.provider_integration
+
+
 @pytest.mark.parametrize("route", [
     "/api/v1/upload/confirm", "/api/v1/upload/v2/confirm", "/api/v1/portfolios/1/refresh",
 ])
@@ -249,7 +253,8 @@ def test_news_and_event_failure_remain_unavailable_without_raw_text(client, monk
     monkeypatch.setattr(live_provider, "_fetch_newsapi_articles", failure)
     monkeypatch.setattr(UploadedPortfolioProvider, "get_events", async_failure)
     path = "/api/v1/news/" if boundary == "news" else "/api/v1/news/events"
-    response = client.get(path + "?mode=uploaded&tickers=TCS.NS")
+    mode = "live" if boundary == "news" else "uploaded"
+    response = client.get(path + f"?mode={mode}&tickers=TCS.NS")
     assert response.status_code == 200
     assert response.json()[f"{boundary}_status"] == "unavailable"
     assert "fixture-password" not in response.text

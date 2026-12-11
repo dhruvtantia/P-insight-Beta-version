@@ -64,6 +64,7 @@ export interface DataModeConfig {
 // ─── Portfolio ────────────────────────────────────────────────────────────────
 
 export interface Holding {
+  price_observation?: import('@/generated/api-types').components['schemas']['Observation'] | null
   id?: number
   ticker: string
   name: string
@@ -90,21 +91,28 @@ export interface Holding {
   fundamentals_status?: 'fetched' | 'unavailable' | 'pending' | null
   enrichment_status?:   'enriched' | 'partial' | 'failed' | 'pending' | null
   // Derived (computed on frontend)
-  market_value?: number
+  market_value?: number | null
   market_value_uses_fallback?: boolean
-  pnl?: number
-  pnl_pct?: number
-  weight?: number
+  pnl?: number | null
+  pnl_pct?: number | null
+  weight?: number | null
 }
 
 export interface PortfolioSummary {
-  total_value: number
-  total_cost: number
-  total_pnl: number
-  total_pnl_pct: number
+  total_value: number | null
+  total_cost: number | null
+  total_pnl: number | null
+  total_pnl_pct: number | null
   num_holdings: number
   top_sector: string | null
   data_source: DataMode
+  valuation_complete?: boolean
+  priced_holdings?: number
+  missing_holdings?: number
+  coverage_pct?: number
+  currency?: string
+  valuation_basis?: string
+  unsupported_currency_holdings?: number
 }
 
 export interface SectorAllocation {
@@ -1323,9 +1331,9 @@ export interface SourceMetaPayload {
 export interface HoldingBrief {
   ticker:     string
   name:       string
-  weight_pct: number
-  value:      number
-  pnl_pct:    number
+  weight_pct: number | null
+  value:      number | null
+  pnl_pct:    number | null
   sector:     string
 }
 
@@ -1357,10 +1365,10 @@ export interface PortfolioContextPayload {
   portfolio_id:          number
   portfolio_name:        string
   source:                string
-  total_value:           number
-  total_cost:            number
-  total_pnl:             number
-  total_pnl_pct:         number
+  total_value:           number | null
+  total_cost:            number | null
+  total_pnl:             number | null
+  total_pnl_pct:         number | null
   num_holdings:          number
   top_holdings:          HoldingBrief[]
   sector_allocation:     SectorBrief[]

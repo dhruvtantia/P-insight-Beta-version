@@ -7,6 +7,10 @@ from app.core.public_errors import FailureReason
 from app.schemas.portfolio import HoldingBase
 
 
+# External adapters are exercised with mocked transports in this integration profile.
+pytestmark = pytest.mark.provider_integration
+
+
 def _holding():
     return HoldingBase(
         ticker="FIXTURE.NS", name="FIXTURE.NS", quantity=2, average_cost=100,
@@ -124,7 +128,8 @@ def test_disabled_market_data_upload_is_usable_without_false_provider_labels(
     full = client.get("/api/v1/portfolio/full?mode=uploaded")
     assert full.status_code == 200
     assert full.json()["meta"]["data_classification"] == "user_supplied"
-    assert full.json()["holdings"][0]["market_value_uses_fallback"] is True
+    assert full.json()["holdings"][0]["market_value_uses_fallback"] is False
+    assert full.json()["summary"]["total_value"] is None
 
 
 def test_disabled_market_data_legacy_upload_does_not_fetch_prices(

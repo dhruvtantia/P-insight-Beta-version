@@ -174,6 +174,8 @@ class RevisionService:
         ).with_for_update())
         if portfolio is None:
             raise ValueError("Portfolio not found")
+        from app.models.market_observation import MarketObservation
+        self.db.execute(delete(MarketObservation).where(MarketObservation.portfolio_id == portfolio_id))
         from app.services.durable_jobs import remove_portfolio_jobs
         remove_portfolio_jobs(self.db, portfolio_id)
         rows = list(self.db.execute(select(
@@ -363,6 +365,8 @@ class RevisionService:
         from app.services.durable_jobs import JobQueue
         self.db.flush()
         self.db.execute(delete(PortfolioHistory).where(PortfolioHistory.portfolio_id == portfolio_id))
+        from app.market_data.storage import record_accepted_prices
+        record_accepted_prices(self.db, portfolio, holdings, revision.accepted_at)
         queue = JobQueue(self.db)
         queue.supersede(portfolio_id, revision.id)
         if settings.UPLOAD_SCHEDULE_ENRICHMENT:

@@ -53,6 +53,10 @@ ConversationHistory = list[dict[str, str]]
 
 # ─── System prompt template ───────────────────────────────────────────────────
 
+def _observed_number(value):
+    return 'unavailable' if value is None else f'{value:,.2f}'
+
+
 def _render_system_prompt(ctx: PortfolioContext) -> str:
     """
     Render a clean text system prompt from a PortfolioContext.
@@ -78,9 +82,9 @@ def _render_system_prompt(ctx: PortfolioContext) -> str:
         "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━",
         "",
         "SUMMARY",
-        f"  Total Value : ₹{ctx.total_value:,.0f}",
-        f"  Total Cost  : ₹{ctx.total_cost:,.0f}",
-        f"  P&L         : ₹{ctx.total_pnl:,.0f}  ({ctx.total_pnl_pct:+.2f}%)",
+        f"  Total Value : {_observed_number(ctx.total_value)}",
+        f"  Total Cost  : {_observed_number(ctx.total_cost)}",
+        f"  P&L         : {_observed_number(ctx.total_pnl)} ({_observed_number(ctx.total_pnl_pct)})",
         f"  Holdings    : {ctx.num_holdings}",
         "",
     ]
@@ -90,7 +94,7 @@ def _render_system_prompt(ctx: PortfolioContext) -> str:
     lines.append("  Ticker       Weight%   P&L%    Sector")
     for h in ctx.top_holdings[:10]:
         lines.append(
-            f"  {h.ticker:<12} {h.weight_pct:>6.1f}%  {h.pnl_pct:>+6.1f}%  {h.sector}"
+            f"  {h.ticker:<12} {_observed_number(h.weight_pct)}% {_observed_number(h.pnl_pct)}% {h.sector}"
         )
     lines.append("")
 

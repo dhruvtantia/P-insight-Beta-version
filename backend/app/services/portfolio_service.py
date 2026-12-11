@@ -24,7 +24,7 @@ from app.schemas.portfolio import (
     FundamentalsSummary,
     PortfolioBundleMeta,
 )
-from app.services.price_enrichment_service import valuation_price_and_fallback
+from app.market_data.read import observation_for, usable
 
 
 class PortfolioReadService:
@@ -110,6 +110,13 @@ class PortfolioReadService:
         from app.services.revision_service import verify_active_projection
 
         verify_active_projection(self.db, portfolio, holdings)
+        from app.market_data.storage import current_observations, price_for
+        grouped={}
+        for observation in current_observations(self.db,portfolio,kind='price'):
+            grouped.setdefault(observation.ticker,[]).append(observation)
+        now=datetime.now(timezone.utc)
+        for holding in holdings:
+            holding.price_observation=price_for(self.db,portfolio,holding,now=now,observations=grouped.get(holding.ticker,[]))
         return holdings
 
     # ── Canonical portfolio calculations ─────────────────────────────────────
@@ -119,26 +126,29 @@ class PortfolioReadService:
         valuation_rows = []
         total_value = 0.0
         for h in holdings:
-            valuation_price, uses_fallback, canonical_status = valuation_price_and_fallback(h)
-            market_val = h.quantity * (valuation_price or 0)
-            valuation_rows.append((h, valuation_price, uses_fallback, canonical_status, market_val))
-            total_value += market_val
+            observation=observation_for(h)
+            valuation_price=observation.value if usable(observation,h) else None
+            market_val=h.quantity*valuation_price if valuation_price is not None else None
+            valuation_rows.append((h, observation, valuation_price, observation.quality, market_val))
+            total_value += market_val if market_val is not None else 0
 
         enriched: list[dict] = []
 
-        for h, valuation_price, market_value_uses_fallback, canonical_status, market_val in valuation_rows:
-            trusted_current_price = not market_value_uses_fallback and h.current_price is not None
+        complete=all(row[-1] is not None for row in valuation_rows)
+        for h, observation, valuation_price, canonical_status, market_val in valuation_rows:
+            market_value_uses_fallback=False
+            trusted_current_price=valuation_price is not None
             pnl = (
-                (h.current_price - h.average_cost) * h.quantity
+                (valuation_price - h.average_cost) * h.quantity
                 if trusted_current_price
                 else None
             )
             pnl_pct = (
-                (h.current_price - h.average_cost) / h.average_cost * 100
+                (valuation_price - h.average_cost) / h.average_cost * 100
                 if trusted_current_price and h.average_cost > 0
                 else None
             )
-            weight = (market_val / total_value * 100) if total_value > 0 else 0.0
+            weight = (market_val / total_value * 100) if complete and total_value > 0 else None
 
             if hasattr(h, "model_dump"):
                 h_dict = h.model_dump()
@@ -152,7 +162,7 @@ class PortfolioReadService:
                     "current_price": h.current_price,
                     "sector": h.sector,
                     "asset_class": getattr(h, "asset_class", None) or "Equity",
-                    "currency": getattr(h, "currency", None) or "INR",
+                    "currency": getattr(h, "currency", None),
                     "industry": getattr(h, "industry", None),
                     "purchase_date": getattr(h, "purchase_date", None),
                     "notes": getattr(h, "notes", None),
@@ -166,6 +176,10 @@ class PortfolioReadService:
                     "enrichment_status": getattr(h, "enrichment_status", None),
                 }
 
+            h_dict['price_observation']=observation.model_dump(mode='json')
+            h_dict['current_price']=observation.value
+            h_dict['price_source']=observation.source
+            h_dict['price_timestamp']=observation.as_of
             h_dict["price_status"] = canonical_status
             h_dict["price_failure_reason"] = public_reason(
                 h_dict.get("price_failure_reason"), FailureReason.PRICE_FAILED
@@ -173,10 +187,10 @@ class PortfolioReadService:
             if market_value_uses_fallback and not h_dict.get("price_source"):
                 h_dict["price_source"] = "average_cost"
 
-            h_dict["market_value"] = round(market_val, 2)
+            h_dict["market_value"] = round(market_val, 2) if market_val is not None else None
             h_dict["pnl"]          = round(pnl, 2) if pnl is not None else None
             h_dict["pnl_pct"]      = round(pnl_pct, 4) if pnl_pct is not None else None
-            h_dict["weight"]       = round(weight, 4)
+            h_dict["weight"]       = round(weight, 4) if weight is not None else None
             h_dict["market_value_uses_fallback"] = market_value_uses_fallback
             enriched.append(h_dict)
 
@@ -198,9 +212,12 @@ class PortfolioReadService:
             )
 
         total_value = sum(float(h.get("market_value") or 0) for h in enriched)
+        currency_invalid=sum(h.get('currency')!='INR' for h in enriched)
+        priced=sum(h.get('market_value') is not None for h in enriched)
+        complete=priced==len(enriched) and not currency_invalid
         total_cost = sum(
             float(h.get("quantity") or 0) * float(h.get("average_cost") or 0)
-            for h in enriched
+            for h in enriched if h.get('currency')=='INR'
         )
         total_pnl = total_value - total_cost
         total_pnl_pct = (total_pnl / total_cost * 100) if total_cost > 0 else 0.0
@@ -211,10 +228,12 @@ class PortfolioReadService:
         top_sector = max(sector_values, key=sector_values.get) if sector_values else None
 
         return PortfolioSummary(
-            total_value=round(total_value, 2),
-            total_cost=round(total_cost, 2),
-            total_pnl=round(total_pnl, 2),
-            total_pnl_pct=round(total_pnl_pct, 2),
+            total_value=round(total_value,2) if priced else None,
+            total_cost=round(total_cost,2) if not currency_invalid else None,
+            total_pnl=round(total_pnl,2) if complete else None,
+            total_pnl_pct=round(total_pnl_pct,2) if complete else None,
+            valuation_complete=complete, priced_holdings=priced, missing_holdings=len(enriched)-priced,
+            coverage_pct=round(100*priced/len(enriched),2), unsupported_currency_holdings=currency_invalid,
             num_holdings=len(enriched),
             top_sector=top_sector,
             data_source=data_source,
@@ -226,6 +245,8 @@ class PortfolioReadService:
         total_value = sum(float(h.get("market_value") or 0) for h in enriched)
 
         for h in enriched:
+            if h.get('market_value') is None:
+                continue
             sector = h.get("sector") or "Unknown"
             if sector not in sector_data:
                 sector_data[sector] = {"value": 0.0, "count": 0}
@@ -262,7 +283,7 @@ class PortfolioReadService:
         diversification score, and risk profile classification all use the same
         thresholds and weighting scheme.
         """
-        if not enriched:
+        if not enriched or any(h.get('weight') is None for h in enriched):
             return None
 
         num_holdings = len(enriched)
@@ -390,7 +411,7 @@ class PortfolioService:
     async def get_holdings(self) -> list[dict]:
         """Fetch holdings from the active data provider."""
         holdings = await self.provider.get_holdings()
-        return [h.model_dump() for h in holdings]
+        return self.reader.compute_holding_metrics(holdings)
 
     async def get_summary(self) -> PortfolioSummary:
         """Compute portfolio-level KPIs."""
@@ -462,13 +483,7 @@ class PortfolioService:
             status = h.get("price_status") or "unknown"
             price_coverage[status] = price_coverage.get(status, 0) + 1
 
-        trusted_price_statuses = {"live", "uploaded_current_price"}
-        partial_data = any(
-            h.get("current_price") is None
-            or h.get("data_source") == "unavailable"
-            or (h.get("price_status") or "unknown") not in trusted_price_statuses
-            for h in enriched
-        )
+        partial_data = any(h.get('market_value') is None for h in enriched)
 
         # Enrichment complete — check whether any holdings are still pending
         enrichment_complete = True
@@ -583,7 +598,7 @@ class PortfolioService:
         sectors = self.reader.compute_sector_allocation_from_enriched(enriched)
 
         # ── Risk snapshot ──────────────────────────────────────────────────────
-        risk_snapshot = self.reader.compute_risk_snapshot(enriched, sectors)
+        risk_snapshot = self.reader.compute_risk_snapshot(enriched, sectors) if summary.valuation_complete else None
 
         # ── Fundamentals summary (fast DB count, no API call) ──────────────────
         fundamentals_summary = self._compute_fundamentals_summary(portfolio_id)

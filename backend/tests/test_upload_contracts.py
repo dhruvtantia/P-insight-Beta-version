@@ -90,8 +90,8 @@ def test_upload_v2_confirm_contract(client, monkeypatch):
     assert all(holding["enrichment_status"] == "pending" for holding in query_payload["holdings"])
     assert all(holding["fundamentals_status"] == "pending" for holding in query_payload["holdings"])
     assert all(holding["price_status"] == "uploaded_current_price" for holding in query_payload["holdings"])
-    assert all(holding["price_source"] == "uploaded_csv" for holding in query_payload["holdings"])
-    assert all(holding["price_timestamp"] is None for holding in query_payload["holdings"])
+    assert all(holding["price_source"] == "uploaded" for holding in query_payload["holdings"])
+    assert all(holding["price_timestamp"] is not None for holding in query_payload["holdings"])  # Recorded time, not a claimed market quote time.
     assert all(holding["price_failure_reason"] is None for holding in query_payload["holdings"])
 
     status_path = client.get(f"/api/v1/upload/v2/status/{payload['portfolio_id']}")
@@ -178,11 +178,11 @@ def test_upload_status_contract_reports_mixed_terminal_enrichment(client, monkey
         for holding in payload["holdings"]
     )
     by_ticker = {holding["ticker"]: holding for holding in payload["holdings"]}
-    assert by_ticker["INFY"]["price_status"] == "live"
-    assert by_ticker["INFY"]["price_source"] == "yfinance"
+    assert by_ticker["INFY"]["price_status"] == "unknown"
+    assert by_ticker["INFY"]["price_source"] == "legacy_unverified"
     assert by_ticker["INFY"]["price_failure_reason"] is None
     assert by_ticker["TCS"]["price_status"] == "provider_failed"
-    assert by_ticker["TCS"]["price_source"] == "yfinance"
+    assert by_ticker["TCS"]["price_source"] == "legacy_unverified"
     assert by_ticker["TCS"]["price_failure_reason"] == "yfinance unavailable"
 
 

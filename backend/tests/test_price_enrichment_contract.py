@@ -1,5 +1,10 @@
+import pytest
 import pandas as pd
 from types import SimpleNamespace
+
+
+# External adapters are exercised with mocked transports in this integration profile.
+pytestmark = pytest.mark.provider_integration
 
 
 def test_persist_price_outcomes_preserves_uploaded_current_price_on_provider_failure():

@@ -218,7 +218,7 @@ class PortfolioManagerService:
                     getattr(h, "price_source", None)
                     or ("uploaded_csv" if h.current_price is not None else None)
                 ),
-                price_timestamp=getattr(h, "price_timestamp", None),
+                price_timestamp=getattr(h, "price_timestamp", None) or (now if h.current_price is not None else None),
                 price_failure_reason=getattr(h, "price_failure_reason", None),
                 sector=h.sector,
                 industry=getattr(h, "industry", None),
@@ -348,7 +348,7 @@ class PortfolioManagerService:
                         else "uploaded_csv" if h.current_price is not None else None
                     )
                 ),
-                price_timestamp=getattr(h, "price_timestamp", None),
+                price_timestamp=getattr(h, "price_timestamp", None) or (now if h.current_price is not None else None),
                 price_failure_reason=getattr(h, "price_failure_reason", None),
                 sector=h.sector,
                 industry=getattr(h, "industry", None),

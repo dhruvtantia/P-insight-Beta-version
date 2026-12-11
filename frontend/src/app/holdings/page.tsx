@@ -35,8 +35,8 @@ export default function HoldingsPage() {
           {[
             { label: 'Total Value', value: formatCurrency(summary.total_value) },
             { label: 'Total Cost',  value: formatCurrency(summary.total_cost) },
-            { label: 'Total P&L',   value: formatCurrency(summary.total_pnl), colored: true, positive: summary.total_pnl >= 0 },
-            { label: 'P&L %',       value: formatPct(summary.total_pnl_pct), colored: true, positive: summary.total_pnl_pct >= 0 },
+            { label: 'Total P&L',   value: formatCurrency(summary.total_pnl), colored: true, positive: summary.total_pnl != null && summary.total_pnl >= 0 },
+            { label: 'P&L %',       value: formatPct(summary.total_pnl_pct), colored: true, positive: summary.total_pnl_pct != null && summary.total_pnl_pct >= 0 },
           ].map(({ label, value, colored, positive }) => (
             <div key={label} className="card p-4">
               <p className="text-xs text-slate-500 mb-1">{label}</p>

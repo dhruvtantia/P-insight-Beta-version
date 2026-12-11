@@ -176,7 +176,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/HoldingBase"
+                    "$ref": "#/components/schemas/ObservedHolding"
                   },
                   "title": "Response Get Holdings Api V1 Portfolio  Get"
                 }
@@ -4319,6 +4319,111 @@
         }
       }
     },
+    "/api/v1/portfolios/{portfolio_id}/observations": {
+      "get": {
+        "tags": [
+          "Data quality"
+        ],
+        "summary": "Observations",
+        "operationId": "observations_api_v1_portfolios__portfolio_id__observations_get",
+        "parameters": [
+          {
+            "name": "portfolio_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Portfolio Id"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "instrument",
+                    "profile",
+                    "price",
+                    "fundamentals",
+                    "peers",
+                    "history"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2000,
+              "minimum": 1,
+              "default": 200,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObservationPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "tags": [
@@ -6861,225 +6966,6 @@
         ],
         "title": "HistoryPoint"
       },
-      "HoldingBase": {
-        "properties": {
-          "ticker": {
-            "type": "string",
-            "title": "Ticker",
-            "description": "Stock ticker symbol",
-            "example": "TCS.NS"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name",
-            "example": "Tata Consultancy Services"
-          },
-          "quantity": {
-            "type": "number",
-            "exclusiveMinimum": 0.0,
-            "title": "Quantity",
-            "example": 30
-          },
-          "average_cost": {
-            "type": "number",
-            "exclusiveMinimum": 0.0,
-            "title": "Average Cost",
-            "example": 3500.0
-          },
-          "current_price": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Current Price",
-            "example": 3820.0
-          },
-          "sector": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Sector",
-            "example": "Information Technology"
-          },
-          "industry": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Industry",
-            "example": "IT Services & Consulting"
-          },
-          "asset_class": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Asset Class",
-            "default": "Equity",
-            "example": "Equity"
-          },
-          "currency": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Currency",
-            "default": "INR",
-            "example": "INR"
-          },
-          "purchase_date": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Purchase Date",
-            "description": "Date of purchase (YYYY-MM-DD or as found in the file)",
-            "example": "2023-04-15"
-          },
-          "notes": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Notes",
-            "description": "Free-text user annotations from the uploaded file"
-          },
-          "data_source": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Data Source",
-            "example": "live"
-          },
-          "price_status": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Price Status",
-            "description": "Price state: live|stale|missing|fallback_average_cost|uploaded_current_price|broker_reported|provider_failed|pending|unknown"
-          },
-          "price_source": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Price Source",
-            "description": "Provider/source for the current price: yfinance|uploaded_csv|broker_reported|db_only|average_cost|unknown"
-          },
-          "price_timestamp": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Price Timestamp",
-            "description": "UTC timestamp when the price was fetched or recorded"
-          },
-          "price_failure_reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Price Failure Reason",
-            "description": "Reason the live provider could not supply a price"
-          },
-          "sector_status": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Sector Status",
-            "description": "Source that resolved this sector: from_file|yfinance|fmp|static_map|unknown"
-          },
-          "fundamentals_status": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Fundamentals Status",
-            "description": "Whether fundamentals were fetched at upload: fetched|unavailable|pending"
-          },
-          "enrichment_status": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Enrichment Status",
-            "description": "Overall enrichment quality: enriched|partial|failed|pending"
-          }
-        },
-        "type": "object",
-        "required": [
-          "ticker",
-          "name",
-          "quantity",
-          "average_cost"
-        ],
-        "title": "HoldingBase"
-      },
       "HoldingBrief": {
         "properties": {
           "ticker": {
@@ -7091,15 +6977,36 @@
             "title": "Name"
           },
           "weight_pct": {
-            "type": "number",
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Weight Pct"
           },
           "value": {
-            "type": "number",
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Value"
           },
           "pnl_pct": {
-            "type": "number",
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Pnl Pct"
           },
           "sector": {
@@ -7522,6 +7429,16 @@
             "title": "Enrichment Status",
             "description": "Overall enrichment quality: enriched|partial|failed|pending"
           },
+          "price_observation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Observation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "market_value": {
             "anyOf": [
               {
@@ -7532,7 +7449,7 @@
               }
             ],
             "title": "Market Value",
-            "description": "quantity \u00d7 current_price (or avg_cost fallback)"
+            "description": "quantity \u00d7 a usable observed current_price; unavailable otherwise"
           },
           "pnl": {
             "anyOf": [
@@ -7639,6 +7556,16 @@
             "type": "string",
             "title": "Peers Status",
             "default": "pending"
+          },
+          "price_observation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Observation"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "price_status": {
             "anyOf": [
@@ -8049,6 +7976,435 @@
           "scaffolded"
         ],
         "title": "NewsResponse"
+      },
+      "Observation": {
+        "properties": {
+          "ticker": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 1,
+            "pattern": "^[A-Z0-9][A-Z0-9_.:-]*$",
+            "title": "Ticker"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "instrument",
+              "profile",
+              "price",
+              "fundamentals",
+              "peers",
+              "history"
+            ],
+            "title": "Kind"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "items": {},
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "INR"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "unit": {
+            "type": "string",
+            "maxLength": 32,
+            "title": "Unit"
+          },
+          "as_of": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "timestamp_kind": {
+            "type": "string",
+            "enum": [
+              "market",
+              "recorded",
+              "unknown"
+            ],
+            "title": "Timestamp Kind",
+            "default": "market"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "uploaded",
+              "local_fixture",
+              "offline",
+              "legacy_unverified"
+            ],
+            "title": "Source"
+          },
+          "quality": {
+            "type": "string",
+            "enum": [
+              "available",
+              "synthetic",
+              "missing",
+              "stale",
+              "provider_failed",
+              "unsupported",
+              "uploaded_current_price",
+              "unknown"
+            ],
+            "title": "Quality"
+          },
+          "coverage": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Coverage"
+          },
+          "metric": {
+            "type": "string",
+            "enum": [
+              "identity",
+              "classification",
+              "close",
+              "pe_ratio",
+              "symbols"
+            ],
+            "title": "Metric"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "provider_disabled",
+                  "timeout",
+                  "rate_limited",
+                  "provider_failed",
+                  "invalid_response",
+                  "unresolved_instrument",
+                  "unsupported_currency",
+                  "not_applicable",
+                  "missing_provenance",
+                  "no_observation"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "ticker",
+          "kind",
+          "currency",
+          "unit",
+          "as_of",
+          "source",
+          "quality",
+          "coverage",
+          "metric"
+        ],
+        "title": "Observation"
+      },
+      "ObservationPage": {
+        "properties": {
+          "portfolio_id": {
+            "type": "integer",
+            "title": "Portfolio Id"
+          },
+          "revision_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision Id"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "observations": {
+            "items": {
+              "$ref": "#/components/schemas/Observation"
+            },
+            "type": "array",
+            "title": "Observations"
+          }
+        },
+        "type": "object",
+        "required": [
+          "portfolio_id",
+          "revision_id",
+          "total",
+          "observations"
+        ],
+        "title": "ObservationPage"
+      },
+      "ObservedHolding": {
+        "properties": {
+          "ticker": {
+            "type": "string",
+            "title": "Ticker",
+            "description": "Stock ticker symbol",
+            "example": "TCS.NS"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "example": "Tata Consultancy Services"
+          },
+          "quantity": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Quantity",
+            "example": 30
+          },
+          "average_cost": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Average Cost",
+            "example": 3500.0
+          },
+          "current_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Price",
+            "example": 3820.0
+          },
+          "sector": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sector",
+            "example": "Information Technology"
+          },
+          "industry": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Industry",
+            "example": "IT Services & Consulting"
+          },
+          "asset_class": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Class",
+            "default": "Equity",
+            "example": "Equity"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency",
+            "default": "INR",
+            "example": "INR"
+          },
+          "purchase_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purchase Date",
+            "description": "Date of purchase (YYYY-MM-DD or as found in the file)",
+            "example": "2023-04-15"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes",
+            "description": "Free-text user annotations from the uploaded file"
+          },
+          "data_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Source",
+            "example": "live"
+          },
+          "price_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Status",
+            "description": "Price state: live|stale|missing|fallback_average_cost|uploaded_current_price|broker_reported|provider_failed|pending|unknown"
+          },
+          "price_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Source",
+            "description": "Provider/source for the current price: yfinance|uploaded_csv|broker_reported|db_only|average_cost|unknown"
+          },
+          "price_timestamp": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Timestamp",
+            "description": "UTC timestamp when the price was fetched or recorded"
+          },
+          "price_failure_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Failure Reason",
+            "description": "Reason the live provider could not supply a price"
+          },
+          "sector_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sector Status",
+            "description": "Source that resolved this sector: from_file|yfinance|fmp|static_map|unknown"
+          },
+          "fundamentals_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fundamentals Status",
+            "description": "Whether fundamentals were fetched at upload: fetched|unavailable|pending"
+          },
+          "enrichment_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enrichment Status",
+            "description": "Overall enrichment quality: enriched|partial|failed|pending"
+          },
+          "price_observation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Observation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "ticker",
+          "name",
+          "quantity",
+          "average_cost"
+        ],
+        "title": "ObservedHolding"
       },
       "OptimizationFullResponse": {
         "properties": {
@@ -8568,19 +8924,47 @@
             "title": "Source"
           },
           "total_value": {
-            "type": "number",
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Total Value"
           },
           "total_cost": {
-            "type": "number",
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Total Cost"
           },
           "total_pnl": {
-            "type": "number",
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Total Pnl"
           },
           "total_pnl_pct": {
-            "type": "number",
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Total Pnl Pct"
           },
           "num_holdings": {
@@ -9353,20 +9737,83 @@
       "PortfolioSummary": {
         "properties": {
           "total_value": {
-            "type": "number",
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Total Value"
           },
           "total_cost": {
-            "type": "number",
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Total Cost"
           },
           "total_pnl": {
-            "type": "number",
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Total Pnl"
           },
           "total_pnl_pct": {
-            "type": "number",
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Total Pnl Pct"
+          },
+          "valuation_complete": {
+            "type": "boolean",
+            "title": "Valuation Complete",
+            "default": false
+          },
+          "priced_holdings": {
+            "type": "integer",
+            "title": "Priced Holdings",
+            "default": 0
+          },
+          "missing_holdings": {
+            "type": "integer",
+            "title": "Missing Holdings",
+            "default": 0
+          },
+          "coverage_pct": {
+            "type": "number",
+            "title": "Coverage Pct",
+            "default": 0
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency",
+            "default": "INR"
+          },
+          "valuation_basis": {
+            "type": "string",
+            "title": "Valuation Basis",
+            "default": "available_prices"
+          },
+          "unsupported_currency_holdings": {
+            "type": "integer",
+            "title": "Unsupported Currency Holdings",
+            "default": 0
           },
           "num_holdings": {
             "type": "integer",
@@ -10159,6 +10606,16 @@
           "price_source": {
             "type": "string",
             "title": "Price Source"
+          },
+          "price_observation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Observation"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -10251,6 +10708,26 @@
           "price_freshness_note": {
             "type": "string",
             "title": "Price Freshness Note"
+          },
+          "priced_holdings": {
+            "type": "integer",
+            "title": "Priced Holdings",
+            "default": 0
+          },
+          "missing_holdings": {
+            "type": "integer",
+            "title": "Missing Holdings",
+            "default": 0
+          },
+          "coverage_pct": {
+            "type": "number",
+            "title": "Coverage Pct",
+            "default": 0
+          },
+          "valuation_complete": {
+            "type": "boolean",
+            "title": "Valuation Complete",
+            "default": false
           }
         },
         "type": "object",

@@ -61,9 +61,9 @@ class RecentChanges(BaseModel):
 class HoldingBrief(BaseModel):
     ticker:     str
     name:       str
-    weight_pct: float
-    value:      float
-    pnl_pct:    float
+    weight_pct: float | None
+    value:      float | None
+    pnl_pct:    float | None
     sector:     str
 
 
@@ -97,10 +97,10 @@ class PortfolioContextPayload(BaseModel):
     source:         str
 
     # KPIs
-    total_value:    float
-    total_cost:     float
-    total_pnl:      float
-    total_pnl_pct:  float
+    total_value:    float | None
+    total_cost:     float | None
+    total_pnl:      float | None
+    total_pnl_pct:  float | None
     num_holdings:   int
 
     # Top holdings

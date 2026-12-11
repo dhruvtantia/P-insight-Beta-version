@@ -20,6 +20,7 @@ from fastapi.testclient import TestClient
 from app.db.database import Base, SessionLocal, engine
 from app.main import app
 from app.models.portfolio import Holding, Portfolio
+from datetime import datetime, timezone
 
 
 @pytest.fixture(autouse=True)
@@ -78,8 +79,9 @@ def seed_uploaded_portfolio():
                         quantity=10,
                         average_cost=1000,
                         current_price=1100,
-                        price_status="live",
-                        price_source="yfinance",
+                        price_status="uploaded_current_price",
+                        price_source="uploaded_csv",
+                        price_timestamp=datetime.now(timezone.utc),
                         sector="Information Technology",
                         asset_class="Equity",
                         currency="INR",
@@ -96,6 +98,7 @@ def seed_uploaded_portfolio():
                         current_price=1450,
                         price_status="uploaded_current_price",
                         price_source="uploaded_csv",
+                        price_timestamp=datetime.now(timezone.utc),
                         sector="Information Technology",
                         asset_class="Equity",
                         currency="INR",
@@ -117,3 +120,10 @@ def seed_uploaded_portfolio():
             db.close()
 
     return _seed
+
+
+@pytest.fixture(autouse=True)
+def explicit_mocked_provider_integration(request, monkeypatch):
+    if request.node.get_closest_marker('provider_integration'):
+        from app.core.config import settings
+        monkeypatch.setattr(settings, 'EXTERNAL_PROVIDER_INTEGRATION_ENABLED', True)

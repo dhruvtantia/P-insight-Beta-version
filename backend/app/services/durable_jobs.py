@@ -243,6 +243,9 @@ class JobQueue:
         if stage.attempts >= settings.JOB_MAX_ATTEMPTS:
             stage.state, stage.finished_at = 'failed', now
             self._end(job, 'failed', stage.reason, now)
+            if stage.name=='prices':
+                from app.market_data.storage import record_price_failure
+                record_price_failure(self.db,job,stage,stage.reason,now)
             for holding in self.db.scalars(select(Holding).where(Holding.portfolio_id == job.portfolio_id)):
                 if holding.enrichment_status == 'pending':
                     holding.enrichment_status, holding.failure_reason = 'failed', 'Enrichment incomplete. Check the ticker format or retry later.'
@@ -354,6 +357,8 @@ class JobQueue:
 def remove_portfolio_jobs(db, portfolio_id):
     ids = list(db.scalars(select(DurableJob.id).where(DurableJob.portfolio_id == portfolio_id)))
     if ids:
+        from app.models.market_observation import MarketObservation
+        db.execute(delete(MarketObservation).where(MarketObservation.job_id.in_(ids)))
         for model in (JobObservation, OutboxEvent, JobStage):
             db.execute(delete(model).where(model.job_id.in_(ids)))
         db.execute(delete(DurableJob).where(DurableJob.id.in_(ids)))

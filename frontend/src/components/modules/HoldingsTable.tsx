@@ -20,12 +20,12 @@
 
 'use client'
 
+import { PriceObservation } from '@/components/portfolio/PriceObservation'
 import { useState, useMemo }              from 'react'
 import { useRouter }                       from 'next/navigation'
 import { ArrowUp, ArrowDown, ArrowUpDown,
          X, GitCompareArrows }            from 'lucide-react'
 import { TooltipHelp }                    from '@/components/common/TooltipHelp'
-import { DataSourceBadge }                from '@/components/common/DataSourceBadge'
 import { formatCurrency, SECTOR_COLORS,
          DEFAULT_SECTOR_COLOR }           from '@/constants'
 import { cn }                             from '@/lib/utils'
@@ -76,8 +76,8 @@ const COLUMNS: ColumnDef[] = [
   { key: 'quantity',      label: 'Qty',           sortable: true,  align: 'right' },
   { key: 'average_cost',  label: 'Avg Cost',      sortable: true,  align: 'right',
     tooltipText: 'The average price at which you purchased this holding.' },
-  { key: 'current_price', label: 'CMP',           sortable: true,  align: 'right',
-    tooltipText: 'Current Market Price — the latest available price for this stock.' },
+  { key: 'current_price', label: 'Price',           sortable: true,  align: 'right',
+    tooltipText: 'Reported or provider price with source, time, currency and quality. Unavailable values are not replaced by cost.' },
   { key: 'market_value',  label: 'Mkt Value',     sortable: true,  align: 'right',
     tooltipText: 'Current Market Price × Quantity held.' },
   { key: 'pnl',           label: 'P&L (₹)',       sortable: true,  align: 'right',
@@ -116,38 +116,6 @@ function SortIcon({ columnKey, sortKey, sortDir }: { columnKey: string; sortKey:
   return sortDir === 'asc'
     ? <ArrowUp className="h-3 w-3 text-indigo-500 ml-1 shrink-0" />
     : <ArrowDown className="h-3 w-3 text-indigo-500 ml-1 shrink-0" />
-}
-
-function priceStateLabel(status: Holding['price_status'], usesFallback?: boolean) {
-  if (usesFallback) return 'Cost basis'
-  switch (status) {
-    case 'live':
-      return 'Live'
-    case 'stale':
-      return 'Stale'
-    case 'uploaded_current_price':
-      return 'Uploaded'
-    case 'broker_reported':
-      return 'Broker'
-    case 'missing':
-      return 'Missing'
-    case 'provider_failed':
-      return 'Failed'
-    case 'pending':
-      return 'Pending'
-    default:
-      return null
-  }
-}
-
-function priceStateClass(status: Holding['price_status'], usesFallback?: boolean) {
-  if (usesFallback || status === 'missing' || status === 'provider_failed') {
-    return 'border-amber-200 bg-amber-50 text-amber-700'
-  }
-  if (status === 'live') return 'border-emerald-200 bg-emerald-50 text-emerald-700'
-  if (status === 'uploaded_current_price') return 'border-sky-200 bg-sky-50 text-sky-700'
-  if (status === 'broker_reported') return 'border-teal-200 bg-teal-50 text-teal-700'
-  return 'border-slate-200 bg-slate-50 text-slate-500'
 }
 
 // ─── Main Component ───────────────────────────────────────────────────────────
@@ -298,8 +266,7 @@ export function HoldingsTable({
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-1.5">
                         <span className="font-mono text-xs font-bold text-indigo-700 tracking-wide">
-                          {h.ticker.replace(/\.(NS|BSE|BO)$/i, '')}
-                          <span className="text-slate-300 font-normal">.NS</span>
+                          {h.ticker}
                         </span>
                         <GitCompareArrows className="h-3 w-3 text-slate-200 group-hover:text-indigo-400 transition-colors shrink-0" />
                       </div>
@@ -347,35 +314,17 @@ export function HoldingsTable({
 
                     {/* Avg Cost */}
                     <td className="px-4 py-3 text-xs text-slate-600 text-right tabular-nums">
-                      {formatCurrency(h.average_cost)}
+                      {h.currency === 'INR' ? formatCurrency(h.average_cost) : 'Unsupported currency'}
                     </td>
 
                     {/* Current Price + data source indicator */}
                     <td className="px-4 py-3 text-right">
-                      <div className="flex items-center justify-end gap-1.5">
-                        {h.data_source && (
-                          <DataSourceBadge source={h.data_source} dotOnly />
-                        )}
-                        <span className="text-xs text-slate-800 tabular-nums font-medium">
-                          {h.current_price !== null ? formatCurrency(h.current_price) : <span className="text-slate-300">—</span>}
-                        </span>
-                        {priceStateLabel(h.price_status, h.market_value_uses_fallback) && (
-                          <span
-                            className={cn(
-                              'rounded-full border px-1.5 py-0.5 text-[10px] font-semibold whitespace-nowrap',
-                              priceStateClass(h.price_status, h.market_value_uses_fallback)
-                            )}
-                            title={h.price_failure_reason ?? undefined}
-                          >
-                            {priceStateLabel(h.price_status, h.market_value_uses_fallback)}
-                          </span>
-                        )}
-                      </div>
+                      <PriceObservation observation={h.price_observation} />
                     </td>
 
                     {/* Market Value */}
                     <td className="px-4 py-3 text-xs text-slate-800 text-right tabular-nums font-semibold">
-                      {h.market_value !== undefined ? formatCurrency(h.market_value) : '—'}
+                      {h.market_value != null ? formatCurrency(h.market_value) : '—'}
                     </td>
 
                     {/* P&L ₹ */}
@@ -383,7 +332,7 @@ export function HoldingsTable({
                       'px-4 py-3 text-xs text-right tabular-nums font-semibold',
                       pnlPositive ? 'text-emerald-600' : 'text-red-500'
                     )}>
-                      {h.pnl !== undefined
+                      {h.pnl != null
                         ? (pnlPositive ? '+' : '') + formatCurrency(h.pnl)
                         : '—'}
                     </td>
@@ -394,7 +343,7 @@ export function HoldingsTable({
                       pnlPositive ? 'text-emerald-600' : 'text-red-500'
                     )}>
                       <span className="inline-flex items-center justify-end gap-0.5">
-                        {h.pnl_pct !== undefined ? (
+                        {h.pnl_pct != null ? (
                           <>
                             <span>{pnlPositive ? '▲' : '▼'}</span>
                             <span>{Math.abs(h.pnl_pct).toFixed(2)}%</span>
@@ -424,7 +373,7 @@ export function HoldingsTable({
                           />
                         )}
                         <span className="text-xs text-slate-600 tabular-nums w-10 text-right">
-                          {h.weight !== undefined ? `${h.weight.toFixed(1)}%` : '—'}
+                          {h.weight != null ? `${h.weight.toFixed(1)}%` : '—'}
                         </span>
                         <div className="w-10 h-1.5 rounded-full bg-slate-100 overflow-hidden hidden sm:block">
                           <div

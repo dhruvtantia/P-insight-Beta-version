@@ -38,6 +38,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends
 
 from app.services.feature_registry import feature_dependency
+from app.core.provider_policy import external_provider_allowed
 
 logger = logging.getLogger(__name__)
 
@@ -298,12 +299,23 @@ def _fetch_gainers_losers() -> tuple[list[dict], list[dict], dict]:
 
 # ─── Main orchestrator ────────────────────────────────────────────────────────
 
+def _unapproved_overview():
+    return {'available':False,'reason':'provider_not_approved','source':'none',
+        'main_indices':[],'sector_indices':[],'top_gainers':[],'top_losers':[],
+        'market_status':{'open':False,'note':'No approved external feed is enabled.','next_open':None,
+                         'checked_at_ist':_ist_now().strftime('%H:%M IST'),'reason':'provider_not_approved'},
+        'movers_status':{'status':'unavailable','reason':'provider_not_approved','source':'none'},
+        'fetched_at':datetime.now(timezone.utc).isoformat()}
+
+
 def _fetch_overview() -> dict:
     """
     Fetch all market data and return the overview dict.
     All indices are fetched concurrently in a single ThreadPoolExecutor.
     Called via asyncio.to_thread() from the route handler.
     """
+    if not external_provider_allowed():
+        return _unapproved_overview()
     now_utc = datetime.now(timezone.utc).isoformat()
 
     try:
@@ -407,6 +419,8 @@ async def get_market_overview() -> dict:
 
     Cached for 2 minutes. When yfinance is not installed, available=false.
     """
+    if not external_provider_allowed():
+        return _unapproved_overview()
     cached = _from_cache("overview")
     if cached:
         return cached

@@ -15,7 +15,7 @@ from app.services.upload_file_utils import (
 )
 from app.schemas.portfolio import (
     PortfolioSummary,
-    HoldingBase,
+    ObservedHolding,
     SectorAllocation,
     PortfolioFullResponse,
     UploadResponse,
@@ -46,7 +46,7 @@ async def get_portfolio_full(db: DbSession, provider: DataProvider, user_id: Cur
 
 @router.get(
     "/",
-    response_model=list[HoldingBase],
+    response_model=list[ObservedHolding],
     summary="Get all holdings",
     dependencies=[Depends(feature_dependency("portfolio_core"))],
 )
