@@ -150,6 +150,12 @@ raw-value and structure checks, including nonstandard paths or extensions;
 worksheet roots must be valid and targets must remain within the package and
 exist. Worksheet parts cannot alias the reserved `.rels` relationship extension,
 regardless of case. A worksheet filename is never used to bypass preflight.
+Workbook sheet IDs must resolve to unique, direct worksheet relationships and
+the inspected targets. Mislabelled relationships, malformed workbook/relationship
+roots and repeated raw values inside a cell are rejected. Declared XML parts are
+inspected regardless of extension; explicit part types override extension defaults.
+The validated XLSX is read with openpyxl explicitly, preserving the same package
+selection and preventing a second library's format guess from changing readers.
 
 Each production-default parse runs in a fresh process, with a wall-clock deadline
 and termination/reaping on cancellation or failure. Linux additionally enforces

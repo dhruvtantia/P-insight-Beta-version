@@ -307,20 +307,33 @@ def main():
         checked(f'{len(variants) * 5 + 10} malformed/archive/XML requests preserve all nine saved-data tables')
 
         before = state()
+        relocated_mapping = {'ticker': 'ticker', 'quantity': 'quantity', 'average_cost': 'average_cost'}
         for part in ('xl/custom/positions.xml', 'xl/custom/positions.bin'):
             valid = relocated_worksheet(part)
             preview = request('/api/v1/upload/parse', content=valid, filename='relocated.xlsx')
             assert preview.status_code == 200 and preview.json()['preview_rows'][0]['average_cost'] == 100
             for bad in (relocated_worksheet(part, value='100.000000000000001'),
-                        relocated_worksheet(part, invalid_root=True)):
+                        relocated_worksheet(part, invalid_root=True),
+                        relocated_worksheet(part, value='100.000000000000001',
+                            relationship_type='http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles')):
                 for path in reject_paths:
                     result = request(path, content=bad, filename='relocated.xlsx',
-                                     fields=fields(bad, 'synthetic-relocated-worksheet', mapping))
+                                     fields=fields(bad, 'synthetic-relocated-worksheet', relocated_mapping))
                     assert result.status_code == 422 and state() == before
         reserved = relocated_worksheet('xl/custom/positions.RELS')
         for path in reject_paths:
             result = request(path, content=reserved, filename='relocated.xlsx',
-                             fields=fields(reserved, 'synthetic-reserved-worksheet', mapping))
+                             fields=fields(reserved, 'synthetic-reserved-worksheet', relocated_mapping))
+            assert result.status_code == 422 and state() == before
+        non_xml_book = relocated_worksheet('xl/custom/positions.bin', workbook_part='xl/custombook.bin')
+        preview = request('/api/v1/upload/parse', content=non_xml_book, filename='relocated.xlsx')
+        assert preview.status_code == 200 and preview.json()['preview_rows'][0]['average_cost'] == 100
+        wrong_type = relocated_worksheet('xl/custom/positions.bin', workbook_part='xl/custombook.bin',
+            value='100.000000000000001',
+            relationship_type='http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles')
+        for path in reject_paths:
+            result = request(path, content=wrong_type, filename='relocated.xlsx',
+                             fields=fields(wrong_type, 'synthetic-workbook-graph', relocated_mapping))
             assert result.status_code == 422 and state() == before
         checked('relationship-located worksheets retain exact values and reject lossy or malformed data across all wrappers')
 

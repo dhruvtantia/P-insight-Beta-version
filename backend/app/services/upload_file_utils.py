@@ -239,7 +239,9 @@ def _check_xlsx_archive(content: bytes) -> dict[str, str]:
             budget = WorkbookXMLBudget()
             # Locate worksheet parts from relationships before inspecting
             # their contents, including nonstandard paths and extensions.
-            ordered = sorted(members, key=lambda member: not member.filename.lower().endswith('.rels'))
+            ordered = sorted(members, key=lambda member:
+                             0 if member.filename == '[Content_Types].xml' else
+                             1 if member.filename.lower().endswith('.rels') else 2)
             for member in ordered:
                 name = member.filename
                 parts = name.removesuffix('/').split('/')
@@ -265,7 +267,9 @@ def _check_xlsx_archive(content: bytes) -> dict[str, str]:
                     inspector = (
                         WorkbookXMLInspector(member.filename, budget, _check_table_size)
                         if member.filename.lower().endswith(('.xml', '.rels'))
-                        or member.filename in budget.worksheet_parts else None
+                        or member.filename in budget.worksheet_parts | budget.xml_parts
+                        or (member.filename not in budget.overridden_parts and
+                            member.filename.rsplit('.', 1)[-1].lower() in budget.xml_extensions) else None
                     )
                     member_bytes = 0
                     while chunk := stream.read(min(
@@ -281,8 +285,7 @@ def _check_xlsx_archive(content: bytes) -> dict[str, str]:
                         raise BadZipFile('Invalid workbook member size')
                     if inspector:
                         inspector.feed(b'', final=True)
-            if not budget.worksheet_parts.issubset(names):
-                raise BadZipFile('Worksheet relationship points to a missing part')
+            budget.validate_sheets(names)
             return budget.numbers
     except UploadServiceError:
         raise
