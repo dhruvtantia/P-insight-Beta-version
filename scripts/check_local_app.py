@@ -34,6 +34,8 @@ def main():
         folder = Path(directory)
         config = yaml.safe_load((ROOT / 'compose.w9.yml').read_text())
         api_port, ui_port = free_port(), free_port()
+        while ui_port == api_port:
+            ui_port = free_port()
         for service in ('api', 'worker', 'seed', 'migrate', 'maintenance'):
             config['services'][service]['environment'] = dict(config['services'][service]['environment'])
             config['services'][service]['environment']['FRONTEND_URL'] = f'http://127.0.0.1:{ui_port}'
@@ -56,10 +58,12 @@ def main():
                         "if(require('fs').readFileSync('/proc/net/route','utf8').trim().split('\\n').slice(1).some(r=>r.trim().split(/\\s+/)[1]==='00000000'))process.exit(1)")
                 checked('Published loopback ports work with no container internet default route')
                 # Atomic database rename must truly be transactional on native PostgreSQL.
+                app.stop_writers()
                 app.sql('CREATE DATABASE pinsight_restore_0000000000000000;')
                 app.swap('pinsight_restore_0000000000000000', 'pinsight_previous_0000000000000000')
                 app.swap('pinsight_previous_0000000000000000', 'pinsight_restore_0000000000000001')
                 app.drop('pinsight_restore_0000000000000001')
+                app.start_services()
                 checked('Atomic PostgreSQL database promotion/rollback')
                 import httpx
                 client = httpx.Client(base_url=f'http://127.0.0.1:{api_port}', timeout=30)

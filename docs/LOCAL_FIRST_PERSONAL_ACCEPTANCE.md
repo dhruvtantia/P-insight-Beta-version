@@ -92,8 +92,8 @@ set is developed and accepted, with pricing/currency/provider choices still open
 
 ## Local product acceptance checklist
 
-- [ ] Startup/check/stop is reliable and documented for the owner's machine.
-- [ ] Browser access, service health and persistent volumes are clear; stop is
+- [x] Startup/check/stop is reliable and documented for the owner's machine.
+- [x] Browser access, service health and persistent volumes are clear; stop is
   safe and destructive reset cannot be confused with normal startup.
 - [ ] Supported synthetic CSV/XLSX journeys work through review to saved display.
 - [ ] Holdings and basic totals match independent fixtures, with truthful missing
@@ -112,3 +112,6 @@ set is developed and accepted, with pricing/currency/provider choices still open
 These are new product-acceptance items, not a claim that W0–W9 must be rebuilt.
 The current code/test foundation is retained. Hosted operations and the full
 roadmap remain future deliverables with their own acceptance evidence.
+
+The packaging checks above have [automated acceptance evidence](audits/LOCAL_APP_RELIABILITY_REVIEW.md).
+The remaining walkthrough and owner-feedback items stay open for personal testing.

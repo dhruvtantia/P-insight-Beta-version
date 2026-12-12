@@ -149,6 +149,20 @@ def main(*, stage='w8'):
         report['failure_type'] = type(error).__name__
         raise
     finally:
+        report['process_exits_before_cleanup'] = [p.poll() for p in processes]
+        if not report['passed']:
+            diagnostic = ROOT / '.local-reports' / (stage + '-runtime-private.log')
+            flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, 'O_NOFOLLOW', 0)
+            try:
+                with os.fdopen(os.open(diagnostic, flags, 0o600), 'wb') as output:
+                    os.fchmod(output.fileno(), 0o600)
+                    for handle in logs:
+                        output.write((Path(handle.name).name + '\n').encode())
+                        output.write(Path(handle.name).read_bytes()[-250000:])
+                report['runtime_diagnostics_saved'] = True
+            except OSError:
+                # A full disk or unwritable log must never prevent owned-process cleanup.
+                report['runtime_diagnostics_saved'] = False
         for process in reversed(processes):
             if process.poll() is None:
                 os.killpg(process.pid, signal.SIGTERM)

@@ -8,7 +8,8 @@ It transforms a simple portfolio upload into a complete analytical stack — cov
 It runs on your computer without paid cloud services. For development, see
 [local development](docs/LOCAL_DEVELOPMENT.md) and
 [execution tracker #47](https://github.com/dhruvtantia/P-insight-Beta-version/issues/47).
-W0/W1 are foundation work, not a finished upload-to-dashboard application.
+W0–W9 provide the local core; personal acceptance and the wider feature roadmap
+remain separate from production readiness.
 
 **Development status:** not approved for production launch. Follow the
 [execution plan](docs/EXECUTION_PLAN.md), [checkpoint and work queue](docs/EXECUTION_STATUS.md),
