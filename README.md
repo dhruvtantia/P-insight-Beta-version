@@ -4,7 +4,9 @@ P-Insight is a self-hosted portfolio analytics system designed for retail equity
 
 It transforms a simple portfolio upload into a complete analytical stack — covering performance, risk, fundamentals, and (future) AI-driven decision support.
 
-**Local build:** start with [local development](docs/LOCAL_DEVELOPMENT.md) and
+**Try the synthetic local app:** use the [startup, stop and backup guide](docs/LOCAL_APP.md).
+It runs on your computer without paid cloud services. For development, see
+[local development](docs/LOCAL_DEVELOPMENT.md) and
 [execution tracker #47](https://github.com/dhruvtantia/P-insight-Beta-version/issues/47).
 W0/W1 are foundation work, not a finished upload-to-dashboard application.
 
@@ -19,7 +21,8 @@ be placeholders. The [full-roadmap register](docs/PRODUCTION_READINESS.md#requir
 remains the long-term scope, not a prerequisite for this smaller milestone.
 No public launch or service spending is approved; [staging preparation](deploy/staging/README.md)
 is not a deployed or usable core yet.
-The owner has approved an initial US$120-150/month planning envelope and requires
+The earlier US$120–150/month hosting scenario is parked research; the current
+direction is local testing with minimal cost. Future real portfolio use requires
 [portfolio data to stay in India](docs/DATA_RESIDENCY.md), with a polished functional
 UI. The older Render/Singapore candidate must not be applied; eligible services,
 complete costs and actual residency controls remain to be verified.

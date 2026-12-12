@@ -38,8 +38,9 @@ set is developed and accepted, with pricing/currency/provider choices still open
    startup/check/stop workflow, browser entry point, persistent private database
    volume, useful readiness/error messages and safe backup/restore instructions.
    Start/stop must preserve data; reset must remain explicit and separate.
-   The current W9 script starts API/database/worker while frontend startup is
-   separate; the unified local experience is remaining implementation work.
+   The [local app guide](LOCAL_APP.md) documents the unified frontend/API/worker/
+   database lifecycle and protected backup/restore workflow on the local-product
+   branch. Its acceptance evidence is separate from the reviewed W9 baseline.
 3. **Owner walkthrough with synthetic or fully fictionalized data.** Exercise uploads,
    mapping/review, confirmation, processing/progress, holdings/basic summaries,
    refresh/switch, reload, export and error states. Use both owners to expose

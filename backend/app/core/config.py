@@ -103,6 +103,7 @@ class Settings(BaseSettings):
     AUTH_ENABLED: bool = False
     # Fixed synthetic identities for the isolated local runtime only.
     LOCAL_IDENTITY_ENABLED: bool = False
+    LOCAL_BROWSER_SESSION_EPOCH: str = Field(default='', pattern=r'^([a-f0-9]{32})?$')
     ACCOUNT_FULFILLMENT_ENABLED: bool = False
     ACCOUNT_LEASE_SECONDS: float = Field(default=60, gt=0, le=3600, allow_inf_nan=False)
     ACCOUNT_MAX_ATTEMPTS: int = Field(default=3, ge=1, le=10)
@@ -261,6 +262,8 @@ class Settings(BaseSettings):
                 errors.append("SUPABASE_URL must be an exact project origin (non-local HTTPS when deployed)")
         if self.LOCAL_IDENTITY_ENABLED and (deployed or not self.AUTH_ENABLED):
             errors.append("LOCAL_IDENTITY_ENABLED requires local authenticated mode")
+        if self.LOCAL_BROWSER_SESSION_EPOCH and (deployed or not self.LOCAL_IDENTITY_ENABLED):
+            errors.append('Local browser session epochs require local synthetic identity mode')
         if self.ACCOUNT_FULFILLMENT_ENABLED and (
             deployed or not self.AUTH_ENABLED or not self.LOCAL_IDENTITY_ENABLED
             or os.environ.get('PINSIGHT_SYNTHETIC_ONLY') != 'true'

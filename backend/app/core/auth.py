@@ -195,8 +195,11 @@ def _decode_local_identity(token: str) -> dict:
         raise AuthError("Local identity is unavailable")
     parts = token.split('.')
     if len(parts) != 1:
-        if (len(parts) != 3 or not re.fullmatch(r'[0-9]{10}', parts[1])
-                or not re.fullmatch(r'[a-f0-9]{32}', parts[2])):
+        epoch = settings.LOCAL_BROWSER_SESSION_EPOCH
+        expected_parts = 4 if epoch else 3
+        if (len(parts) != expected_parts or not re.fullmatch(r'[0-9]{10}', parts[1])
+                or not re.fullmatch(r'[a-f0-9]{32}', parts[-1])
+                or (epoch and parts[2] != epoch)):
             raise AuthError("Invalid local identity")
         now = int(time.time())
         if not now < int(parts[1]) <= now + 3600:
@@ -221,7 +224,9 @@ def create_local_browser_session(account: str) -> dict:
     key = {'first': 'local-fixture-1', 'second': 'local-fixture-2'}[account]
     expires_at = int(time.time()) + 3600
     subject, email = _LOCAL_IDENTITIES[key]
-    return {'access_token': f'{key}.{expires_at}.{uuid4().hex}', 'expires_at': expires_at,
+    epoch = settings.LOCAL_BROWSER_SESSION_EPOCH
+    suffix = f'{epoch}.' if epoch else ''
+    return {'access_token': f'{key}.{expires_at}.{suffix}{uuid4().hex}', 'expires_at': expires_at,
             'user_id': subject, 'email': email}
 
 

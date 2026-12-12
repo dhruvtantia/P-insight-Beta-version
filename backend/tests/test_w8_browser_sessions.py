@@ -73,3 +73,16 @@ def test_browser_sessions_keep_two_owner_boundaries(client, local_browser):
     assert client.get(f'/api/v1/portfolios/{pid}', headers=headers(second)).status_code == 404
     assert client.delete(f'/api/v1/portfolios/{pid}', headers=headers(second)).status_code == 404
     assert client.get('/api/v1/portfolios/', headers=headers(second)).json()['portfolios'] == []
+
+
+def test_restore_epoch_invalidates_old_browser_sessions_only(client, local_browser, monkeypatch):
+    legacy = login(client)
+    monkeypatch.setattr(settings, 'LOCAL_BROWSER_SESSION_EPOCH', 'a' * 32)
+    first = login(client)
+    assert len(first['access_token'].split('.')) == 4
+    assert client.get('/api/v1/portfolios/', headers=headers(legacy)).status_code == 401
+    assert client.get('/api/v1/portfolios/', headers=headers(first)).status_code == 200
+    monkeypatch.setattr(settings, 'LOCAL_BROWSER_SESSION_EPOCH', 'b' * 32)
+    assert client.get('/api/v1/portfolios/', headers=headers(first)).status_code == 401
+    assert client.get('/api/v1/portfolios/', headers=headers(login(client))).status_code == 200
+    assert client.get('/api/v1/portfolios/', headers={'Authorization': 'Bearer local-fixture-1'}).status_code == 200

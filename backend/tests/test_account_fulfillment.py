@@ -318,8 +318,10 @@ def test_w9_runtime_has_independent_volume_and_no_host_database_port():
     import yaml
     root = Path(__file__).resolve().parents[2]
     runtime = yaml.safe_load((root / 'compose.w9.yml').read_text())
-    assert runtime['services']['api']['ports'] == ['127.0.0.1:58009:8000']
-    assert 'ports' not in runtime['services']['postgres']
+    assert runtime['services']['gateway']['ports'] == ['127.0.0.1:58009:8000', '127.0.0.1:3009:3000']
+    for service in ('postgres', 'api', 'worker', 'frontend'):
+        assert 'ports' not in runtime['services'][service]
+        assert runtime['services'][service]['networks'] == ['private']
     assert runtime['networks']['private']['internal'] is True
     for service in ('api', 'worker', 'migrate', 'seed'):
         env = runtime['services'][service]['environment']
