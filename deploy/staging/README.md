@@ -2,14 +2,20 @@
 
 ## Current Hosting Stop
 
+The replacement [India deployment proposal](../../docs/INDIA_DEPLOYMENT_PROPOSAL.md),
+[data-flow review](../../docs/INDIA_DATA_FLOW_REVIEW.md) and
+[acceptance checklist](../../docs/STAGING_ACCEPTANCE_CHECKLIST.md) are prepared
+for owner review. They do not provision resources or approve a real-data release.
+
 The owner requires [India-only portfolio data](../../docs/DATA_RESIDENCY.md)
 (2026-10-28), with a US$120-150/month initial planning envelope and a polished
 functional core. **Do not apply the Render template for the new R1 environment.**
 Render has no Indian region; this older preparation is retained as historical,
 unapplied C0 evidence, not the current eligible hosting choice. A Mumbai database
 alone does not prove that API/worker/frontend/log/support flows stay in India.
-The India-region profile, full data-flow review and replacement cost estimate
-remain pending. No cloud resource is created by these files.
+The India-region profile, data-flow review and replacement cost estimate are
+now proposed in the documents above. Owner/provider acceptance and live
+configuration evidence remain pending. No cloud resource is created by these files.
 
 Part of C0/C1 in the [core release plan](../../docs/CORE_RELEASE.md). Prepared
 configuration is not a running service, a paid-plan approval or permission to

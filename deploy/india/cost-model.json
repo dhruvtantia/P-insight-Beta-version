@@ -1,0 +1,226 @@
+{
+  "schema_version": 1,
+  "as_of": "2026-12-12",
+  "status": "proposal_only_not_a_checkout_quote",
+  "reviewed_code_baseline": "7657abd6bd248c77d117de5392d7536558a435cf",
+  "region": "ap-south-1",
+  "pricing_currency": "USD",
+  "billing_assumption": "India/INR as indicated by owner; legal billing details, provider exchange treatment and actual tax/FX charges require confirmation before setup",
+  "monthly_planning_ceiling_usd": "150.00",
+  "pretax_planning_ceiling_usd": "125.00",
+  "tax_fx_reserve_percent": "20.00",
+  "tax_fx_reserve_is_tax_quote": false,
+  "pilot": {
+    "invited_users": 25,
+    "simultaneously_active_users": 5,
+    "measured_capacity": false,
+    "high_availability": false,
+    "single_application_host": true,
+    "database_plan": "encrypted Standard 2 GB / 80 GB, PostgreSQL 16",
+    "security_email_recipients_per_month": 1000,
+    "standard_dns_queries_per_month": 100000,
+    "cognito_direct_maus_below_organization_free_tier": true,
+    "promotional_credits_assumed": false,
+    "pilot_is_paid": false
+  },
+  "items": [
+    {
+      "id": "production_compute",
+      "label": "Lightsail Linux IPv4 8 GB / 2 vCPU / 160 GB application host",
+      "kind": "published_bundle",
+      "pilot_usd": "44.00",
+      "staging_local_db_usd": "0.00",
+      "staging_managed_db_usd": "0.00",
+      "source": "https://aws.amazon.com/lightsail/pricing/",
+      "notes": "Mumbai transfer allowance is half headline allowance; public IPv4 is included. Single host, not automatic failover."
+    },
+    {
+      "id": "managed_database",
+      "label": "Lightsail encrypted Standard PostgreSQL 2 GB / 80 GB",
+      "kind": "published_bundle",
+      "pilot_usd": "30.00",
+      "staging_local_db_usd": "0.00",
+      "staging_managed_db_usd": "30.00",
+      "source": "https://aws.amazon.com/lightsail/pricing/",
+      "notes": "Exactly one continuously provisioned managed DB in these phases. The unencrypted $15 plan is ineligible; staging DB never becomes production."
+    },
+    {
+      "id": "staging_compute",
+      "label": "Separate Lightsail Linux IPv4 4 GB / 2 vCPU / 80 GB staging host",
+      "kind": "published_bundle",
+      "pilot_usd": "24.00",
+      "staging_local_db_usd": "24.00",
+      "staging_managed_db_usd": "24.00",
+      "source": "https://aws.amazon.com/lightsail/pricing/",
+      "notes": "Synthetic PostgreSQL runs here for normal economical staging. Managed-provider and production-equivalent performance tests remain required."
+    },
+    {
+      "id": "encrypted_private_disks",
+      "label": "Encrypted 8 GB attached disks for private writable mounts",
+      "kind": "published_unit_rate_with_usage_assumption",
+      "unit_rate_usd_per_gb_month": "0.10",
+      "pilot_quantity_gb": 16,
+      "staging_quantity_gb": 8,
+      "pilot_usd": "1.60",
+      "staging_local_db_usd": "0.80",
+      "staging_managed_db_usd": "0.80",
+      "source": "https://aws.amazon.com/lightsail/pricing/",
+      "notes": "Explicit private disk; do not infer root-disk encryption. Staging synthetic database fits within its own bounded disk."
+    },
+    {
+      "id": "manual_snapshot_storage",
+      "label": "Manual snapshot allowance",
+      "kind": "published_unit_rate_with_usage_assumption",
+      "unit_rate_usd_per_gb_month": "0.05",
+      "assumed_gb_month": 80,
+      "pilot_usd": "4.00",
+      "staging_local_db_usd": "4.00",
+      "staging_managed_db_usd": "4.00",
+      "source": "https://aws.amazon.com/lightsail/pricing/",
+      "notes": "Allowance across retained snapshots, not unlimited copies. Monitor actual bytes; managed automatic recovery is separately included."
+    },
+    {
+      "id": "regional_backup_journal_storage",
+      "label": "Private Mumbai S3 backup and erasure-journal allowance",
+      "kind": "verified_regional_unit_rates_with_usage_allowance",
+      "pilot_usd": "1.50",
+      "staging_local_db_usd": "0.50",
+      "staging_managed_db_usd": "0.50",
+      "source": "https://aws.amazon.com/s3/pricing/",
+      "unit_rate_evidence": "regional-price-evidence.json",
+      "notes": "Mumbai Standard $0.025/GB-month, PUT $0.000005/request, GET $0.0000004/request; at most 25 GB retained independent storage in the pilot assumption. Other transfer/version usage must be measured and rechecked at setup."
+    },
+    {
+      "id": "identity",
+      "label": "Cognito direct-user Essentials or Lite identity",
+      "kind": "published_ongoing_free_tier_conditional",
+      "pilot_usd": "0.00",
+      "staging_local_db_usd": "0.00",
+      "staging_managed_db_usd": "0.00",
+      "source": "https://aws.amazon.com/cognito/pricing/",
+      "notes": "Below eligible 10,000 direct MAUs across account/organization; no Plus, SMS, SAML/OIDC federation or machine-to-machine charges assumed. Email is separate."
+    },
+    {
+      "id": "transactional_email",
+      "label": "SES Essentials security email",
+      "kind": "published_unit_rate_with_usage_assumption",
+      "unit_rate_usd_per_1000_recipients": "0.16",
+      "assumed_recipients": 1000,
+      "pilot_usd": "0.16",
+      "staging_local_db_usd": "0.16",
+      "staging_managed_db_usd": "0.16",
+      "source": "https://aws.amazon.com/ses/pricing/",
+      "notes": "Explicit Mumbai sending identity; no portfolio attachments, tracking, global endpoints, dedicated IPs or paid add-ons."
+    },
+    {
+      "id": "dns",
+      "label": "One Route 53 Standard zone plus 100,000 standard queries",
+      "kind": "published_unit_rate_with_usage_assumption",
+      "zone_usd_per_month": "0.50",
+      "query_usd_per_million": "0.40",
+      "assumed_queries": 100000,
+      "pilot_usd": "0.54",
+      "staging_local_db_usd": "0.54",
+      "staging_managed_db_usd": "0.54",
+      "source": "https://aws.amazon.com/route53/pricing/",
+      "notes": "Public hostnames only. Not Advanced zones, Traffic Flow, paid external health checks or customer-specific names."
+    },
+    {
+      "id": "metrics_alerts",
+      "label": "Regional metrics, bounded logs and alerts",
+      "kind": "verified_regional_unit_rates_with_usage_allowance",
+      "pilot_usd": "4.00",
+      "staging_local_db_usd": "4.00",
+      "staging_managed_db_usd": "4.00",
+      "source": "https://aws.amazon.com/cloudwatch/pricing/",
+      "unit_rate_evidence": "regional-price-evidence.json",
+      "notes": "Mumbai first-tier custom metrics $0.30/month, standard metric alarms $0.10/month, custom Standard log ingestion $0.67/GB and storage $0.03/GB-month; bounded low-cardinality usage and small request/notification allowance."
+    },
+    {
+      "id": "secrets_registry",
+      "label": "Regional secrets, keys and small image registry",
+      "kind": "verified_regional_base_rates_with_usage_allowance",
+      "pilot_usd": "4.00",
+      "staging_local_db_usd": "4.00",
+      "staging_managed_db_usd": "4.00",
+      "source": "regional-price-evidence.json",
+      "notes": "Mumbai secret $0.40/month, secret API $0.000005/request, ECR standard storage $0.10/GB-month. Assumed at most five secrets, 50,000 secret API requests and 10 GB images, with remaining headroom for small extras. No paid AWS Private CA or support subscription is included."
+    },
+    {
+      "id": "domain",
+      "label": "Domain renewal allowance, monthly amortization",
+      "kind": "unselected_domain_allowance",
+      "pilot_usd": "2.00",
+      "staging_local_db_usd": "2.00",
+      "staging_managed_db_usd": "2.00",
+      "assumed_annual_usd": "24.00",
+      "source": null,
+      "notes": "Unquoted placeholder. Actual TLD/premium/renewal/tax and annual upfront cash charge require separate confirmation."
+    },
+    {
+      "id": "usage_contingency",
+      "label": "Bounded usage and transient restore/provider tests",
+      "kind": "contingency_allowance",
+      "pilot_usd": "5.00",
+      "staging_local_db_usd": "5.00",
+      "staging_managed_db_usd": "5.00",
+      "source": null,
+      "notes": "Not a hard bill cap or an indefinitely running additional managed DB/server. Stopped ordinary Lightsail resources still accrue charges."
+    }
+  ],
+  "phase_totals": {
+    "staging_local_db": {
+      "pretax_usd": "45.00",
+      "tax_fx_reserve_usd": "9.00",
+      "planning_total_usd": "54.00"
+    },
+    "staging_managed_db": {
+      "pretax_usd": "75.00",
+      "tax_fx_reserve_usd": "15.00",
+      "planning_total_usd": "90.00"
+    },
+    "pilot": {
+      "pretax_usd": "120.80",
+      "tax_fx_reserve_usd": "24.16",
+      "planning_total_usd": "144.96",
+      "headroom_to_150_usd": "5.04"
+    }
+  },
+  "growth_examples": {
+    "database_ha_only": {
+      "incremental_pretax_usd": "30.00",
+      "illustrative_total_with_same_reserve_usd": "180.96",
+      "still_single_application_host": true
+    },
+    "application_16gb_only": {
+      "incremental_pretax_usd": "40.00",
+      "illustrative_total_with_same_reserve_usd": "192.96",
+      "high_availability": false
+    },
+    "two_application_hosts_and_database_ha": {
+      "incremental_compute_usd": "44.00",
+      "incremental_load_balancer_usd": "18.00",
+      "incremental_database_ha_usd": "30.00",
+      "incremental_private_disk_usd": "0.80",
+      "illustrative_total_before_added_monitoring_with_same_reserve_usd": "256.32",
+      "new_measurement_and_quote_required": true
+    }
+  },
+  "creation_gates": [
+    "owner approves provider choice, regional Cognito adapter work and phase budget",
+    "actual Mumbai bundle, PostgreSQL 16 blueprint, encryption and service endpoints are confirmed",
+    "regional usage allowances and legal INR/tax/FX checkout total are confirmed within approved envelope",
+    "domain upfront payment and billing/access/recovery ownership are agreed",
+    "workload credential bootstrap, private CA operation and rotation are reviewed without unquoted paid defaults",
+    "synthetic staging is explicitly authorized; real-data pilot approval is separate"
+  ],
+  "exclusions": [
+    "development and on-call labor",
+    "future paid AI, licensed feeds, broker or payment processing",
+    "paid AWS support, AWS Private CA, NAT gateways or unquoted load balancers",
+    "automatic host/database high availability in the baseline",
+    "a second continuously operating managed database in the pilot total",
+    "unlimited users, storage, exports, transfer or runtime logs",
+    "a guaranteed hard cap on provider or bank charges"
+  ]
+}

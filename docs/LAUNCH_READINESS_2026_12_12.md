@@ -1,5 +1,11 @@
 # Project stocktake and path to launch — 2026-12-12
 
+Deployment preparation is now documented in the
+[architecture and operating-cost proposal](INDIA_DEPLOYMENT_PROPOSAL.md),
+[India data-flow review](INDIA_DATA_FLOW_REVIEW.md) and
+[staging acceptance checklist](STAGING_ACCEPTANCE_CHECKLIST.md).
+These remain proposals; no hosted resources or customer-data access are created.
+
 W0–W8 are merged. W9's local working-core implementation is in
 [draft PR #63](https://github.com/dhruvtantia/P-insight-Beta-version/pull/63);
 its review corrections and current exact-head checks belong to

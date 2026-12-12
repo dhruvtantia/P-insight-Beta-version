@@ -1,0 +1,221 @@
+{
+  "as_of": "2026-12-12",
+  "region": "ap-south-1",
+  "source": "AWS Price List Bulk API, current regional publications read with pinned continuation",
+  "source_terms": "https://aws.amazon.com/terms/",
+  "purpose": "Selected factual unit rates for planning; usage allowances and account checkout remain conditional",
+  "publications": [
+    {
+      "offer": "AmazonS3",
+      "publication": "AmazonS3:20261210175531:ap-south-1",
+      "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/20261210175531/ap-south-1/index.csv",
+      "pages_complete": true,
+      "records": [
+        {
+          "sku": "SF3QQQMZGA3PPF33",
+          "rate_code": "SF3QQQMZGA3PPF33.JRTCKXETXF.6YS6EN2CT7",
+          "unit": "Requests",
+          "currency": "USD",
+          "price_per_unit": "0.0000004000",
+          "starting_range": "0",
+          "ending_range": "Inf",
+          "source_url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/20261210175531/ap-south-1/index.csv",
+          "retrieved_at": "2026-12-12T17:22:51Z",
+          "usage_type": "APS3-Requests-Tier2"
+        },
+        {
+          "sku": "UJ844B8DVMQUFJQP",
+          "rate_code": "UJ844B8DVMQUFJQP.JRTCKXETXF.6YS6EN2CT7",
+          "unit": "Requests",
+          "currency": "USD",
+          "price_per_unit": "0.0000050000",
+          "starting_range": "0",
+          "ending_range": "Inf",
+          "source_url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/20261210175531/ap-south-1/index.csv",
+          "retrieved_at": "2026-12-12T17:22:51Z",
+          "usage_type": "APS3-Requests-Tier1"
+        },
+        {
+          "sku": "USGUTP2JY23N9GH2",
+          "rate_code": "USGUTP2JY23N9GH2.JRTCKXETXF.PGHJ3S3EYE",
+          "unit": "GB-Mo",
+          "currency": "USD",
+          "price_per_unit": "0.0250000000",
+          "starting_range": "0",
+          "ending_range": "51200",
+          "source_url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/20261210175531/ap-south-1/index.csv",
+          "retrieved_at": "2026-12-12T17:22:51Z",
+          "usage_type": "APS3-TimedStorage-ByteHrs"
+        },
+        {
+          "sku": "USGUTP2JY23N9GH2",
+          "rate_code": "USGUTP2JY23N9GH2.JRTCKXETXF.D42MF2PVJS",
+          "unit": "GB-Mo",
+          "currency": "USD",
+          "price_per_unit": "0.0240000000",
+          "starting_range": "51200",
+          "ending_range": "512000",
+          "source_url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/20261210175531/ap-south-1/index.csv",
+          "retrieved_at": "2026-12-12T17:22:51Z",
+          "usage_type": "APS3-TimedStorage-ByteHrs"
+        },
+        {
+          "sku": "USGUTP2JY23N9GH2",
+          "rate_code": "USGUTP2JY23N9GH2.JRTCKXETXF.PXJDJ3YRG3",
+          "unit": "GB-Mo",
+          "currency": "USD",
+          "price_per_unit": "0.0230000000",
+          "starting_range": "512000",
+          "ending_range": "Inf",
+          "source_url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/20261210175531/ap-south-1/index.csv",
+          "retrieved_at": "2026-12-12T17:22:51Z",
+          "usage_type": "APS3-TimedStorage-ByteHrs"
+        }
+      ]
+    },
+    {
+      "offer": "AmazonCloudWatch",
+      "publication": "AmazonCloudWatch:20261211174547:ap-south-1",
+      "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonCloudWatch/20261211174547/ap-south-1/index.csv",
+      "pages_complete": true,
+      "records": [
+        {
+          "sku": "JBQP6QEETS2BK5DQ",
+          "rate_code": "JBQP6QEETS2BK5DQ.JRTCKXETXF.6YS6EN2CT7",
+          "unit": "GB",
+          "currency": "USD",
+          "price_per_unit": "0.6700000000",
+          "starting_range": "0",
+          "ending_range": "Inf",
+          "source_url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonCloudWatch/20261211174547/ap-south-1/index.csv",
+          "retrieved_at": "2026-12-12T17:21:53Z",
+          "usage_type": "APS3-DataProcessing-Bytes"
+        },
+        {
+          "sku": "M9PG5USRE2QBB6FU",
+          "rate_code": "M9PG5USRE2QBB6FU.JRTCKXETXF.6YS6EN2CT7",
+          "unit": "GB-Mo",
+          "currency": "USD",
+          "price_per_unit": "0.0300000000",
+          "starting_range": "0",
+          "ending_range": "Inf",
+          "source_url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonCloudWatch/20261211174547/ap-south-1/index.csv",
+          "retrieved_at": "2026-12-12T17:21:53Z",
+          "usage_type": "APS3-TimedStorage-ByteHrs"
+        },
+        {
+          "sku": "MBFPHE42AKJWSCZH",
+          "rate_code": "MBFPHE42AKJWSCZH.JRTCKXETXF.6YS6EN2CT7",
+          "unit": "Alarms",
+          "currency": "USD",
+          "price_per_unit": "0.1000000000",
+          "starting_range": "0",
+          "ending_range": "Inf",
+          "source_url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonCloudWatch/20261211174547/ap-south-1/index.csv",
+          "retrieved_at": "2026-12-12T17:21:53Z",
+          "usage_type": "APS3-CW:AlarmMonitorUsage"
+        },
+        {
+          "sku": "WJAN9NR7AQ8KWB2U",
+          "rate_code": "WJAN9NR7AQ8KWB2U.JRTCKXETXF.A6VD9GXV7W",
+          "unit": "Metrics",
+          "currency": "USD",
+          "price_per_unit": "0.3000000000",
+          "starting_range": "0",
+          "ending_range": "10000",
+          "source_url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonCloudWatch/20261211174547/ap-south-1/index.csv",
+          "retrieved_at": "2026-12-12T17:22:51Z",
+          "usage_type": "APS3-CW:MetricMonitorUsage"
+        },
+        {
+          "sku": "WJAN9NR7AQ8KWB2U",
+          "rate_code": "WJAN9NR7AQ8KWB2U.JRTCKXETXF.FG3KHZ79QN",
+          "unit": "Metrics",
+          "currency": "USD",
+          "price_per_unit": "0.1000000000",
+          "starting_range": "10000",
+          "ending_range": "250000",
+          "source_url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonCloudWatch/20261211174547/ap-south-1/index.csv",
+          "retrieved_at": "2026-12-12T17:22:51Z",
+          "usage_type": "APS3-CW:MetricMonitorUsage"
+        },
+        {
+          "sku": "WJAN9NR7AQ8KWB2U",
+          "rate_code": "WJAN9NR7AQ8KWB2U.JRTCKXETXF.95SDKRWVHH",
+          "unit": "Metrics",
+          "currency": "USD",
+          "price_per_unit": "0.0500000000",
+          "starting_range": "250000",
+          "ending_range": "1000000",
+          "source_url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonCloudWatch/20261211174547/ap-south-1/index.csv",
+          "retrieved_at": "2026-12-12T17:22:51Z",
+          "usage_type": "APS3-CW:MetricMonitorUsage"
+        },
+        {
+          "sku": "WJAN9NR7AQ8KWB2U",
+          "rate_code": "WJAN9NR7AQ8KWB2U.JRTCKXETXF.VNJQCFJPS4",
+          "unit": "Metrics",
+          "currency": "USD",
+          "price_per_unit": "0.0200000000",
+          "starting_range": "1000000",
+          "ending_range": "Inf",
+          "source_url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonCloudWatch/20261211174547/ap-south-1/index.csv",
+          "retrieved_at": "2026-12-12T17:22:51Z",
+          "usage_type": "APS3-CW:MetricMonitorUsage"
+        }
+      ]
+    },
+    {
+      "offer": "AWSSecretsManager",
+      "publication": "AWSSecretsManager:20261210175428:ap-south-1",
+      "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSSecretsManager/20261210175428/ap-south-1/index.csv",
+      "pages_complete": true,
+      "records": [
+        {
+          "sku": "AET58EC77HZBS8AB",
+          "rate_code": "AET58EC77HZBS8AB.JRTCKXETXF.6YS6EN2CT7",
+          "unit": "Secrets",
+          "currency": "USD",
+          "price_per_unit": "0.4000000000",
+          "starting_range": "0",
+          "ending_range": "Inf",
+          "source_url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSSecretsManager/20261210175428/ap-south-1/index.csv",
+          "retrieved_at": "2026-12-12T17:21:53Z",
+          "usage_type": "APS3-AWSSecretsManager-Secrets"
+        },
+        {
+          "sku": "MU5JA4VMFRFD3S2W",
+          "rate_code": "MU5JA4VMFRFD3S2W.JRTCKXETXF.6YS6EN2CT7",
+          "unit": "API Requests",
+          "currency": "USD",
+          "price_per_unit": "0.0000050000",
+          "starting_range": "0",
+          "ending_range": "Inf",
+          "source_url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSSecretsManager/20261210175428/ap-south-1/index.csv",
+          "retrieved_at": "2026-12-12T17:21:53Z",
+          "usage_type": "APS3-AWSSecretsManagerAPIRequest"
+        }
+      ]
+    },
+    {
+      "offer": "AmazonECR",
+      "publication": "AmazonECR:20261210175457:ap-south-1",
+      "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonECR/20261210175457/ap-south-1/index.csv",
+      "pages_complete": true,
+      "records": [
+        {
+          "sku": "WRGBK4S2T45GRPMB",
+          "rate_code": "WRGBK4S2T45GRPMB.JRTCKXETXF.6YS6EN2CT7",
+          "unit": "GB-Mo",
+          "currency": "USD",
+          "price_per_unit": "0.1000000000",
+          "starting_range": "0",
+          "ending_range": "Inf",
+          "source_url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonECR/20261210175457/ap-south-1/index.csv",
+          "retrieved_at": "2026-12-12T17:21:53Z",
+          "usage_type": "APS3-TimedStorage-ByteHrs"
+        }
+      ]
+    }
+  ]
+}
