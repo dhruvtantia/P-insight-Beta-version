@@ -118,7 +118,7 @@ def main():
         from app.models.source_blob import SourceBlob
         from app.models.account_lifecycle import AccountRequest, AccountExport, AccountErasure, AccountAudit, RevokedAccessToken
         from app.models.jobs import DurableJob
-        from app.services.account_service import request_account_action
+        from app.services.account_service import request_account_action, retry_account_action
         from app.services.account_fulfillment import AccountProcessor, policy_scopes, reconcile_erasures, download_export, DELETE_ORDER
         from app.services.account_barrier import account_barrier
         from app.core.auth import get_current_user, AuthError
@@ -130,6 +130,79 @@ def main():
             first_subject = users[0].supabase_user_id
             assert len(users) == 2
         checked('Fresh PostgreSQL migrates and deterministic seed produces two synthetic owners')
+        # Lock contention must obey the configured budget before either auth or
+        # the account processor can enter a subject barrier. A separate statement
+        # timeout bounds a broken implementation without making the test hang.
+        from app.core.config import settings
+        from sqlalchemy.exc import OperationalError
+        prior_budget = settings.UPLOAD_DB_LOCK_TIMEOUT_SECONDS
+        settings.UPLOAD_DB_LOCK_TIMEOUT_SECONDS = .15
+        try:
+            for authenticated in (True, False):
+                held = SessionLocal()
+                account_barrier(held, first_subject, exclusive=authenticated)
+                def blocked_entry():
+                    with SessionLocal() as db:
+                        db.execute(text("SET LOCAL statement_timeout = '2s'"))
+                        started = time.monotonic()
+                        try:
+                            if authenticated:
+                                get_current_user(db, 'Bearer local-fixture-1')
+                            else:
+                                account_barrier(db, first_subject, exclusive=True)
+                        except OperationalError as error:
+                            return error.orig.pgcode, time.monotonic() - started
+                        raise AssertionError('Contended subject barrier unexpectedly succeeded')
+                try:
+                    with ThreadPoolExecutor(max_workers=1) as pool:
+                        code, elapsed = pool.submit(blocked_entry).result(timeout=4)
+                    assert code == '55P03' and elapsed < 1, 'Subject barriers must apply the lock budget before waiting'
+                finally:
+                    held.rollback()
+                    held.close()
+        finally:
+            settings.UPLOAD_DB_LOCK_TIMEOUT_SECONDS = prior_budget
+        checked('Authentication and account effects apply bounded PostgreSQL subject-lock waits')
+        # A retention collector must not delete an expired failed request that
+        # an owner is concurrently retrying. Wait on actual database lock state,
+        # rather than a scheduling delay, before committing the retry.
+        from threading import Event
+        collector_started = Event()
+        collector_pid = []
+        with SessionLocal() as db:
+            retry_id = request_account_action(db, user_id=second, kind='export', command_key='retention-original').id
+            row = db.get(AccountRequest, retry_id)
+            row.status, row.finished_at = 'failed', datetime.now(timezone.utc) - timedelta(days=31)
+            db.commit()
+        def collect():
+            with SessionLocal.begin() as db:
+                collector_pid.append(db.scalar(text('SELECT pg_backend_pid()')))
+                collector_started.set()
+                return AccountProcessor().claim(db)
+        held_retry = SessionLocal()
+        held_retry.scalar(select(AccountRequest).where(AccountRequest.id == retry_id).with_for_update())
+        try:
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                future = pool.submit(collect)
+                assert collector_started.wait(timeout=3)
+                def collector_ready():
+                    if future.done():
+                        return True
+                    with SessionLocal() as observer:
+                        return observer.scalar(text("SELECT wait_event_type = 'Lock' FROM pg_stat_activity WHERE pid=:pid"),
+                                               {'pid': collector_pid[0]})
+                until(collector_ready, timeout=5)
+                retry_account_action(held_retry, user_id=second, request_id=retry_id, command_key='retention-retry')
+                future.result(timeout=5)
+        finally:
+            held_retry.rollback()
+            held_retry.close()
+        with SessionLocal() as db:
+            row = db.get(AccountRequest, retry_id)
+            assert row is not None and row.status == 'pending', 'Retention collection lost an accepted concurrent retry'
+            assert retry_account_action(db, user_id=second, request_id=retry_id, command_key='retention-retry').id == retry_id
+        AccountProcessor().once()
+        checked('Retention collection preserves an accepted concurrent retry and its command receipt')
         api_port = free_port()
         base = f'http://127.0.0.1:{api_port}'
         api_command = [sys.executable, '-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', str(api_port)]

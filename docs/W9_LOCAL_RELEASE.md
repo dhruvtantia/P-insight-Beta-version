@@ -90,3 +90,13 @@ core gate and CI #140 to `9af20ffb3523a095a424a21357e265f558ec16b0`:
 Source identity, cleanup, private backup removal and six screenshot hashes are
 verified. W0–W8 regressions remain green. W9 PR #63 is a review candidate; local
 working-core acceptance and real-provider activation remain separate decisions.
+
+## Review corrections
+
+The [W9 review record](audits/W9_REVIEW_RECORD.md) adds two reproduced
+PostgreSQL regressions: bounded subject-lock acquisition and retention cleanup
+concurrent with an accepted retry. Both are repaired. W9 now has 15 native groups
+(98 across the full native matrix); the PR records current exact-head local/CI
+verification. The counts above remain the earlier implementation evidence.
+The [launch stocktake](LAUNCH_READINESS_2026_12_12.md) separates the local core
+from real-provider, hosted-operation and release acceptance.

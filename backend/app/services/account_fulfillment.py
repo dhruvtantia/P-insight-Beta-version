@@ -197,16 +197,21 @@ class AccountProcessor:
             raise ValueError('Account fulfillment is local only')
 
     def claim(self, db):
+        _database_budgets(db)
         now = utcnow()
         db.execute(delete(AccountExport).where(AccountExport.expires_at <= now))
-        old = select(AccountRequest.id).where(AccountRequest.status.in_(('complete', 'failed')),
-                                              AccountRequest.finished_at < now - timedelta(days=30))
-        for model in (AccountAudit, AccountExport):
-            db.execute(delete(model).where(model.request_id.in_(old)))
-        # Receipts intentionally outlive status history only until the same retention cutoff.
-        from app.models.account_lifecycle import AccountCommandReceipt
-        db.execute(delete(AccountCommandReceipt).where(AccountCommandReceipt.request_id.in_(old)))
-        db.execute(delete(AccountRequest).where(AccountRequest.id.in_(old)))
+        # Freeze and lock the eligible batch before touching children. Reusing an
+        # unlocked subquery in each DELETE can remove a request that was retried
+        # while a collector waited for its row lock (READ COMMITTED snapshots).
+        old = list(db.scalars(select(AccountRequest.id).where(
+            AccountRequest.status.in_(('complete', 'failed')),
+            AccountRequest.finished_at < now - timedelta(days=30)
+        ).order_by(AccountRequest.id).with_for_update(skip_locked=True).limit(100)))
+        if old:
+            from app.models.account_lifecycle import AccountCommandReceipt
+            for model in (AccountAudit, AccountExport, AccountCommandReceipt):
+                db.execute(delete(model).where(model.request_id.in_(old)))
+            db.execute(delete(AccountRequest).where(AccountRequest.id.in_(old)))
         row = db.scalar(select(AccountRequest).where(or_(
             and_(AccountRequest.status == 'pending', or_(AccountRequest.available_at.is_(None), AccountRequest.available_at <= now)),
             and_(AccountRequest.status == 'processing', AccountRequest.lease_expires_at <= now)

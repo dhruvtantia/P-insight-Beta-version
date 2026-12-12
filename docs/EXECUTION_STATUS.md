@@ -1,21 +1,25 @@
 # P-Insight: Execution Checkpoint
 
-Updated: 2026-12-11 (current W-stage checkpoint; historical B/C evidence retained). [Operating plan](EXECUTION_PLAN.md) | [Release decisions and gates](PRODUCTION_READINESS.md).
+Updated: 2026-12-12 (current W-stage checkpoint; historical B/C evidence retained). [Operating plan](EXECUTION_PLAN.md) | [Release decisions and gates](PRODUCTION_READINESS.md).
 
 ## Current workable-core checkpoint
 
-The owner authorized the ordered merges of W4 #54 → W5 #56 → W6 #57 → W7 #58
-→ audit #60 → followup #61. W0–W7 and all reviewed repairs are now on main
-`8a8e9cd91f9faab524dadae620077e61b2d12be1`, tree
-`f3534e590c4817518964ba2fa072dfd58c0ed1bb`. CI #127 and all downloaded
-source/cleanup reports passed; [attachment record #59](https://github.com/dhruvtantia/P-insight-Beta-version/issues/59)
-contains the exact merge history. The repeated pre-W8 baseline passed 1,817
-backend, 141 frontend, 82 PostgreSQL and 31 tooling checks.
-W8 implementation covers session/transport, shared selection, resumable progress,
-responsive core navigation and real browser acceptance. All 18 browser cases and
-157 frontend checks passed locally; clean-source W0–W8 regression and exact-head
-CI evidence belong to the linked M10 issue/draft PR. See
-[W8_CORE_BROWSER](W8_CORE_BROWSER.md). W9 release rehearsal remains separate.
+W0–W8 and all reviewed audit/followup repairs are merged. Current main is W8
+merge `c2a31dfea46775474bf8961a9858988adb4d4b03`, tree
+`490ac44a769ee093077b16eff09b38cc2c33e5e7`. Reviewed CI #134 and merged CI #135
+passed; the local merged regression passed 1,832 backend, 161 frontend,
+83 PostgreSQL, 18 browser and 31 tooling tests. The ordered earlier attachments
+remain in [record #59](https://github.com/dhruvtantia/P-insight-Beta-version/issues/59).
+
+W9 local account fulfillment and release rehearsal are implemented in
+[draft PR #63](https://github.com/dhruvtantia/P-insight-Beta-version/pull/63).
+The original complete local core gate and final documentation-head CI #141
+passed 1,857 backend, 164 frontend, 96 PostgreSQL, 19 browser and 31 tooling
+tests. The [W9 review](audits/W9_REVIEW_RECORD.md) adds regressions and repairs
+for subject-lock budgets and retention/retry contention; the PR owns current
+exact-head verification of those corrections. W9 remains unmerged and owner
+acceptance is not implied. See [launch readiness](LAUNCH_READINESS_2026_12_12.md)
+for local testing and the remaining hosted/provider/customer gates.
 The B/C delivery entries below are historical evidence, not the current next-action queue.
 
 ## Current Release Direction
@@ -160,7 +164,7 @@ GitHub Issues own live delivery state. The checkpoint owns the durable navigatio
 
 ## Historical B/C Next-Session Note
 
-The current work is W8 under its browser contract. The older
-queue below is retained as historical context and does not restart W2/W3.
+The current checkpoint is W9 review and a launch-readiness stocktake. The older
+queue below is historical context and does not restart accepted W-stage work.
 
 Read CORE_RELEASE, DATA_RESIDENCY and live delivery issues, then verify GitHub/local main and open drafts. PR #28's token slice and PR #27/C0 are accepted; do not repeat them. Next code is concurrent provisioning/private access, then API/revisions. Prepare an India-only service/data-flow/cost review for C1; do not apply the older Render template or assume a Mumbai database proves residency. B06 license/notices/choices and owner-admin enforcement remain gates for affected use/release. PR #25 needs current-main integration and separate delivery. Exact-backport review expires 2026-12-16 without automatic renewal. Preserve local evidence/installations/locked worktree; do not publish private findings or delete tracked runtime. Revisit B04 revision fencing when B09 lands.
