@@ -21,6 +21,25 @@ import zipfile
 from check_w4_import import ROOT, BACKEND, checkout_identity, free_port, postgres_tcp_ready, run
 
 
+def stop_owned_process(process, *, kill=False):
+    def send(sig):
+        try:
+            os.killpg(process.pid, sig)
+        except (ProcessLookupError, PermissionError):
+            # Startup during the injected outage can exit between poll/kill.
+            # Ignore a signal race only after confirming the owned process ended.
+            if process.poll() is None:
+                raise
+
+    if process.poll() is None:
+        send(signal.SIGKILL if kill else signal.SIGTERM)
+        try:
+            process.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            send(signal.SIGKILL)
+            process.wait(timeout=5)
+
+
 def main():
     report = dict(stage='W9-local-rehearsal', synthetic_only=True, passed=False,
                   started=datetime.now(timezone.utc).isoformat(), checks=[])
@@ -65,14 +84,6 @@ def main():
         processes.append(process)
         return process
 
-    def stop(process, *, kill=False):
-        if process.poll() is None:
-            os.killpg(process.pid, signal.SIGKILL if kill else signal.SIGTERM)
-            try:
-                process.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                os.killpg(process.pid, signal.SIGKILL)
-                process.wait(timeout=5)
 
     try:
         report.update(checkout_identity(expected_commit=os.environ.get('PINSIGHT_EXPECTED_COMMIT'),
@@ -150,7 +161,7 @@ def main():
         repeat = upload(csv, command=command)
         assert accepted == repeat
         second_receipt = upload(xlsx, other, 'golden.xlsx')
-        stop(api, kill=True)
+        stop_owned_process(api, kill=True)
         api = start(api_command, 'api-2')
         until(ready)
         assert httpx.get(base + '/api/v1/portfolios/', headers=headers).status_code == 200
@@ -161,7 +172,7 @@ def main():
                 return db.scalar(select(func.count()).select_from(DurableJob).where(
                     DurableJob.state.in_(('queued', 'running', 'retrying')))) == 0
         until(jobs_terminal, timeout=90)
-        stop(worker, kill=True)
+        stop_owned_process(worker, kill=True)
         with SessionLocal() as db:
             assert set(db.scalars(select(DurableJob.state))) <= {'succeeded', 'partial'}
         # Queue is PostgreSQL itself. Pause only this owned container, then restart
@@ -174,13 +185,13 @@ def main():
         run(['docker', 'unpause', container_name])
         # Restart explicitly after recovery: a process admitted during DB
         # outage must not be treated as healthy merely because it is alive.
-        stop(worker, kill=True)
+        stop_owned_process(worker, kill=True)
         until(lambda: postgres_tcp_ready(container_name))
         with SessionLocal() as db:
             assert db.get(DurableJob, queued['job_id']).state == 'queued'
         worker = start([sys.executable, '-m', 'app.jobs_worker'], 'worker-after-queue-outage')
         until(jobs_terminal, timeout=90)
-        stop(worker, kill=True)
+        stop_owned_process(worker, kill=True)
         assert ready()
         checked('Actual PostgreSQL queue outage and independent worker restart preserve accepted work')
         del queued
@@ -246,7 +257,7 @@ def main():
                 'AccountProcessor(before_commit=pause).once()\n')
         crashing = start([sys.executable, '-c', code], 'account-crash')
         until(marker.exists)
-        stop(crashing, kill=True)
+        stop_owned_process(crashing, kill=True)
         with SessionLocal() as db:
             row = db.get(AccountRequest, crash_id)
             assert row.status == 'processing'
@@ -377,7 +388,7 @@ def main():
         if created:
             run(['docker', 'unpause', container_name], check=False)
         for process in reversed(processes):
-            stop(process)
+            stop_owned_process(process)
         for log in logs:
             log.close()
         report['owned_processes_stopped'] = all(p.poll() is not None for p in processes)
