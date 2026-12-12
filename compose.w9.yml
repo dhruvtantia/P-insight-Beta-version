@@ -1,0 +1,73 @@
+# W9 account-enabled synthetic runtime; never use for deployment or real portfolio data.
+x-runtime: &runtime
+  build:
+    context: .
+    dockerfile: backend/Dockerfile.local
+  environment: &environment
+    APP_ENV: test
+    DATABASE_URL: postgresql+psycopg2://p_insight:p_insight@postgres:5432/p_insight
+    LOCAL_DB_BOOTSTRAP: "false"
+    AUTH_ENABLED: "true"
+    LOCAL_IDENTITY_ENABLED: "true"
+    ACCOUNT_FULFILLMENT_ENABLED: "true"
+    FRONTEND_URL: http://127.0.0.1:3009
+    ALLOWED_ORIGINS: http://127.0.0.1:3009,http://localhost:3009
+    SUPABASE_URL: http://identity.invalid
+    PINSIGHT_SYNTHETIC_ONLY: "true"
+    PINSIGHT_DATA_REGION: local-synthetic
+    LIVE_API_ENABLED: "false"
+    DOCS_ENABLED: "false"
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: p_insight
+      POSTGRES_PASSWORD: p_insight
+      POSTGRES_DB: p_insight
+    volumes:
+      - data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U p_insight -d p_insight"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    networks: [private]
+  migrate:
+    <<: *runtime
+    command: ["python", "-m", "alembic", "upgrade", "head"]
+    profiles: [tools]
+    networks: [private]
+  seed:
+    <<: *runtime
+    command: ["python", "-m", "app.local_runtime", "seed"]
+    profiles: [tools]
+    networks: [private]
+  api:
+    <<: *runtime
+    ports: ["127.0.0.1:58009:8000"]
+    networks: [private, api-edge]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readiness', timeout=3)"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+  worker:
+    <<: *runtime
+    command: ["python", "-m", "app.local_runtime", "worker"]
+    networks: [private]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/readiness', timeout=3)"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+networks:
+  api-edge: {}
+  private:
+    internal: true
+volumes:
+  data:

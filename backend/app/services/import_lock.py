@@ -19,7 +19,7 @@ def _database_budgets(db):
             )
 
 
-def lock_import_owner(db, *, user_id):
+def lock_import_owner(db, *, user_id, allow_disabled=False):
     _database_budgets(db)
     if user_id is None:
         if db.bind.dialect.name == "postgresql":
@@ -27,16 +27,16 @@ def lock_import_owner(db, *, user_id):
                 text("SELECT pg_advisory_xact_lock(:scope)"), {"scope": LEGACY_OWNER_LOCK_ID}
             )
         return
-    if (
-        db.scalar(
-            select(User)
-            .where(User.id == user_id)
-            .with_for_update()
-            .execution_options(populate_existing=True)
-        )
-        is None
-    ):
+    owner = db.scalar(
+        select(User).where(User.id == user_id).with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if owner is None:
         raise ValueError("Upload owner does not exist")
+    if owner.is_disabled and not allow_disabled:
+        from app.core.errors import PublicServiceError
+        raise PublicServiceError(403, 'Account is unavailable.')
+
 
 
 def lock_read_owner(db, *, user_id):

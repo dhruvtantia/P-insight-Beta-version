@@ -1,0 +1,43 @@
+{
+  "passed": true,
+  "head": "9af20ffb3523a095a424a21357e265f558ec16b0",
+  "tree": "2d83ad6f5dd76952be38a58e976d699d0060336a",
+  "run_id": 48944041034,
+  "run_attempt": 2,
+  "frontend_tests": 164,
+  "backend_tests": 1857,
+  "native_tests": 96,
+  "browser_tests": 19,
+  "six_screenshot_hashes_verified": true,
+  "workflow_url": "https://github.com/dhruvtantia/P-insight-Beta-version/actions/runs/48944041034",
+  "screenshots": {
+    "w8": [
+      {
+        "name": "desktop-upload.png",
+        "sha256": "4bdd3591e8cca067b960529c263bf9728663771c2564b7b1844f03eddfc405e8"
+      },
+      {
+        "name": "desktop-holdings.png",
+        "sha256": "e5b9dd5c05d827bc867104e7228eddcbd873ae0df82c9eabe7a6d1d3e75be444"
+      },
+      {
+        "name": "mobile-upload.png",
+        "sha256": "b668d57863027124b22c0fb309053524b8cbadb934df9b66b1feed65ae6f7635"
+      },
+      {
+        "name": "mobile-holdings.png",
+        "sha256": "ab38e40c696f3ad386109b3a11e791c3fad758b5b739f8a3eea61065a9a15f6a"
+      }
+    ],
+    "w9-browser": [
+      {
+        "name": "desktop-account.png",
+        "sha256": "64a921826d07548520ddb4ee9330996751e78a57e3d4494e85a75823bbed25de"
+      },
+      {
+        "name": "mobile-account.png",
+        "sha256": "d6fce74d98cd9ab7188c4f5f362a54b4b4de9426401460ae11e9ae7dd13305c5"
+      }
+    ]
+  }
+}

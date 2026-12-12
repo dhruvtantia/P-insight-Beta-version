@@ -43,6 +43,11 @@ def seed(session):
             user = User(supabase_user_id=subject, email=f"fixture{number}@example.invalid")
             session.add(user)
             session.flush()
+        from app.services.import_lock import lock_import_owner
+        lock_import_owner(session, user_id=user.id, allow_disabled=True)
+        session.refresh(user)
+        if user.is_disabled:
+            continue
         existing = session.query(Portfolio).filter_by(user_id=user.id).first()
         fixture = session.query(Portfolio).filter_by(
             user_id=user.id, description="Synthetic W1 fixture, not market data"

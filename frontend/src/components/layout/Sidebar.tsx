@@ -25,6 +25,7 @@ export function Sidebar({ width = 240, mobile = false, onNavigate }: {
         className={'block rounded-lg px-3 py-3 text-sm font-medium ' + (pathname === route.href ? 'bg-indigo-700 text-white' : 'text-slate-200 hover:bg-slate-800')}>
         {route.label}
       </Link>)}
+      <Link href="/account" onClick={onNavigate} className="block rounded-lg px-3 py-3 text-sm font-medium text-slate-200 hover:bg-slate-800">Account and privacy</Link>
     </nav>
     <p className="border-t border-slate-700 p-4 text-xs text-slate-300">INR uploaded portfolios</p>
   </aside>

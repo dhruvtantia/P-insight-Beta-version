@@ -55,12 +55,12 @@ class JobQueue:
         expression = func.clock_timestamp() if self.db.bind.dialect.name == 'postgresql' else func.current_timestamp()
         return aware(self.db.scalar(select(expression)))
 
-    def _owner(self, user_id):
+    def _owner(self, user_id, *, allow_disabled=False):
         if self.db.bind.dialect.name == 'sqlite':
             connection = self.db.connection()
             if not connection.connection.driver_connection.in_transaction:
                 connection.exec_driver_sql('BEGIN IMMEDIATE')
-        lock_import_owner(self.db, user_id=user_id)
+        lock_import_owner(self.db, user_id=user_id, allow_disabled=allow_disabled)
 
     def _locked(self, job_id, user_id=None):
         query = select(DurableJob.user_id, DurableJob.portfolio_id).where(DurableJob.id == job_id)
@@ -69,7 +69,7 @@ class JobQueue:
         candidate = self.db.execute(query).first()
         if candidate is None:
             return None, None
-        self._owner(candidate.user_id)
+        self._owner(candidate.user_id, allow_disabled=True)
         portfolio = self.db.scalar(select(Portfolio).where(
             Portfolio.id == candidate.portfolio_id, Portfolio.user_id == candidate.user_id,
         ).with_for_update().execution_options(populate_existing=True))

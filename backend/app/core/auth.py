@@ -240,10 +240,17 @@ def get_current_user(
 
     token = _extract_bearer_token(authorization)
     claims = _decode_local_identity(token) if settings.LOCAL_IDENTITY_ENABLED else _decode_supabase_jwt(token)
+    from app.services.account_barrier import account_barrier
+    account_barrier(db, claims['sub'])
     digest = sha256(token.encode()).hexdigest()
     if db.get(RevokedAccessToken, digest) is not None:
         raise AuthError("Session is no longer active")
     user = _get_or_create_user(db, claims["sub"], claims.get("email"))
+    # Provisioning/profile updates may commit and release the first barrier.
+    account_barrier(db, claims['sub'])
+    db.refresh(user)
+    if user.is_disabled:
+        raise AuthError('Account is unavailable')
     return user
 
 

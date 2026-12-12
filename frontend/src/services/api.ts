@@ -122,6 +122,14 @@ export const identityApi = {
   providerSession: () => supabase.auth.getSession(),
   subscribe: (callback: (event: AuthChangeEvent, session: Session | null) => void) => supabase.auth.onAuthStateChange(callback),
   signIn: (email: string, password: string) => supabase.auth.signInWithPassword({ email, password }),
+  recover: async (email: string) => {
+    if (!isSupabaseConfigured) throw new Error('Recovery provider unavailable')
+    return supabase.auth.resetPasswordForEmail(email)
+  },
+  updatePassword: async (password: string) => {
+    if (!isSupabaseConfigured) throw new Error('Recovery provider unavailable')
+    return supabase.auth.updateUser({ password })
+  },
   async revokeSession(token: string, provider: 'local' | 'provider') {
     const outcomes = await Promise.allSettled([
       request<void>('/api/v1/account/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + token } }, false, false)
@@ -134,7 +142,7 @@ export const identityApi = {
   },
 }
 
-async function request<T>(endpoint: string, options: RequestInit = {}, multipart = false, invalidateOn401 = true): Promise<T> {
+async function request<T>(endpoint: string, options: RequestInit = {}, multipart = false, invalidateOn401 = true, binary = false): Promise<T> {
   const scope = sessionBoundary.request()
   const timer = setTimeout(() => scope.controller.abort(), API_TIMEOUT_MS)
   const assertCurrent = () => {
@@ -164,7 +172,7 @@ async function request<T>(endpoint: string, options: RequestInit = {}, multipart
     }
     if (response.status === 204) return undefined as T
     let result: T
-    try { result = await response.json() }
+    try { result = binary ? await response.blob() : await response.json() }
     catch { assertCurrent(); throw new ApiError('Response was not valid JSON', 'parse_error') }
     assertCurrent()
     return result
@@ -799,4 +807,16 @@ export const systemApi = {
 
   getFeatures: async () =>
     toFeatureRegistryResponse(await apiFetch<ApiFeatureRegistryResponse>('/api/v1/system/features')),
+}
+
+
+export type AccountRequest = import('@/generated/api-types').components['schemas']['AccountRequestResponse']
+export const accountApi = {
+  capabilities: () => apiFetch<Record<string, boolean>>('/api/v1/account/capabilities'),
+  list: () => apiFetch<AccountRequest[]>('/api/v1/account/requests'),
+  create: (kind: 'export' | 'delete', key: string) => apiFetch<AccountRequest>('/api/v1/account/requests/' + kind,
+    { method: 'POST', headers: { 'Idempotency-Key': key } }),
+  retry: (id: number, key: string) => apiFetch<AccountRequest>(`/api/v1/account/requests/${id}/retry`,
+    { method: 'POST', headers: { 'Idempotency-Key': key } }),
+  download: (id: number) => request<Blob>(`/api/v1/account/requests/${id}/download`, {}, false, true, true),
 }

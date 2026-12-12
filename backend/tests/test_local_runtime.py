@@ -192,6 +192,16 @@ def test_w1_artifact_is_explicit_and_runtime_networks_are_scoped():
     ]
     assert screenshots['if'] == 'success()'
     assert screenshots['with']['if-no-files-found'] == 'error'
+    for label, paths in {
+        'Retain sanitized W9 rehearsal reports': ['.local-reports/w9.json', '.local-reports/w9-browser.json'],
+        'Retain synthetic W9 account screenshots': ['.local-reports/w9-screenshots/desktop-account.png', '.local-reports/w9-screenshots/mobile-account.png'],
+    }.items():
+        entry = next(s for s in ci['jobs']['backend']['steps'] if s.get('name') == label)
+        assert entry['with']['path'].splitlines() == paths
+        assert entry['uses'] == artifact['uses']
+        assert entry['with']['if-no-files-found'] == 'error'
+        assert entry['with']['retention-days'] == 14
+        assert entry['if'] == ('always()' if 'reports' in label else 'success()')
     compose = yaml.safe_load((root / "compose.w1.yml").read_text())
     assert compose["networks"]["private"]["internal"] is True
     assert "ports" not in compose["services"]["postgres"]
@@ -228,3 +238,25 @@ def test_w4_evidence_checks_tracked_source_and_expected_tree(monkeypatch, case):
     else:
         with pytest.raises(RuntimeError):
             module.checkout_identity(expected_commit=expected, require_clean=True)
+
+
+@pytest.mark.parametrize('exited', [True, False])
+def test_w9_process_exit_race_never_masks_a_live_permission_failure(monkeypatch, exited):
+    from unittest.mock import Mock
+    path = Path(__file__).resolve().parents[2] / 'scripts/check_w9_rehearsal.py'
+    monkeypatch.syspath_prepend(str(path.parent))
+    spec = importlib.util.spec_from_file_location('w9_rehearsal_processes', path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    process = Mock(pid=12345)
+    process.poll.side_effect = [None, 0 if exited else None]
+    def race(*_args):
+        raise PermissionError('process group exited during signal')
+    monkeypatch.setattr(module.os, 'killpg', race)
+    if exited:
+        module.stop_owned_process(process, kill=True)
+        process.wait.assert_called_once()
+    else:
+        with pytest.raises(PermissionError):
+            module.stop_owned_process(process, kill=True)
+        process.wait.assert_not_called()

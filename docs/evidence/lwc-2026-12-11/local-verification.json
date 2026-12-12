@@ -1,0 +1,143 @@
+{
+  "started": "2026-12-12T06:54:43.491402+00:00",
+  "stage": "core",
+  "passed": true,
+  "checks": [
+    {
+      "name": "backend-lint",
+      "exit_code": 0
+    },
+    {
+      "name": "backend-tests",
+      "exit_code": 0,
+      "counts": {
+        "warnings": 34,
+        "warning": 1,
+        "passed": 1857
+      }
+    },
+    {
+      "name": "W1 runtime regression",
+      "exit_code": 0
+    },
+    {
+      "name": "W2 identity regression",
+      "exit_code": 0
+    },
+    {
+      "name": "W0-W4 import acceptance",
+      "exit_code": 0
+    },
+    {
+      "name": "W5 durable jobs acceptance",
+      "exit_code": 0
+    },
+    {
+      "name": "W6 provider quality acceptance",
+      "exit_code": 0
+    },
+    {
+      "name": "W7 portfolio read acceptance",
+      "exit_code": 0
+    },
+    {
+      "name": "W0-W7 integration audit",
+      "exit_code": 0
+    },
+    {
+      "name": "W8 core browser acceptance",
+      "exit_code": 0
+    },
+    {
+      "name": "W9 account/restart/restore rehearsal",
+      "exit_code": 0
+    },
+    {
+      "name": "W9 account browser acceptance",
+      "exit_code": 0
+    },
+    {
+      "name": "backend-package-integrity",
+      "exit_code": 0
+    },
+    {
+      "name": "backend-lock-exports",
+      "exit_code": 0
+    },
+    {
+      "name": "backend-advisories",
+      "exit_code": 0
+    },
+    {
+      "name": "frontend-test:toolchain",
+      "exit_code": 0
+    },
+    {
+      "name": "frontend-test:dependencies",
+      "exit_code": 0
+    },
+    {
+      "name": "frontend-test:patches",
+      "exit_code": 0
+    },
+    {
+      "name": "frontend-test:remediation",
+      "exit_code": 0
+    },
+    {
+      "name": "frontend-test:licenses",
+      "exit_code": 0
+    },
+    {
+      "name": "frontend-test:lint",
+      "exit_code": 0
+    },
+    {
+      "name": "frontend-test:upload-asset-class",
+      "exit_code": 0
+    },
+    {
+      "name": "frontend-test:w8-state",
+      "exit_code": 0
+    },
+    {
+      "name": "frontend-lint",
+      "exit_code": 0
+    },
+    {
+      "name": "frontend-build",
+      "exit_code": 0
+    },
+    {
+      "name": "frontend-type-check",
+      "exit_code": 0
+    },
+    {
+      "name": "frontend-generate:api-types",
+      "exit_code": 0
+    },
+    {
+      "name": "frontend-audit:dependencies",
+      "exit_code": 0
+    },
+    {
+      "name": "tooling-contracts",
+      "exit_code": 0
+    },
+    {
+      "name": "committed-history-secrets",
+      "exit_code": 0
+    }
+  ],
+  "commit": "9af20ffb3523a095a424a21357e265f558ec16b0",
+  "dirty": false,
+  "source": {
+    "commit": "9af20ffb3523a095a424a21357e265f558ec16b0",
+    "dirty": false,
+    "tracked_source_dirty": false,
+    "tested_tree": "2d83ad6f5dd76952be38a58e976d699d0060336a",
+    "expected_commit": "9af20ffb3523a095a424a21357e265f558ec16b0"
+  },
+  "acceptance": "local-rehearsal-candidate; reviewed PR and owner acceptance required",
+  "ended": "2026-12-12T07:07:56.974617+00:00"
+}

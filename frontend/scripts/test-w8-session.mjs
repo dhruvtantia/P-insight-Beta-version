@@ -202,3 +202,32 @@ test('job retry rejects malformed stored identifiers and reports unavailable per
   const unavailable=new JobRetryCommand(key);const command=unavailable.forJob(11);
   assert.equal(unavailable.forJob(11),command);assert.equal(unavailable.storageWarning,true);
 });
+
+test('private ZIP response cannot escape after logout or owner change, even during body read', async t => {
+  const {sessionBoundary}=load('src/lib/sessionBoundary');
+  const {accountApi}=load('src/services/api');
+  for(const phase of ['response','blob']){
+    sessionBoundary.setIdentity('first','token-first');
+    let resolve;const held=new Promise(r=>{resolve=r;});
+    t.mock.method(globalThis,'fetch',async()=>phase==='response'?held:{ok:true,blob:()=>held});
+    const pending=accountApi.download(1);
+    await new Promise(r=>setImmediate(r));sessionBoundary.block();
+    resolve(phase==='response'?{ok:true,blob:async()=>new Blob(['private'])}:new Blob(['private']));
+    await assert.rejects(pending,e=>e.errorType==='session_changed');
+    t.mock.restoreAll();
+  }
+});
+
+test('account command survives lost reply and stale acknowledgement cannot clear a new key', t => {
+  const values=new Map();
+  Object.defineProperty(globalThis,'sessionStorage',{configurable:true,value:{getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value),removeItem:key=>values.delete(key)}});
+  t.after(()=>delete globalThis.sessionStorage);
+  const {accountCommand,acknowledgeAccountCommand}=load('src/lib/accountCommands');
+  const key=accountCommand('first','create:export');
+  assert.equal(accountCommand('first','create:export'),key);
+  assert.notEqual(accountCommand('second','create:export'),key);
+  acknowledgeAccountCommand('first','create:export',key);
+  const next=accountCommand('first','create:export');assert.notEqual(next,key);
+  acknowledgeAccountCommand('first','create:export',key);
+  assert.equal(accountCommand('first','create:export'),next);
+});

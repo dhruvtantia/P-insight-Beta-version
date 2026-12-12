@@ -6,6 +6,8 @@ allowBuilds:
 engineStrict: true
 strictDepBuilds: true
 verifyDepsBeforeRun: error
+# Keep installed dependencies usable when switching between local and CI checks.
+enableGlobalVirtualStore: false
 overrides:
   playwright-core: 1.65.1
   postcss@<8.5.31: 8.5.31
