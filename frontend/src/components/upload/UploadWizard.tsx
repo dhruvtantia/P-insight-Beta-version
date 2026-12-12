@@ -153,7 +153,7 @@ function WizardBody({ refreshPortfolio, onSaved, onCancel }: UploadWizardProps) 
     const request = ++generation.current
     setLoading(true); setError(null)
     try {
-      const parsed = await uploadApi.parse(file, mapping)
+      const parsed = await uploadApi.parse(file, pending?.mapping ?? mapping)
       if (request !== generation.current) return
       setPreview(pending ? { ...parsed, import_command_id: pending.commandId } : parsed)
       setMapping(parsed.detected_mapping); setStep('preview')
@@ -168,13 +168,14 @@ function WizardBody({ refreshPortfolio, onSaved, onCancel }: UploadWizardProps) 
     setLoading(true); setError(null); setStep('saving'); setRetry(false)
     try {
       if (refreshId !== undefined && expectedRevision === undefined) throw new Error('Reload this portfolio before refreshing it.')
-      const envelope: PendingImport = { digest: preview.source_digest, commandId: preview.import_command_id, filename: file.name, mapping,
+      const originalMapping = pending?.mapping ?? mapping
+      const envelope: PendingImport = { digest: preview.source_digest, commandId: preview.import_command_id, filename: file.name, mapping: originalMapping,
         ...(refreshId !== undefined ? { portfolioId: refreshId, expectedRevision } : {}) }
       setPending(envelope)
       setStorageWarning(!writePending(owner, envelope))
       const accepted = refreshId !== undefined
-        ? await portfolioMgmtApi.refresh(refreshId, file, mapping, preview.source_digest, preview.import_command_id, expectedRevision)
-        : await uploadApi.confirmV2(file, mapping, preview.source_digest, preview.import_command_id)
+        ? await portfolioMgmtApi.refresh(refreshId, file, originalMapping, preview.source_digest, preview.import_command_id, expectedRevision)
+        : await uploadApi.confirmV2(file, originalMapping, preview.source_digest, preview.import_command_id)
       if (!accepted.revision_id) throw new Error('The accepted revision could not be confirmed. Retry the same import.')
       const next = { portfolioId: accepted.portfolio_id, revisionId: accepted.revision_id, jobId: accepted.job_id ?? null }
       if (request === generation.current || readPending(owner)?.commandId === preview.import_command_id) {
@@ -253,7 +254,8 @@ function WizardBody({ refreshPortfolio, onSaved, onCancel }: UploadWizardProps) 
         {onCancel && !pending && <button type="button" onClick={onCancel} disabled={loading} className="text-sm text-slate-700 underline">Cancel</button>}
       </>}
       {step === 'mapping' && preview && <>
-        <ColumnMapper columnNames={preview.column_names} mapping={mapping} ambiguous={preview.ambiguous_fields} onChange={setMapping} disabled={loading} />
+        {pending && <p className="text-sm text-amber-900">The original column mapping is retained to recover the unconfirmed import. Start a new import to change it.</p>}
+        <ColumnMapper columnNames={preview.column_names} mapping={mapping} ambiguous={preview.ambiguous_fields} onChange={setMapping} disabled={loading || Boolean(pending)} />
         <div className="flex flex-wrap gap-3">
           <button type="button" onClick={reset} disabled={loading} className="rounded-md border px-4 py-2 text-sm">Choose another file</button>
           <button type="button" onClick={() => void review()} disabled={loading || !canReview} className="rounded-md bg-indigo-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Preview data</button>

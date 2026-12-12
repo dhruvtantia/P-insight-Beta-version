@@ -154,7 +154,8 @@ async function request<T>(endpoint: string, options: RequestInit = {}, multipart
       const body = await response.json().catch(() => null)
       assertCurrent()
       if (response.status === 401 && headers.has('Authorization') && invalidateOn401) {
-        expireSession(scope.version)
+        const credential = headers.get('Authorization')?.replace(/^Bearer /, '') ?? null
+        if (!expireSession(scope.version, credential)) throw new ApiError('Credential changed', 'session_changed', 401)
         throw new ApiError('Session ended', 'session_expired', 401)
       }
       const detail = formatApiErrorDetail(body?.detail, 'Request could not be completed')

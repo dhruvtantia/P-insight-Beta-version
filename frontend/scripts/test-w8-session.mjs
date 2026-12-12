@@ -56,6 +56,22 @@ test('multipart responses are fenced too', async t => {
   await assert.rejects(pending, e => e.errorType === 'session_changed');
 });
 
+test('a late 401 from a refreshed credential cannot expire the same owner new token', async t => {
+  const {sessionBoundary}=load('src/lib/sessionBoundary');
+  const {portfolioApi}=load('src/services/api');
+  for(const phase of ['response','body']) {
+    sessionBoundary.block();sessionBoundary.setIdentity('first','old-token');
+    let release;const held=new Promise(resolve=>{release=resolve});
+    t.mock.method(globalThis,'fetch',async()=>phase==='response'?held:{ok:false,status:401,json:()=>held});
+    const pending=portfolioApi.getPortfolioFull('uploaded');
+    await new Promise(resolve=>setImmediate(resolve));
+    sessionBoundary.setIdentity('first','refreshed-token');
+    release(phase==='response'?{ok:false,status:401,json:async()=>({detail:'Expired'})}:{detail:'Expired'});
+    await assert.rejects(pending,error=>error.errorType==='session_changed');
+    assert.equal(sessionBoundary.accessToken,'refreshed-token');t.mock.restoreAll();
+  }
+});
+
 test('401 blocks the current session but a delayed old 401 cannot expire a new user', async t => {
   const { sessionBoundary } = load('src/lib/sessionBoundary');
   const { portfolioApi } = load('src/services/api');

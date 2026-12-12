@@ -34,8 +34,9 @@ export class SessionBoundary {
 export const sessionBoundary = new SessionBoundary()
 export const SESSION_EXPIRED_EVENT = 'p-insight-session-expired'
 
-export function expireSession(version: number) {
-  if (sessionBoundary.version !== version) return
+export function expireSession(version: number, token = sessionBoundary.accessToken) {
+  if (sessionBoundary.version !== version || sessionBoundary.accessToken !== token) return false
   sessionBoundary.block()
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT))
+  return true
 }

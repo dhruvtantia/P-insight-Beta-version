@@ -112,8 +112,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void restore()
     const subscription = isSupabaseConfigured ? identityApi.subscribe((_event, next) => {
       if (disposed || signingIn.current || signingOut.current || markedSignedOut()) return
-      if (!next) { if (current.current) endSession(); return }
-      if (current.current?.user.id === next.user.id) publish(providerSession(next))
+      // Bootstrap owns INITIAL_SESSION verification. Subsequent events can
+      // invalidate even an in-flight candidate that has not been published yet.
+      if (_event === 'INITIAL_SESSION') return
+      if (!next) { endSession(); return }
+      if (current.current?.user.id === next.user.id) { publish(providerSession(next)); return }
+      intent.current++
+      sessionBoundary.block()
+      clearPrivateState()
+      publish(null)
+      setLoading(true)
+      setRestoreAttempt(value => value + 1)
     }).data.subscription : null
     const expired = () => endSession('Your session has ended. Sign in again to continue.')
     const storage = (event: StorageEvent) => { if (event.key === LOGOUT_KEY && event.newValue === 'true') endSession() }

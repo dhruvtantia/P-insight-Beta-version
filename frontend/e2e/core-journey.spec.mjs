@@ -49,10 +49,11 @@ async function clean(page) {
     }
   }
 }
-async function reviewFile(page, content = csv, name = 'synthetic.csv') {
+async function reviewFile(page, content = csv, name = 'synthetic.csv', recovering = false) {
   await page.getByLabel('Portfolio file', { exact: true }).setInputFiles({ name, mimeType: name.endsWith('.xlsx')
     ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : 'text/csv', buffer: content });
   await expect(page.getByLabel('Ticker / Symbol column')).toBeVisible();
+  if (recovering) await expect(page.getByLabel('Quantity column', { exact: true })).toBeDisabled();
   await page.getByRole('button', { name: 'Preview data', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Review data', exact: true })).toBeVisible();
 }
@@ -175,7 +176,7 @@ test('lost acceptance reply reloads and recovers the same durable command', asyn
   await expect(page.getByRole('heading', { name: 'Upload Portfolio', exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByText('An earlier import response was not confirmed.', { exact: false })).toBeVisible();
-  await reviewFile(page);
+  await reviewFile(page, csv, 'synthetic.csv', true);
   await page.getByRole('button', { name: 'Import 2 holdings', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Import saved', exact: true })).toBeVisible();
   await expect(page).toHaveURL(new RegExp('portfolio_id=' + accepted.portfolio_id + '&revision_id=' + accepted.revision_id + '&job_id=' + accepted.job_id));
