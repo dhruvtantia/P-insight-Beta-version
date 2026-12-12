@@ -1,6 +1,6 @@
 # W8: core browser contract and implementation record
 
-Started: 2026-12-11. Status: IMPLEMENTED; exact-head regression/review gate applies. Owner: M10 / Codex.
+Started: 2026-12-11. Status: MERGED / post-merge CI_VERIFIED through PR #62. Owner: M10 / Codex.
 Issue: [M10 #43](https://github.com/dhruvtantia/P-insight-Beta-version/issues/43).
 Session followup: [#51](https://github.com/dhruvtantia/P-insight-Beta-version/issues/51).
 
@@ -168,4 +168,16 @@ For interactive synthetic use, point `NEXT_PUBLIC_API_URL` at W1's
 `http://127.0.0.1:58000`, set `NEXT_PUBLIC_LOCAL_IDENTITY_ENABLED=true` and run
 `pnpm dev`. Both backend and frontend guards are required. Login tokens last one
 hour; source bytes and holdings are never stored by the progress/session adapter.
-Customer-provider activation and W9 remain separate gates.
+Customer-provider activation remains gated; W9 local rehearsal evidence is in
+[evidence/lwc-2026-12-11/README.md](evidence/lwc-2026-12-11/README.md).
+
+
+## Reviewed attachment
+
+PR #62 merged at `c2a31dfea46775474bf8961a9858988adb4d4b03`, tree
+`490ac44a769ee093077b16eff09b38cc2c33e5e7`. Four review repairs and failing-before
+proof are in [the review record](audits/W8_REVIEW_RECORD.md). Reviewed CI #134,
+merged CI #135 and the full clean local merged gate passed 1,832 backend, 161
+frontend, 83 PostgreSQL, 18 browser and 31 tooling tests. Downloaded source,
+cleanup and screenshot hashes were verified; history scan covered 198 commits
+with zero findings. W9's candidate repeats this browser/ownership regression.

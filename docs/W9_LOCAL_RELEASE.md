@@ -1,6 +1,6 @@
 # W9 local working-core release rehearsal
 
-Status: IMPLEMENTED; final clean-source gate and draft review in progress. Owner: M13/M2; tracker #47, fulfillment #52.
+Status: LOCAL_VERIFIED / CI_VERIFIED; draft PR #63 awaits reviewed attachment. Owner: M13/M2; tracker #47, fulfillment #52.
 Baseline: merged W8 `c2a31dfea46775474bf8961a9858988adb4d4b03`, tree
 `490ac44a769ee093077b16eff09b38cc2c33e5e7`. Its clean local gate and CI #135
 passed 1,832 backend, 161 frontend, 83 PostgreSQL, 18 browser and 31 tooling tests.
@@ -80,3 +80,13 @@ changes while retaining `verifyDepsBeforeRun: error`. Frozen-install rejection
 and native-binary checks pass in both modes. Maintenance tools must be installed
 from the hash-locked tooling requirements in a valid environment; an expired
 cached virtual environment is not application acceptance evidence.
+
+
+## Final implementation verification
+
+The [evidence report](evidence/lwc-2026-12-11/README.md) binds the complete local
+core gate and CI #140 to `9af20ffb3523a095a424a21357e265f558ec16b0`:
+1,857 backend, 164 frontend, 96 native PostgreSQL, 19 browser and 31 tooling tests.
+Source identity, cleanup, private backup removal and six screenshot hashes are
+verified. W0–W8 regressions remain green. W9 PR #63 is a review candidate; local
+working-core acceptance and real-provider activation remain separate decisions.

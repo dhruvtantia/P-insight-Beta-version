@@ -1,9 +1,39 @@
-# Local working-core rehearsal — 2026-12-11 (Toronto)
+# Local working-core rehearsal — started 2026-12-11 (Toronto)
 
-Status: implementation complete; final clean-source regression and exact-head
-CI verification are in progress. This report does not grant release acceptance.
-The tested source identities and final commands/results will be attached to the
-W9 draft PR and tracker #47 after all gates pass.
+Final verification: 2026-12-12 (America/Toronto).
+
+Status: LOCAL_VERIFIED and CI_VERIFIED implementation candidate in
+[draft PR #63](https://github.com/dhruvtantia/P-insight-Beta-version/pull/63).
+Local working-core acceptance and W9 merge remain subject to reviewed attachment.
+
+Exact local/CI implementation source: `9af20ffb3523a095a424a21357e265f558ec16b0`,
+tree `2d83ad6f5dd76952be38a58e976d699d0060336a`.
+[CI #140](https://github.com/dhruvtantia/P-insight-Beta-version/actions/runs/48944041034)
+and the complete clean-source local checklist passed: **1,857 backend, 164
+frontend, 96 native PostgreSQL, 19 real browser and 31 tooling tests**. The native
+matrix is W4 20, W5 24, W6 16, W7 15, audit eight and W9 13; the browser matrix is
+18 W8 desktop/mobile cases plus W9's combined two-viewport account lifecycle.
+
+Ruff, frontend lint/build/types/generated contracts, Python package/lock/advisory
+checks, frontend advisory checks and committed-history scanning passed. The
+scanner covered 205 commits with zero findings. All source/cleanup reports and
+six synthetic screenshot hashes match downloaded CI ZIP digests. All 25
+application tables have an explicit ownership/retention policy. There are **34
+non-failing backend warnings** (including two additional Alembic warnings from
+the new migration test); they were not suppressed.
+
+The isolated interactive W9 Compose profile also passed API/worker readiness,
+actual worker export fulfillment, private/no-store download and other-owner
+404 checks, then stopped with its synthetic volume retained. Desktop and mobile
+account screenshots were visually inspected and WCAG A/AA scans passed.
+
+CI #140 attempt 1 stopped during Playwright OS setup when an unrelated
+Microsoft apt repository returned 403. Attempt 2 passed the complete checks;
+no test or verification guard was disabled.
+
+This evidence update changes documentation only; the draft PR records the final
+head and its repeated exact-head CI/artifact check. No independent human review,
+W9 merge or release acceptance is implied.
 
 ## Baseline and environment
 
@@ -15,9 +45,14 @@ were verified. Local merged results: 1,832 backend, 161 frontend, 83 PostgreSQL,
 18 browser and 31 tooling tests; zero history scanner findings in 198 commits.
 
 W9 contract precedes implementation at `5b89919ccff10d09dfd1df9df858231d9847971e`.
-Toolchain: Python 3.12, Node 24.19.0, pnpm 11.15.1, PostgreSQL 16; all application
+Toolchain: Python 3.12.13, Node 24.19.0, pnpm 11.15.1, PostgreSQL 16; all application
 and test dependencies use the existing locks. Playwright 1.65.1 uses installed
 Chromium in CI or explicitly selected local Chrome. No provider keys are used.
+Observed local PostgreSQL: 16.16 (Debian 16.16-1.pgdg13+1), image
+`postgres@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a`.
+CI uses Ubuntu 24.04 with the pinned Python/Node/pnpm files and PostgreSQL 16.
+GitHub retains the allowlisted reports/screenshots for 14 days; this source and
+summary remain in the repository and the commands can reproduce the checks.
 
 ## Repeatable verification
 
@@ -50,6 +85,16 @@ The core gate runs all W0–W8 native/browser regressions, W9 account/browser an
 restore tests, Python package/lock/advisory checks, all frontend tests/lint/build/
 types/generated contracts/advisories, root tooling tests and committed-history
 secret scanning. CI independently repeats those stage checks on the PR source.
+
+The final original local core command completed on clean, unchanged source
+with fresh hash-locked maintenance tools and a consistent pnpm policy cache.
+The [local status record](local-verification.json) lists every check;
+[CI verification](ci-verification.json) records the independent complete CI
+result. Intermediate failed/diagnostic runs were excluded from acceptance.
+Browser whole-test retries remain disabled.
+
+The pnpm layout is pinned across CI/local modes, with strict frozen-install
+rejection and native-binary checks proven in both modes.
 
 ## Fault and inspection matrix
 
@@ -88,7 +133,7 @@ port, leaving W1's fixtures and volume alone:
 python scripts/local_release.py up
 python scripts/local_release.py check
 # In another terminal, from frontend/:
-NEXT_PUBLIC_API_URL=http://127.0.0.1:58009 NEXT_PUBLIC_LOCAL_IDENTITY_ENABLED=true pnpm dev --port 3009
+NEXT_PUBLIC_API_URL=http://127.0.0.1:58009 NEXT_PUBLIC_LOCAL_IDENTITY_ENABLED=true pnpm dev --hostname 127.0.0.1 --port 3009
 ```
 
 Open `http://127.0.0.1:3009/login`, choose a synthetic account and use synthetic
@@ -121,8 +166,8 @@ reset removes only this named synthetic project's volumes.
 - A backup may contain erased data until restore reconciliation. Never expose an
   unreconciled backup; the drill's private dump is destroyed with its resources.
 - Existing backend deprecation/test warnings remain visible and counted.
-- [ ] Final clean-source local core gate and all artifacts verified.
-- [ ] Exact-head GitHub CI and sanitized artifacts verified.
+- [x] Final clean-source local core gate and all artifacts verified on the source above.
+- [x] Exact-head GitHub CI and sanitized artifacts verified on the source above.
 - [ ] Reviewed PR, explicit merge authorization, post-merge regression.
 - [ ] Owner marks the local working core accepted in #47.
 

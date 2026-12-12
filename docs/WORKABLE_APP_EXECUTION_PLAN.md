@@ -1,16 +1,16 @@
 # P-Insight: Executable Plan From Current State To A Workable Product
 
-**Status (2026-12-11):** Reviewed W0–W8 are merged. W8 PR #62 merged at
+**Status (2026-12-12):** Reviewed W0–W8 are merged. W8 PR #62 merged at
 `c2a31dfea46775474bf8961a9858988adb4d4b03`; its full local regression and CI #135
 passed. W9 is implemented under the [local release contract](W9_LOCAL_RELEASE.md),
-with final local/CI proof and draft review being prepared. Evidence and repeatable
-commands: [local rehearsal](evidence/lwc-2026-12-11/README.md).
+with local/CI proof complete and draft PR #63 ready for reviewed attachment.
+Evidence and repeatable commands: [local rehearsal](evidence/lwc-2026-12-11/README.md).
 The original planning baseline was main `487d60869197fff0490abe0492ed8122dcdb0510`
 on 2026-12-02; it is historical, not the current source anchor.
 
 **Purpose:** turn the current codebase into a usable local application first, then into a private India-only operated release, and finally into the broader product roadmap. This is an execution plan, not a claim that the unfinished stages are already complete.
 
-**Baseline update:** PR #31 (`fix: remove build and dependency security blockers`) was merged after its backend and frontend GitHub checks passed. Its merge commit is now the recorded `main` baseline above.
+**Historical dependency baseline:** PR #31 (`fix: remove build and dependency security blockers`) established the dependency/build foundation. Subsequent reviewed W0–W8 merges form the current main recorded above.
 
 **Current checkpoint:** the complete reviewed stack is merged. The
 [ordered code-review record](audits/W0_W7_REVIEW_RECORD.md) records its repaired
@@ -329,6 +329,8 @@ Exit criteria:
 
 ### W5 - Replace process-local background work with durable jobs
 
+_Historical initial implementation checkpoint, superseded by the merged status above._
+
 **Implementation status (2026-12-10): CI_VERIFIED; draft #56 review/merge pending.** The full W5 gate and
 regressions through W4 pass. See [W5_DURABLE_JOBS.md](W5_DURABLE_JOBS.md) for the
 queue/lease contract, repeatable crash matrix and completion evidence. The
@@ -359,6 +361,8 @@ Exit criteria:
 
 ### W6 - Normalize providers and make data quality visible
 
+_Historical initial implementation checkpoint, superseded by the merged status above._
+
 **Implementation status: CI_VERIFIED; draft #57 review/merge pending.**
 See [W6_PROVIDER_QUALITY.md](W6_PROVIDER_QUALITY.md) and
 [provider rights/retention](PROVIDER_RIGHTS_AND_RETENTION.md). The W4/W5 drafts
@@ -385,6 +389,8 @@ Exit criteria:
 
 ### W7 - Build the core read model and calculations
 
+_Historical initial implementation checkpoint, superseded by the merged status above._
+
 **Implementation status: CI_VERIFIED; draft #58 review/merge pending.**
 See [W7_PORTFOLIO_READ_MODEL.md](W7_PORTFOLIO_READ_MODEL.md) for the accepted-position
 ledger, decimal methodology, revision/observation pinning and concurrency proof.
@@ -410,7 +416,7 @@ Exit criteria:
 
 ### W8 - Make the core browser experience real
 
-Status: IMPLEMENTED; exact-head regression/CI and draft review gate retained.
+Status: MERGED; reviewed PR #62 and post-merge CI #135 verified.
 [Contract and step evidence](W8_CORE_BROWSER.md).
 
 **Goal:** connect existing UI components to the canonical contracts.
@@ -435,7 +441,7 @@ Exit criteria:
 ### W9 - Run the local working-core release rehearsal
 
 Implementation: local account fulfillment and release rehearsal are implemented;
-final clean-source regression/CI and reviewed attachment remain explicit gates.
+full clean-source regression and CI #140 passed; reviewed attachment remains explicit.
 See [contract](W9_LOCAL_RELEASE.md) and [evidence](evidence/lwc-2026-12-11/README.md).
 
 **Goal:** prove the application is usable before outside deployment services are considered.
@@ -598,4 +604,4 @@ Do not mark a feature complete because:
 - a PR was opened but not merged;
 - a feature flag hides a broken dependency.
 
-The honest current position is: **the project is a strong, testable prototype with a locally demonstrated happy path; it is not yet a durable private application.** The plan above makes the missing work finite, testable and modular. The first meaningful product milestone is W9, not the completion of every visible route.
+The current implementation is a **verified local synthetic working-core candidate** in W9 draft PR #63. Its fault, restart, ownership and restore evidence is linked above. Reviewed attachment and owner acceptance remain required; an India-only private operated release and customer-provider activation are later gates.

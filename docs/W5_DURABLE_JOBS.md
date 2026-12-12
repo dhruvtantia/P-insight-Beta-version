@@ -1,10 +1,10 @@
 # W5 durable jobs contract
 
-Status: CI_VERIFIED. W5 implementation and regression checks pass; draft #56
-review, merge and post-merge attachment remain pending.
-Current cross-stage evidence: [W0–W7 stocktake](audits/W0_W7_STOCKTAKE.md).
-Builds on verified W4; W4 PR #54 is preserved and unmerged. Exact-head CI and
-review evidence are maintained on the separate stacked W5 draft PR.
+Status: MERGED and post-merge CI_VERIFIED through PR #56; the reviewed
+W4–W7/audit stack is part of main, including W8 merge
+`c2a31dfea46775474bf8961a9858988adb4d4b03`. Post-merge CI #135 passed, and the
+W9 candidate repeats the full regression. Earlier draft checkpoints below are
+historical. Current evidence: [W9 rehearsal](evidence/lwc-2026-12-11/README.md).
 
 The queue is PostgreSQL-backed, with an atomic transactional outbox. No hosted
 queue, Redis dependency, purchase or real customer data is introduced. Worker
