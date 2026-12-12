@@ -200,8 +200,29 @@ def main():
         processor = AccountProcessor()
         with SessionLocal() as db:
             rid = request_account_action(db, user_id=first, kind='export', command_key='native-export').id
+        held_export = SessionLocal()
+        account_barrier(held_export, first_subject)
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            future = pool.submit(processor.once)
+            try:
+                time.sleep(.4)
+                blocked = not future.done()
+                watch = held_export.scalar(select(Watchlist).where(Watchlist.user_id == first))
+                watch.notes = 'committed-before-export'
+                held_export.commit()
+            finally:
+                held_export.rollback()
+                held_export.close()
+            assert future.result(timeout=10)
+        assert blocked, 'Export must wait for authenticated writes before taking its snapshot'
+        checked('Export waits for in-flight legacy-owned writes and captures one coherent account snapshot')
+        with SessionLocal() as db:
+            parallel_id = request_account_action(db, user_id=first, kind='export', command_key='parallel-export').id
         with ThreadPoolExecutor(max_workers=4) as pool:
-            assert any(pool.map(lambda _: processor.once(), range(4)))
+            assert sum(pool.map(lambda _: processor.once(), range(4))) == 1
+        with SessionLocal() as db:
+            assert db.get(AccountRequest, parallel_id).status == 'complete'
+            assert db.query(AccountExport).filter_by(request_id=parallel_id).count() == 1
         with SessionLocal() as db:
             assert db.get(AccountRequest, rid).status == 'complete'
             assert db.query(AccountExport).filter_by(request_id=rid).count() == 1
@@ -209,6 +230,7 @@ def main():
             with zipfile.ZipFile(BytesIO(artifact.content)) as archive:
                 manifest = json.loads(archive.read('manifest.json'))
                 assert set(manifest['tables']) == set(policy_scopes(db, first))
+                assert json.loads(archive.read('tables/watchlist.jsonl').splitlines()[0])['notes'] == 'committed-before-export'
                 assert any(archive.read(s['path']) == csv for s in manifest['sources'])
                 assert all('lease_token' not in archive.read(n).decode() for n in archive.namelist() if n.endswith('.jsonl'))
                 assert str(second_receipt['portfolio_id']) not in [str(row['id']) for row in map(json.loads, archive.read('tables/portfolios.jsonl').splitlines())]

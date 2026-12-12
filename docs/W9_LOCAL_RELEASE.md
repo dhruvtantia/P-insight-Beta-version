@@ -70,4 +70,6 @@ Findings repaired while building include legacy SQLite request contention,
 disabled-owner job cancellation compatibility, safe schema rollback before any
 erasure, legacy unleased processing recovery, seed-based resurrection, session
 fencing for binary downloads and an acceptance-harness container-name collision.
+A PostgreSQL failing-before case also caught shared export locking: exports now
+wait for in-flight legacy-owned writes before taking a coherent snapshot.
 No failed or dirty-source construction run is final acceptance evidence.

@@ -232,7 +232,9 @@ class AccountProcessor:
         user = db.get(User, candidate.user_id)
         if user is None:
             return False
-        account_barrier(db, user.supabase_user_id, exclusive=candidate.kind == 'delete')
+        # Exports must also wait for authenticated legacy writes that use the
+        # subject barrier without the core portfolio owner-row lock.
+        account_barrier(db, user.supabase_user_id, exclusive=candidate.kind in {'export', 'delete'})
         _database_budgets(db)
         user = db.scalar(select(User).where(User.id == user.id).with_for_update().execution_options(populate_existing=True))
         row = db.scalar(select(AccountRequest).where(AccountRequest.id == rid).with_for_update().execution_options(populate_existing=True))

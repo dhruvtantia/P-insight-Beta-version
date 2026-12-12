@@ -68,6 +68,7 @@ secret scanning. CI independently repeats those stage checks on the PR source.
 | Malformed file and mapping | W4 parser/archive limits and W8 desktop/mobile invalid upload recovery |
 | Account effect crash before commit | W9 actual SIGKILL; no artifact before commit; lease retry creates exactly one |
 | Lost export acknowledgement | W9 browser reuses saved command through reload, with one durable request |
+| Coherent account export | Exclusive subject barrier waits for an authenticated legacy write, then exports its committed value |
 | Export ownership/expiry/retention | W9 foreign 404, expired 410, actual content GC and minimal audit TTL |
 | Backup predating erasure | Private pg_dump restore into new quarantine DB; newer ledger replay blocks resurrection and preserves other-owner byte hashes |
 | Unsafe rollback | Schema downgrade refuses an existing erasure ledger |

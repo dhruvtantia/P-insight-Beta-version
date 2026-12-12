@@ -98,6 +98,10 @@ def main():
                 report['source'] = source
                 report['acceptance'] = 'local-rehearsal-candidate; reviewed PR and owner acceptance required'
 
+    except KeyboardInterrupt:
+        report['passed'] = False
+        report['blocked'] = 'Acceptance was interrupted'
+        raise
     except (OSError, ValueError, ImportError, RuntimeError, subprocess.SubprocessError):
         report["passed"] = False
         report["blocked"] = "Required tool failed or timed out; run the documented check separately"
