@@ -1,5 +1,10 @@
 # Project stocktake and path to launch — 2026-12-12
 
+**Current priority:** [local-first product/personal acceptance](LOCAL_FIRST_PERSONAL_ACCEPTANCE.md)
+with minimal recurring cost. Cloud vendor selection, setup and spending are
+deferred; the hosting material below is a parked future scenario, not the next
+authorized action. Existing architecture and feature plans are retained.
+
 Deployment preparation is now documented in the
 [architecture and operating-cost proposal](INDIA_DEPLOYMENT_PROPOSAL.md),
 [India data-flow review](INDIA_DATA_FLOW_REVIEW.md) and

@@ -24,7 +24,14 @@ The B/C delivery entries below are historical evidence, not the current next-act
 
 ## Current Release Direction
 
-The owner's latest decision is **working core first, unfinished modules later**
+**Latest owner direction (2026-12-12):** finish a dependable local application,
+test/use it personally through the appropriate data profile, and defer hosted
+vendor selection/setup to minimize recurring costs before income. The earlier
+US$120–150 scenario is not a current spending commitment. The
+[local-first acceptance plan](LOCAL_FIRST_PERSONAL_ACCEPTANCE.md) governs next
+work; architecture, accepted W-stage evidence and the feature roadmap remain.
+
+The retained release ordering is **working core first, unfinished modules later**
 (2026-10-27). [CORE_RELEASE.md](CORE_RELEASE.md) defines private R1, explicit
 deferrals and C0-C6 acceptance. The older full-roadmap-before-first-launch
 decision below is historical, superseded for ordering. No public deployment,

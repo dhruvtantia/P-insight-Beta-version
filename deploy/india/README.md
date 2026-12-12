@@ -1,6 +1,10 @@
 # India deployment proposal
 
 Status: **PROPOSED — no cloud resources, accounts, DNS or deployment created**.
+Current priority: **local-first product acceptance; cloud selection/setup deferred**.
+The owner wants minimal spending before an income stream. The numbers below are
+future scenarios requiring a new affordability/spending decision, not a current
+commitment. See [the local-first plan](../../docs/LOCAL_FIRST_PERSONAL_ACCEPTANCE.md).
 Prepared 2026-12-12 for the owner-approved 25-invited-user / approximately
 five-simultaneous-user planning baseline. Stronger availability and more users
 are future requirements, subject to measurement and a revised quote.

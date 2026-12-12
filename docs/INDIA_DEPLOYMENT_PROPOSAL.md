@@ -1,6 +1,10 @@
 # Deployment architecture and operating budget — 2026-12-12
 
 Status: **proposal for owner review; not provisioned or approved for real data**.
+**Latest direction:** defer cloud vendor selection and setup while completing
+[local-first personal/product acceptance](LOCAL_FIRST_PERSONAL_ACCEPTANCE.md).
+The owner wants minimal recurring cost before income; this estimate is a parked
+future scenario and requires a new budget decision before hosting.
 This preserves [CORE_RELEASE](CORE_RELEASE.md) and the
 [India-only boundary](DATA_RESIDENCY.md). It does not authorize a W9 merge,
 spending, account creation or customer access.

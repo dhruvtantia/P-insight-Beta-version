@@ -1,5 +1,12 @@
 # P-Insight: Executable Plan From Current State To A Workable Product
 
+**Latest owner direction (2026-12-12):** prioritize a polished, dependable local
+application for thorough personal/product testing with minimal recurring cost.
+Cloud vendor selection and setup are deferred; the deployment estimates are
+future scenarios requiring a new affordability/spending decision. Follow the
+[local-first acceptance plan](LOCAL_FIRST_PERSONAL_ACCEPTANCE.md). The architecture,
+W0–W9 evidence and full feature roadmap remain intact.
+
 **Status (2026-12-12):** Reviewed W0–W8 are merged. W8 PR #62 merged at
 `c2a31dfea46775474bf8961a9858988adb4d4b03`; its full local regression and CI #135
 passed. W9 is implemented under the [local release contract](W9_LOCAL_RELEASE.md),
@@ -54,7 +61,11 @@ The recommended architecture is a **modular monolith with a separately operated 
 
 Do not split into one microservice per screen. That would add deployment, tracing, authentication and data-consistency work before the core journey is reliable.
 
-## 2. Current State: What Exists And What It Means
+## 2. Original Planning Inventory (Historical)
+
+This section records the 2026-12-02 pre-W-stage baseline. It is not the current
+implementation inventory or a request to rebuild accepted stages. The status
+header and W9 review own current evidence; the local-first plan owns next work.
 
 ### 2.1 Verified strengths
 
