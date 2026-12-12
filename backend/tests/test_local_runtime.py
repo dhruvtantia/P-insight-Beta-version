@@ -192,6 +192,16 @@ def test_w1_artifact_is_explicit_and_runtime_networks_are_scoped():
     ]
     assert screenshots['if'] == 'success()'
     assert screenshots['with']['if-no-files-found'] == 'error'
+    for label, paths in {
+        'Retain sanitized W9 rehearsal reports': ['.local-reports/w9.json', '.local-reports/w9-browser.json'],
+        'Retain synthetic W9 account screenshots': ['.local-reports/w9-screenshots/desktop-account.png', '.local-reports/w9-screenshots/mobile-account.png'],
+    }.items():
+        entry = next(s for s in ci['jobs']['backend']['steps'] if s.get('name') == label)
+        assert entry['with']['path'].splitlines() == paths
+        assert entry['uses'] == artifact['uses']
+        assert entry['with']['if-no-files-found'] == 'error'
+        assert entry['with']['retention-days'] == 14
+        assert entry['if'] == ('always()' if 'reports' in label else 'success()')
     compose = yaml.safe_load((root / "compose.w1.yml").read_text())
     assert compose["networks"]["private"]["internal"] is True
     assert "ports" not in compose["services"]["postgres"]
