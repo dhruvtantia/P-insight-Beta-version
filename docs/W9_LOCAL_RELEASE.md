@@ -1,0 +1,58 @@
+# W9 local working-core release rehearsal
+
+Status: BUILDING. Owner: M13/M2; tracker #47, fulfillment #52.
+Baseline: merged W8 `c2a31dfea46775474bf8961a9858988adb4d4b03`, tree
+`490ac44a769ee093077b16eff09b38cc2c33e5e7`. Its clean local gate and CI #135
+passed 1,832 backend, 161 frontend, 83 PostgreSQL, 18 browser and 31 tooling tests.
+
+## Ordered implementation and verification
+
+1. Define guarded synthetic account fulfillment, persistence, retention and ownership.
+2. Implement durable claim/recovery, private bounded export and atomic erasure;
+   prove every application table has an explicit data policy with two owners.
+3. Add authenticated account controls independent of portfolio availability;
+   preserve command identities across uncertain responses, fence downloads by session.
+4. Run disposable PostgreSQL/browser rehearsal: CSV/XLSX, process restarts,
+   PostgreSQL queue outage, fault matrix and isolated backup/restore reconciliation.
+5. Run the unchanged W0–W8 gate, frontend production checks, dependency/security
+   checks and tooling tests; bind all sanitized reports to exact source.
+6. Publish local evidence at `docs/evidence/lwc-2026-12-11/README.md`, draft PR,
+   exact-head CI and issue checklist. LWC acceptance requires reviewed attachment.
+
+## Account contract
+
+Export/delete remain opt-in for development/test synthetic identities only.
+The existing worker processes durable account leases when enabled; base W1 keeps
+fulfillment disabled. Request acceptance is not completion. Effects and completed
+status commit atomically. Expired leases recover with bounded attempts. Stable
+owner-scoped command keys replay the same request after lost acknowledgements.
+Failures expose reason codes, never exception bodies or credentials.
+
+Export is an authenticated owner-only ZIP stored privately in PostgreSQL, capped
+at 64 MiB and 100,000 rows, with a 24-hour lifetime and actual garbage collection.
+It contains owner data and original source bytes, with an explicit table policy;
+unknown application tables fail closed. Authentication/lease credentials and
+nested export binaries are excluded. Download responses are private/no-store.
+
+Erasure removes attributable private data, jobs, source bytes and old exports in
+one transaction. A disabled minimal identity tombstone and hashed erasure ledger
+prevent reprovisioning and permit restore reconciliation. Shared benchmark data
+and unattributable legacy rows are preserved. Minimal request/audit metadata has
+a local 30-day policy; tombstone/ledger retention remains until an approved
+provider deletion/retention policy replaces it. These are technical local rules,
+not a claim of regulatory approval. Stale authenticated writes and worker effects
+must not resurrect erased accounts. Restore runs only in quarantine and reapplies
+newer erasures before it can be exposed.
+
+Local identities have no passwords. Recovery must honestly report provider
+unavailability; no local email or recovery request may be falsely completed.
+The approved-provider SDK adapter may be protocol-tested without provisioning;
+actual identity/email/India processing acceptance remains #51/#52.
+
+## Scope and attachment
+
+All fixtures, dumps and screenshots are synthetic. Raw dumps, exported ZIPs and
+private logs remain ignored/private; CI uploads sanitized reports and explicitly
+allowlisted screenshots only. No service provisioning, customer records, public
+release, paid service, provider activation or W9 merge is implied. A passing core
+gate means a local rehearsal candidate; reviewed PR/issue acceptance stays explicit.
