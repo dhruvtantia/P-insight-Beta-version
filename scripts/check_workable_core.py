@@ -70,7 +70,7 @@ def main():
             from check_w4_import import checkout_identity
             report['source'] = checkout_identity(expected_commit=os.environ.get('PINSIGHT_EXPECTED_COMMIT'), require_clean=True)
         for name, command, cwd in commands:
-            # Raw test output may include private paths or failure inputs. Persist status only.
+            # Publish status only. Bounded failure diagnostics stay private and ignored.
             result = subprocess.run(command, cwd=cwd, capture_output=True, timeout=900)
             check = {"name": name, "exit_code": result.returncode}
             if name == 'backend-tests':
@@ -81,6 +81,15 @@ def main():
             report["checks"].append(check)
             print(f"{name}: {'PASS' if result.returncode == 0 else 'FAIL'}", flush=True)
             if result.returncode:
+                diagnostic_folder = ROOT / '.local-reports'
+                diagnostic_folder.mkdir(exist_ok=True)
+                diagnostic = diagnostic_folder / (now.strftime('%Y%m%dT%H%M%S%fZ') + '-core-private.log')
+                flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_NOFOLLOW', 0)
+                with os.fdopen(os.open(diagnostic, flags, 0o600), 'wb') as private:
+                    private.write((name + '\n').encode())
+                    for output in (result.stdout, result.stderr):
+                        data = output.encode() if isinstance(output, str) else output or b''
+                        private.write(data[-500_000:])
                 break
         else:
             report["passed"] = args.stage in {"w1", "w4", "w5", "w6", "w7", "audit", "w8", "w9"}

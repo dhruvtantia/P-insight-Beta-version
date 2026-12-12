@@ -314,7 +314,11 @@ def main():
             for path in reject_paths:
                 result = request(path, content=bad, filename='synthetic-bad.xlsx',
                                  fields=fields(bad, f'synthetic-reject-{number}', mapping))
-                assert result.status_code == expected_status and state() == before
+                unchanged = state() == before
+                assert result.status_code == expected_status and unchanged, (
+                    f'fixture={number}; route={path}; expected={expected_status}; '
+                    f'actual={result.status_code}; saved_data_unchanged={unchanged}'
+                )
         for bad in (b'\xff\xfe', b'ticker,quantity,average_cost,quantity\nSYNTH,1,100,2\n'):
             for path in reject_paths:
                 result = request(path, content=bad, filename='synthetic-bad.csv', fields=fields(bad, 'synthetic-reject-csv', mapping))
