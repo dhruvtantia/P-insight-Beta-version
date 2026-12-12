@@ -68,3 +68,24 @@ test('explicit local development identity does not initialize a customer provide
   assert.equal(result.isSupabaseConfigured,false);
   assert.equal(result.configs[0].url,'https://placeholder.supabase.co');
 });
+
+test('pinned provider SDK uses recovery and verified password-update endpoints without custom redirect',async()=>{
+  const requests=[];
+  const user={id:subject,aud:'authenticated',role:'authenticated',email:'fixture1@example.invalid',app_metadata:{},user_metadata:{},created_at:'2026-12-01T00:00:00Z'};
+  const client=createClient('http://auth.example.invalid','synthetic-anon-key',{
+    auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false},
+    global:{fetch:async(input,options)=>{
+      const url=new URL(typeof input==='string'?input:input.url);
+      const body=options?.body?JSON.parse(options.body):null;
+      requests.push({path:url.pathname,method:options?.method,body,redirect:url.searchParams.get('redirect_to')});
+      return new Response(JSON.stringify(url.pathname.endsWith('/recover')?{}:user),{status:200,headers:{'Content-Type':'application/json'}});
+    }},
+  });
+  assert.equal((await client.auth.resetPasswordForEmail(user.email)).error,null);
+  await client.auth.setSession({access_token:token,refresh_token:'synthetic-refresh'});
+  assert.equal((await client.auth.updateUser({password:'synthetic-password-123'})).error,null);
+  const recover=requests.find(x=>x.path.endsWith('/recover'));
+  assert.equal(recover.body.email,user.email);assert.equal(recover.redirect,null);
+  const updated=requests.find(x=>x.method==='PUT');assert.equal(updated.body.password,'synthetic-password-123');
+  await client.auth.stopAutoRefresh();
+});

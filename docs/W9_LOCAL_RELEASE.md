@@ -1,6 +1,6 @@
 # W9 local working-core release rehearsal
 
-Status: BUILDING. Owner: M13/M2; tracker #47, fulfillment #52.
+Status: IMPLEMENTED; final clean-source gate and draft review in progress. Owner: M13/M2; tracker #47, fulfillment #52.
 Baseline: merged W8 `c2a31dfea46775474bf8961a9858988adb4d4b03`, tree
 `490ac44a769ee093077b16eff09b38cc2c33e5e7`. Its clean local gate and CI #135
 passed 1,832 backend, 161 frontend, 83 PostgreSQL, 18 browser and 31 tooling tests.
@@ -56,3 +56,18 @@ private logs remain ignored/private; CI uploads sanitized reports and explicitly
 allowlisted screenshots only. No service provisioning, customer records, public
 release, paid service, provider activation or W9 merge is implied. A passing core
 gate means a local rehearsal candidate; reviewed PR/issue acceptance stays explicit.
+
+## Implementation checkpoint
+
+Account persistence, claim/fencing, bounded private exports, atomic all-table
+teardown, honest recovery, account UI and durable commands are implemented.
+Focused rollback/lease/ownership/retention tests and real PostgreSQL/browser
+rehearsals passed during construction. The final core command now executes W0–W9
+and refuses stale source/cleanup evidence. Local run instructions, the complete
+fault matrix and remaining review/activation gates are in the evidence README.
+
+Findings repaired while building include legacy SQLite request contention,
+disabled-owner job cancellation compatibility, safe schema rollback before any
+erasure, legacy unleased processing recovery, seed-based resurrection, session
+fencing for binary downloads and an acceptance-harness container-name collision.
+No failed or dirty-source construction run is final acceptance evidence.

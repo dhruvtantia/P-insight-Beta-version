@@ -126,6 +126,9 @@ class DurableWorker:
         while not self.stop.is_set():
             try:
                 worked = self.once()
+                if settings.ACCOUNT_FULFILLMENT_ENABLED:
+                    from app.services.account_fulfillment import AccountProcessor
+                    worked = AccountProcessor(db_factory=self.db_factory).once() or worked
             except InterruptedError:
                 break
             except Exception:

@@ -103,6 +103,12 @@ class Settings(BaseSettings):
     AUTH_ENABLED: bool = False
     # Fixed synthetic identities for the isolated local runtime only.
     LOCAL_IDENTITY_ENABLED: bool = False
+    ACCOUNT_FULFILLMENT_ENABLED: bool = False
+    ACCOUNT_LEASE_SECONDS: float = Field(default=60, gt=0, le=3600, allow_inf_nan=False)
+    ACCOUNT_MAX_ATTEMPTS: int = Field(default=3, ge=1, le=10)
+    ACCOUNT_EXPORT_MAX_BYTES: int = Field(default=64 * 1024 * 1024, ge=1024, le=64 * 1024 * 1024)
+    ACCOUNT_EXPORT_MAX_ROWS: int = Field(default=100_000, ge=1, le=100_000)
+
 
     # Supabase project reference — used to build the JWKS/issuer URLs and shown
     # to the frontend as NEXT_PUBLIC_SUPABASE_URL.
@@ -255,6 +261,11 @@ class Settings(BaseSettings):
                 errors.append("SUPABASE_URL must be an exact project origin (non-local HTTPS when deployed)")
         if self.LOCAL_IDENTITY_ENABLED and (deployed or not self.AUTH_ENABLED):
             errors.append("LOCAL_IDENTITY_ENABLED requires local authenticated mode")
+        if self.ACCOUNT_FULFILLMENT_ENABLED and (
+            deployed or not self.AUTH_ENABLED or not self.LOCAL_IDENTITY_ENABLED
+            or os.environ.get('PINSIGHT_SYNTHETIC_ONLY') != 'true'
+        ):
+            errors.append('Account fulfillment requires explicitly opted-in local synthetic identities')
         if deployed:
             if not self.UPLOAD_ISOLATE_PARSER:
                 errors.append('UPLOAD_ISOLATE_PARSER must be true outside local tests')

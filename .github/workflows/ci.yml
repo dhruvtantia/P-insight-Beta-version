@@ -78,7 +78,7 @@ jobs:
           ../.dependency-tools/bin/python -m pip_audit --disable-pip --no-deps --strict -r requirements-dev-lock.txt -r requirements-tools-lock.txt -r requirements-bootstrap.txt
 
       - name: Ruff
-        run: ruff check app tests scripts/export_dependencies.py ../scripts/security_checks.py ../scripts/license_inventory.py ../scripts/tests
+        run: ruff check app tests scripts ../scripts
 
       - name: Pytest (SQLite)
         run: python -m pytest tests -q
@@ -165,6 +165,18 @@ jobs:
         env:
           PINSIGHT_EXPECTED_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
         run: python scripts/check_w8_browser.py
+
+      - name: W9 local account and restore rehearsal (disposable PostgreSQL)
+        working-directory: .
+        env:
+          PINSIGHT_EXPECTED_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python scripts/check_w9_rehearsal.py
+
+      - name: W9 real account browser rehearsal
+        working-directory: .
+        env:
+          PINSIGHT_EXPECTED_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python scripts/check_w9_browser.py
 
       - name: Stop W1 runtime
         if: always()
@@ -253,6 +265,30 @@ jobs:
             .local-reports/w8-screenshots/desktop-holdings.png
             .local-reports/w8-screenshots/mobile-upload.png
             .local-reports/w8-screenshots/mobile-holdings.png
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Retain sanitized W9 rehearsal reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: w9-rehearsal-report-${{ github.run_attempt }}
+          path: |
+            .local-reports/w9.json
+            .local-reports/w9-browser.json
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Retain synthetic W9 account screenshots
+        if: success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: w9-synthetic-screenshots-${{ github.run_attempt }}
+          path: |
+            .local-reports/w9-screenshots/desktop-account.png
+            .local-reports/w9-screenshots/mobile-account.png
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 14

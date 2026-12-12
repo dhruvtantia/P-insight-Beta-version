@@ -1,10 +1,10 @@
 # P-Insight: Executable Plan From Current State To A Workable Product
 
-**Status (2026-12-11):** W0–W7, audit and review repairs are merged into main
-`8a8e9cd91f9faab524dadae620077e61b2d12be1`. Post-merge CI #127, downloaded
-source/cleanup reports and the repeated local regression passed. W8 is now
-implemented under the [browser contract](W8_CORE_BROWSER.md), with the exact-head
-regression and review gate retained; W9 remains deferred.
+**Status (2026-12-11):** Reviewed W0–W8 are merged. W8 PR #62 merged at
+`c2a31dfea46775474bf8961a9858988adb4d4b03`; its full local regression and CI #135
+passed. W9 is implemented under the [local release contract](W9_LOCAL_RELEASE.md),
+with final local/CI proof and draft review being prepared. Evidence and repeatable
+commands: [local rehearsal](evidence/lwc-2026-12-11/README.md).
 The original planning baseline was main `487d60869197fff0490abe0492ed8122dcdb0510`
 on 2026-12-02; it is historical, not the current source anchor.
 
@@ -433,6 +433,10 @@ Exit criteria:
 - Mobile screenshot and accessibility checks pass for upload and holdings.
 
 ### W9 - Run the local working-core release rehearsal
+
+Implementation: local account fulfillment and release rehearsal are implemented;
+final clean-source regression/CI and reviewed attachment remain explicit gates.
+See [contract](W9_LOCAL_RELEASE.md) and [evidence](evidence/lwc-2026-12-11/README.md).
 
 **Goal:** prove the application is usable before outside deployment services are considered.
 

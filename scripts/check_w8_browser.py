@@ -17,17 +17,19 @@ from uuid import uuid4
 from check_w4_import import ROOT, BACKEND, run, free_port, checkout_identity, postgres_tcp_ready
 
 
-def main():
-    report = dict(stage='W8-core-browser', synthetic_only=True, passed=False,
+def main(*, stage='w8'):
+    if stage not in {'w8', 'w9'}:
+        raise ValueError('Unknown browser stage')
+    report = dict(stage=stage.upper() + '-core-browser', synthetic_only=True, passed=False,
                   started=datetime.now(timezone.utc).isoformat(), checks=[])
-    name = 'pinsight-w8-accept-' + uuid4().hex[:10]
+    name = 'pinsight-' + stage + '-browser-' + uuid4().hex[:10]
     created = False
     processes = []
-    temporary = tempfile.TemporaryDirectory(prefix='pinsight-w8-browser-')
+    temporary = tempfile.TemporaryDirectory(prefix='pinsight-' + stage + '-browser-')
     logs = []
     node = shutil.which('node')
     frontend = ROOT / 'frontend'
-    screenshots = ROOT / '.local-reports' / 'w8-screenshots'
+    screenshots = ROOT / '.local-reports' / (stage + '-screenshots')
     screenshots.mkdir(parents=True, exist_ok=True)
     run_screenshots = Path(temporary.name) / 'screenshots'
     run_screenshots.mkdir()
@@ -71,6 +73,7 @@ def main():
             frontend_port = free_port()
         api_url, frontend_url = f'http://127.0.0.1:{api_port}', f'http://127.0.0.1:{frontend_port}'
         env = {**os.environ, 'APP_ENV': 'test', 'AUTH_ENABLED': 'true', 'LOCAL_IDENTITY_ENABLED': 'true',
+               'ACCOUNT_FULFILLMENT_ENABLED': 'true' if stage == 'w9' else 'false',
                'PINSIGHT_SYNTHETIC_ONLY': 'true', 'PINSIGHT_DATA_REGION': 'local-synthetic',
                'SUPABASE_URL': 'http://identity.invalid', 'SUPABASE_JWT_SECRET': '',
                'DATABASE_URL': f'postgresql+psycopg2://postgres:synthetic-only@127.0.0.1:{db_port}/pinsight_w8',
@@ -82,6 +85,8 @@ def main():
                'FEATURE_WATCHLIST': 'false', 'FEATURE_PORTFOLIO_CORE': 'true', 'FEATURE_UPLOAD': 'true',
                'PYTHONPATH': str(BACKEND)}
         run([sys.executable, '-m', 'alembic', 'upgrade', 'head'], env=env)
+        if stage == 'w9':
+            run([sys.executable, '-c', 'from app.local_runtime import seed\nfrom app.db.database import SessionLocal\nwith SessionLocal.begin() as db: seed(db)'], env=env)
         checked('Fresh PostgreSQL migration and explicit local-only session/feature configuration')
         start([sys.executable, '-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', str(api_port)], env, BACKEND, 'api')
         until(lambda: urlopen(api_url + '/readiness', timeout=2).status == 200)
@@ -104,11 +109,11 @@ def main():
         report['browser_source_isolated'] = True
         until(lambda: urlopen(frontend_url + '/login', timeout=5).status == 200, timeout=120)
         checked('Real API and isolated Next browser runtime start with external feeds disabled')
-        runner = start([node, 'node_modules/@playwright/test/cli.js', 'test', '--config=playwright.config.mjs'],
+        runner = start([node, 'node_modules/@playwright/test/cli.js', 'test', '--config=' + ('playwright-w9.config.mjs' if stage == 'w9' else 'playwright.config.mjs')],
                        browser_env, frontend, 'playwright')
         runner.wait(timeout=900)
         output = (Path(temporary.name) / 'playwright.log').read_text(errors='replace')
-        private_log = ROOT / '.local-reports' / 'w8-browser-private.log'
+        private_log = ROOT / '.local-reports' / (stage + '-browser-private.log')
         private_log.write_text(output[-1_000_000:])
         if runner.returncode:
             raise RuntimeError('W8 browser checks failed; inspect the local synthetic-only diagnostic log')
@@ -117,11 +122,11 @@ def main():
         if not matches:
             raise RuntimeError('Browser runner did not report executed tests')
         report['browser_tests'] = int(matches[-1])
-        if report['browser_tests'] != 18:
-            raise RuntimeError('All 18 desktop/mobile browser checks must execute')
+        if report['browser_tests'] != (1 if stage == 'w9' else 18):
+            raise RuntimeError('All configured desktop/mobile browser checks must execute')
         report['screenshots'] = []
         for project in ('desktop', 'mobile'):
-            for screen in ('upload', 'holdings'):
+            for screen in (('account',) if stage == 'w9' else ('upload', 'holdings')):
                 filename = project + '-' + screen + '.png'
                 source = run_screenshots / filename
                 if not source.is_file():
@@ -129,9 +134,13 @@ def main():
                 data = source.read_bytes()
                 (screenshots / filename).write_bytes(data)
                 report['screenshots'].append({'name': filename, 'sha256': sha256(data).hexdigest()})
-        checked('Desktop and mobile real CSV/XLSX, reload, switch, refresh and logout journeys')
-        checked('Private session/selection fences, fault/retry, terminal polling and cross-user direct URLs')
-        checked('Keyboard navigation, contained tables, screenshots and WCAG upload/holdings checks')
+        if stage == 'w9':
+            checked('Desktop/mobile private export, lost receipt recovery, deletion and surviving owner journey')
+            checked('Account controls survive portfolio/feature outage; local recovery is honest and accessibility passes')
+        else:
+            checked('Desktop and mobile real CSV/XLSX, reload, switch, refresh and logout journeys')
+            checked('Private session/selection fences, fault/retry, terminal polling and cross-user direct URLs')
+            checked('Keyboard navigation, contained tables, screenshots and WCAG upload/holdings checks')
         report['tracked_source_dirty_after'] = bool(run(['git', 'diff', '--name-only', 'HEAD']).stdout.strip())
         if os.environ.get('CI') == 'true' and report['tracked_source_dirty_after']:
             raise RuntimeError('Browser acceptance changed tracked source')
@@ -155,9 +164,9 @@ def main():
         report['passed'] = report['passed'] and report['owned_processes_stopped'] and report['disposable_database_removed']
         temporary.cleanup()
         report['ended'] = datetime.now(timezone.utc).isoformat()
-        path = ROOT / '.local-reports' / 'w8.json'
+        path = ROOT / '.local-reports' / (stage + '-browser.json' if stage == 'w9' else 'w8.json')
         path.write_text(json.dumps(report, indent=2) + '\n')
-        print('W8 browser acceptance: ' + ('PASS' if report['passed'] else 'FAIL'), flush=True)
+        print(stage.upper() + ' browser acceptance: ' + ('PASS' if report['passed'] else 'FAIL'), flush=True)
     return 0 if report['passed'] else 1
 
 

@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState, type FormEvent } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 
@@ -49,6 +50,7 @@ export default function LoginPage() {
             {submitting ? 'Logging in…' : 'Log in'}
           </button>
         </form> : <p role="status" className="mt-5 text-sm text-slate-600">Sign-in is unavailable. Contact the person who invited you.</p>}
+      <Link href="/recover" className="mt-4 block text-sm font-semibold text-indigo-700 underline">Account recovery</Link>
     </div>
   </main>
 }
