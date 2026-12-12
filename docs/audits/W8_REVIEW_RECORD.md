@@ -24,6 +24,10 @@ and 31 tooling checks. This review is an agent review, not independent human app
    mapping and can overwrite the only recoverable command envelope. Freeze that
    mapping during recovery and replay the original envelope; prove the browser
    cannot edit it while ordinary first imports remain editable.
+4. R4: uncertain upload acceptance does not reconcile the shared portfolio list,
+   although the server may already have changed the active portfolio. Require
+   the selector to match the actual committed portfolio even before receipt
+   recovery; reconcile on a current wizard failure as well as success.
 
 Run focused failing-before/passing-after checks, then the full applicable gate.
 Verify the revised exact-head CI and sanitized artifacts, merge with the expected

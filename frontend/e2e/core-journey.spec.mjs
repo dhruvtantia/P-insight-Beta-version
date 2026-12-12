@@ -170,6 +170,7 @@ test('lost acceptance reply reloads and recovers the same durable command', asyn
   await reviewFile(page);
   await page.getByRole('button', { name: 'Import 2 holdings', exact: true }).click();
   await expect(page.getByText('The import result could not be confirmed', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Active portfolio', { exact: true })).toHaveValue(String(accepted.portfolio_id));
   await page.goto(earlierProgress);
   await expect(page.getByRole('heading', { name: 'Import saved', exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'Recover that import', exact: true }).click();

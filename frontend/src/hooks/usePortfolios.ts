@@ -36,6 +36,7 @@ export function PortfoliosProvider({ children }: { children: ReactNode }) {
   const invalidate = useCallback(() => { generation.current++ }, [])
 
   const refetch = useCallback(async () => {
+    if (!alive.current) return
     const request = ++generation.current
     setLoading(true)
     setError(null)

@@ -190,7 +190,12 @@ function WizardBody({ refreshPortfolio, onSaved, onCancel }: UploadWizardProps) 
       setFile(null); setPreview(null)
       if (onSaved) void portfolioMgmtApi.getById(next.portfolioId).then(onSaved).catch(() => {})
     } catch (failure) {
-      if (request === generation.current) { setError(fail(failure)); setRetry(true); setStep('preview') }
+      // Acceptance may have committed before its reply was lost, even after
+      // navigation. The selection provider ignores calls after its disposal.
+      void refreshSelection()
+      if (request === generation.current) {
+        setError(fail(failure)); setRetry(true); setStep('preview')
+      }
     } finally { if (request === generation.current) { setLoading(false); working.current = false } }
   }
 
