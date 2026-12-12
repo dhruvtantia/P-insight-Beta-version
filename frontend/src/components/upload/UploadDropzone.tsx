@@ -84,6 +84,7 @@ export function UploadDropzone({ onFile, disabled = false, error = null }: Uploa
       >
         <input
           type="file"
+          aria-label="Portfolio file"
           accept={ACCEPTED}
           className="sr-only"
           disabled={disabled}
@@ -97,7 +98,7 @@ export function UploadDropzone({ onFile, disabled = false, error = null }: Uploa
         )}>
           {displayError
             ? <AlertCircle className="h-7 w-7 text-red-400" />
-            : <FileSpreadsheet className={cn('h-7 w-7', isDragOver ? 'text-indigo-500' : 'text-slate-400')} />
+            : <FileSpreadsheet className={cn('h-7 w-7', isDragOver ? 'text-indigo-700' : 'text-slate-600')} />
           }
         </div>
 
@@ -109,11 +110,11 @@ export function UploadDropzone({ onFile, disabled = false, error = null }: Uploa
           )}>
             {isDragOver ? 'Drop it here' : 'Drop your portfolio file here'}
           </p>
-          <p className="mt-1 text-xs text-slate-400">
-            or <span className="text-indigo-500 font-medium">click to browse</span>
+          <p className="mt-1 text-xs text-slate-600">
+            or <span className="text-indigo-700 font-medium">click to browse</span>
             {' '}· CSV or single-sheet Excel (.xlsx)
           </p>
-          <p className="mt-2 text-[11px] text-slate-300">Max 10 MiB</p>
+          <p className="mt-2 text-[11px] text-slate-600">Max 10 MiB</p>
           <p className="mt-2 max-w-lg text-xs text-slate-500">
             INR equities and ETFs only. Use a plain values table without formulas,
             merged cells or conditional formatting. Quantities support 6 decimal
@@ -142,13 +143,13 @@ export function UploadDropzone({ onFile, disabled = false, error = null }: Uploa
         <p className="font-semibold text-slate-600">Expected columns</p>
         <p>
           <span className="font-medium text-slate-700">Required:</span>{' '}
-          Ticker / Symbol, Company Name, Quantity, Average Cost / Buy Price
+          Ticker / Symbol, Quantity, Average Cost / Buy Price
         </p>
         <p>
           <span className="font-medium text-slate-700">Optional:</span>{' '}
-          Current Price, Sector / Industry
+          Company Name, Current Price, Sector / Industry
         </p>
-        <p className="text-slate-400 mt-1">
+        <p className="text-slate-600 mt-1">
           Column names are detected automatically — exact names don&apos;t matter.
         </p>
       </div>

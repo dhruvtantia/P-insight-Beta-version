@@ -162,6 +162,7 @@ async def refresh_portfolio(
     return RefreshResponse(
         success=True, portfolio_id=response.portfolio_id, filename=response.filename,
         holdings_parsed=accepted, rows_skipped=response.rows_invalid,
+        revision_id=response.revision_id, job_id=response.job_id,
         pre_refresh_snapshot_id=result.pre_snapshot_id, post_refresh_snapshot_id=result.post_snapshot_id,
         message=f'Refreshed {accepted} holding(s). {response.rows_invalid} row(s) skipped.',
     )

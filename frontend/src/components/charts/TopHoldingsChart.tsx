@@ -84,7 +84,7 @@ function CustomTooltip({ active, payload }: CustomTooltipProps) {
         />
         <div className="min-w-0">
           <p className="font-semibold text-slate-800 truncate">{d.ticker}</p>
-          <p className="text-slate-400 truncate leading-none mt-0.5" style={{ fontSize: 10 }}>{d.name}</p>
+          <p className="text-slate-600 truncate leading-none mt-0.5" style={{ fontSize: 10 }}>{d.name}</p>
         </div>
       </div>
 
@@ -102,7 +102,7 @@ function CustomTooltip({ active, payload }: CustomTooltipProps) {
           <span className="text-slate-500">P&amp;L</span>
           <span className={cn(
             'font-semibold tabular-nums',
-            pnlPositive ? 'text-emerald-600' : 'text-red-500'
+            pnlPositive ? 'text-emerald-700' : 'text-red-700'
           )}>
             {pnlPositive ? '+' : ''}{formatPositionMoney(d.pnl_exact, d.pnl)}
           </span>
@@ -111,7 +111,7 @@ function CustomTooltip({ active, payload }: CustomTooltipProps) {
           <span className="text-slate-500">Return</span>
           <span className={cn(
             'font-semibold tabular-nums',
-            pnlPositive ? 'text-emerald-600' : 'text-red-500'
+            pnlPositive ? 'text-emerald-700' : 'text-red-700'
           )}>
             {formatPositionPercent(d.pnl_pct_exact, d.pnl_pct)}
           </span>
@@ -206,7 +206,7 @@ export function TopHoldingsChart({
       {loading ? (
         <ChartSkeleton rows={limit} />
       ) : data.length === 0 ? (
-        <div className="flex flex-1 items-center justify-center py-12 text-sm text-slate-400">
+        <div className="flex flex-1 items-center justify-center py-12 text-sm text-slate-600">
           No holdings data available
         </div>
       ) : (

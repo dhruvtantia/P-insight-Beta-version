@@ -52,11 +52,11 @@ export function PortfolioPreviewTable({ rows, rowCount }: PortfolioPreviewTableP
           Preview — {rows.length} of {rowCount} row{rowCount !== 1 ? 's' : ''}
         </p>
         {truncated && (
-          <p className="text-[11px] text-slate-400">Only the first {rows.length} rows shown</p>
+          <p className="text-[11px] text-slate-600">Only the first {rows.length} rows shown</p>
         )}
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-slate-200">
+      <div role="region" aria-label="Scrollable import preview" tabIndex={0} className="overflow-x-auto rounded-lg border border-slate-200">
         <table className="w-full text-xs border-collapse">
           <thead>
             <tr className="bg-slate-50 border-b border-slate-200">
@@ -95,7 +95,7 @@ export function PortfolioPreviewTable({ rows, rowCount }: PortfolioPreviewTableP
                     )}
                   </td>
                   <td className="px-3 py-2 text-slate-600 max-w-[180px] truncate">
-                    {row.name ?? <span className="text-slate-300 italic">—</span>}
+                    {row.name ?? <span className="text-slate-600 italic">—</span>}
                   </td>
                   <td className="px-3 py-2 text-slate-600">{row.asset_class ?? '—'}</td>
                   <td className="px-3 py-2 text-right tabular-nums text-slate-700">
@@ -108,7 +108,7 @@ export function PortfolioPreviewTable({ rows, rowCount }: PortfolioPreviewTableP
                     {row.current_price != null ? fmt(row.current_price) : '—'}
                   </td>
                   <td className="px-3 py-2 text-slate-500">
-                    {row.sector ?? <span className="text-slate-300">—</span>}
+                    {row.sector ?? <span className="text-slate-600">—</span>}
                   </td>
                 </tr>
               )

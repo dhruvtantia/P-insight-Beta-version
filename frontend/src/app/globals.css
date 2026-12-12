@@ -2,6 +2,15 @@
 @tailwind components;
 @tailwind utilities;
 
+.app-content { padding-left: 0; }
+.app-topbar { left: 0; }
+@media (min-width: 768px) {
+  .app-content { padding-left: var(--sidebar-width, 240px); }
+  .app-topbar { left: var(--sidebar-width, 240px); }
+}
+
+.core-content :focus-visible { outline: 2px solid #4338ca; outline-offset: 3px; }
+
 @layer base {
   :root {
     /* Keep builds self-contained; use Inter when installed, otherwise the OS UI font. */
@@ -43,10 +52,10 @@
 
   /* Positive / negative P&L colours */
   .text-gain {
-    @apply text-emerald-600;
+    @apply text-emerald-700;
   }
   .text-loss {
-    @apply text-red-500;
+    @apply text-red-700;
   }
 
   /* Badge variants */

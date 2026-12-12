@@ -113,10 +113,10 @@ function TableSkeleton({ rows = 8 }: { rows?: number }) {
 // ─── Sort Icon ────────────────────────────────────────────────────────────────
 
 function SortIcon({ columnKey, sortKey, sortDir }: { columnKey: string; sortKey: string; sortDir: SortDir }) {
-  if (columnKey !== sortKey) return <ArrowUpDown className="h-3 w-3 text-slate-300 ml-1 shrink-0" />
+  if (columnKey !== sortKey) return <ArrowUpDown className="h-3 w-3 text-slate-600 ml-1 shrink-0" />
   return sortDir === 'asc'
-    ? <ArrowUp className="h-3 w-3 text-indigo-500 ml-1 shrink-0" />
-    : <ArrowDown className="h-3 w-3 text-indigo-500 ml-1 shrink-0" />
+    ? <ArrowUp className="h-3 w-3 text-indigo-700 ml-1 shrink-0" />
+    : <ArrowDown className="h-3 w-3 text-indigo-700 ml-1 shrink-0" />
 }
 
 // ─── Main Component ───────────────────────────────────────────────────────────
@@ -182,7 +182,7 @@ export function HoldingsTable({
           {!loading && (
             <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500">
               {sectorFilter ? filteredCount : holdings.length}
-              {sectorFilter && <span className="text-slate-400"> / {holdings.length}</span>}
+              {sectorFilter && <span className="text-slate-600"> / {holdings.length}</span>}
             </span>
           )}
           {/* Active sector filter chip */}
@@ -212,11 +212,11 @@ export function HoldingsTable({
       </div>
 
       {/* Table */}
-      <div className="overflow-x-auto">
+      <div role="region" aria-label="Scrollable holdings preview" tabIndex={0} className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-slate-100 bg-slate-50/80">
-              <th className="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 w-8">#</th>
+              <th className="px-4 py-3 text-left text-[11px] font-semibold text-slate-600 w-8">#</th>
               {COLUMNS.map((col) => (
                 <th
                   key={col.key}
@@ -248,7 +248,7 @@ export function HoldingsTable({
               <tr>
                 <td
                   colSpan={COLUMNS.length + 1}
-                  className="px-4 py-12 text-center text-sm text-slate-400"
+                  className="px-4 py-12 text-center text-sm text-slate-600"
                 >
                   No holdings found.
                 </td>
@@ -266,7 +266,7 @@ export function HoldingsTable({
                     title={`Compare ${h.ticker} against peers →`}
                   >
                     {/* Row number */}
-                    <td className="px-4 py-3 text-[11px] text-slate-300 tabular-nums font-medium">
+                    <td className="px-4 py-3 text-[11px] text-slate-600 tabular-nums font-medium">
                       {index + 1}
                     </td>
 
@@ -338,7 +338,7 @@ export function HoldingsTable({
                     {/* P&L ₹ */}
                     <td className={cn(
                       'px-4 py-3 text-xs text-right tabular-nums font-semibold',
-                      pnlPositive ? 'text-emerald-600' : 'text-red-500'
+                      pnlPositive ? 'text-emerald-700' : 'text-red-700'
                     )}>
                       {h.pnl != null
                         ? (pnlPositive ? '+' : '') + formatPositionMoney(h.pnl_exact, h.pnl)
@@ -348,7 +348,7 @@ export function HoldingsTable({
                     {/* P&L % */}
                     <td className={cn(
                       'px-4 py-3 text-xs text-right tabular-nums font-bold',
-                      pnlPositive ? 'text-emerald-600' : 'text-red-500'
+                      pnlPositive ? 'text-emerald-700' : 'text-red-700'
                     )}>
                       <span className="inline-flex items-center justify-end gap-0.5">
                         {h.pnl_pct != null ? (

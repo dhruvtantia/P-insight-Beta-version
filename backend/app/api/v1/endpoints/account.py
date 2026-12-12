@@ -18,6 +18,18 @@ from app.services.account_service import (
 router = APIRouter(prefix="/account", tags=["Account"])
 
 
+class SessionUserResponse(BaseModel):
+    id: str
+    email: str | None
+
+
+@router.get('/session', response_model=SessionUserResponse)
+def current_session(user: User = Depends(get_current_user)):
+    if user is None:
+        raise HTTPException(status_code=401, detail='Authentication required')
+    return SessionUserResponse(id=user.supabase_user_id, email=user.email)
+
+
 class AccountRequestResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

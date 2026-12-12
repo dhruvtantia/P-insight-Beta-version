@@ -33,6 +33,7 @@ def test_runtime_versions_are_exact_and_frontend_engines_match():
         "strictDepBuilds": True, "verifyDepsBeforeRun": "error",
         "allowBuilds": {"sharp@0.35.5": False, "unrs-resolver@1.11.1": False},
         "overrides": {
+            "playwright-core": "1.65.1",
             "postcss@<8.5.31": "8.5.31",
             "sharp@<0.35.5": "0.35.5",
             "postcss-selector-parser@<7.1.6": "7.1.6",
@@ -43,13 +44,16 @@ def test_runtime_versions_are_exact_and_frontend_engines_match():
         },
         "patchedDependencies": {"braces@3.0.3": "patches/braces@3.0.3.patch"},
     }
+    assert package['devDependencies']['@playwright/test'] == '1.65.1'
+    assert package['devDependencies']['@axe-core/playwright'] == '4.14.1'
 
 
 def test_ci_uses_runtime_files_and_immutable_action_references():
     for job in ("backend", "frontend"):
         config = workflow()["jobs"][job]
         assert config["runs-on"] == "ubuntu-24.04"
-        assert config["timeout-minutes"] == 20
+        # The backend job additionally executes the real W8 browser matrix.
+        assert config["timeout-minutes"] == (30 if job == 'backend' else 20)
         for step in steps(job):
             if "uses" in step:
                 assert re.fullmatch(r"[\w-]+/[\w-]+@[a-f0-9]{40}", step["uses"])
@@ -59,10 +63,11 @@ def test_ci_uses_runtime_files_and_immutable_action_references():
     python_setup = next(s for s in steps("backend")
                         if s.get("uses", "").startswith("actions/setup-python@"))
     assert python_setup["with"]["python-version-file"] == ".python-version"
-    node_setup = next(s for s in steps("frontend")
-                      if s.get("uses", "").startswith("actions/setup-node@"))
-    assert node_setup["with"]["node-version-file"] == ".node-version"
-    assert node_setup["with"]["package-manager-cache"] is False
+    for job in ('backend', 'frontend'):
+        node_setup = next(s for s in steps(job)
+                          if s.get("uses", "").startswith("actions/setup-node@"))
+        assert node_setup["with"]["node-version-file"] == ".node-version"
+        assert node_setup["with"]["package-manager-cache"] is False
 
 
 def test_frontend_install_is_frozen_and_uses_declared_manager():
@@ -75,6 +80,11 @@ def test_frontend_install_is_frozen_and_uses_declared_manager():
     assert commands["Build"] == "pnpm run build"
     assert commands["Type-check"] == "pnpm run type-check"
     assert not (ROOT / "frontend/package-lock.json").exists()
+    browser_tools = next(s for s in steps('backend') if s.get('name') == 'Install locked W8 browser tools')
+    assert browser_tools['working-directory'] == 'frontend'
+    assert browser_tools['run'].strip().splitlines() == [
+        'pnpm install --frozen-lockfile', 'pnpm exec playwright install --with-deps chromium']
+    assert not browser_tools.get('continue-on-error', False) and 'if' not in browser_tools
 
 
 def test_backend_install_does_not_override_pinned_test_tools():
@@ -198,7 +208,7 @@ def test_license_artifacts_are_explicit_sanitized_reports_not_broad_uploads():
     for job, files in expected.items():
         uploads = [step for step in steps(job)
                    if step.get("uses", "").startswith("actions/upload-artifact@")
-                   and step.get("name") not in {"Retain sanitized W1 report", "Retain sanitized W4 import report", "Retain sanitized W5 durable jobs report", "Retain sanitized W6 provider report", "Retain sanitized W7 read model report", "Retain sanitized W0-W7 audit report"}]
+                   and step.get("name") not in {"Retain sanitized W1 report", "Retain sanitized W4 import report", "Retain sanitized W5 durable jobs report", "Retain sanitized W6 provider report", "Retain sanitized W7 read model report", "Retain sanitized W0-W7 audit report", "Retain sanitized W8 browser report", "Retain synthetic W8 screenshots"}]
         assert len(uploads) == 1
         step = uploads[0]
         assert step["uses"] == "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9"

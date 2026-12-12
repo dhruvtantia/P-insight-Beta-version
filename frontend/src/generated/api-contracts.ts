@@ -10,3 +10,5 @@ export type ApiV2ConfirmResponse = ApiSchemas['V2ConfirmResponse']
 export type ApiV2StatusResponse = ApiSchemas['V2StatusResponse']
 
 export type ApiDurableJobStatus = ApiSchemas['DurableJobStatus']
+export type ApiLocalSessionResponse = ApiSchemas['LocalSessionResponse']
+export type ApiSessionUserResponse = ApiSchemas['SessionUserResponse']

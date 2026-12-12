@@ -1,5 +1,14 @@
 # End-User Token Contract
 
+Current W8 browser/session lifecycle is recorded in
+[W8_CORE_BROWSER](W8_CORE_BROWSER.md). The browser validates the saved session
+before mounting private screens, rejects late prior-session replies, clears
+private state on logout/expiry and requests both backend token rejection and
+provider current-refresh-session revocation. The synthetic adapter is restricted
+to explicitly opted-in development/test environments. Customer-provider use
+still requires its separate approval. The C2/B07 record below is historical;
+its remaining-work statements describe that original slice.
+
 C2/B07 first code slice, tracked in
 [issue #10](https://github.com/dhruvtantia/P-insight-Beta-version/issues/10).
 This is a shared backend verification boundary, not completed onboarding,

@@ -1,570 +1,108 @@
-/**
- * Portfolios Management Page  (/portfolios)
- * ------------------------------------------
- * Lets the user:
- *   - View all portfolios with metadata (Manage tab)
- *   - Inspect and refresh a portfolio's source (Sources tab)
- *   - Compare snapshots side by side (Compare tab)
- *   - Create / delete snapshots
- *
- * Architecture: all mutations go through usePortfolios / useSnapshots hooks.
- */
-
 'use client'
 
-import React, { useState } from 'react'
-import {
-  Briefcase,
-  CheckCircle2,
-  Pencil,
-  Trash2,
-  Camera,
-  Loader2,
-  RefreshCw,
-  Upload,
-  AlertTriangle,
-  GitCompare,
-  List,
-  Database,
-} from 'lucide-react'
 import Link from 'next/link'
-import { cn } from '@/lib/utils'
+import { useEffect, useRef, useState } from 'react'
 import { usePortfolios } from '@/hooks/usePortfolios'
-import { useSnapshots } from '@/hooks/useSnapshots'
-import { SnapshotSummaryCard } from '@/components/portfolio/SnapshotSummaryCard'
-import { SnapshotComparisonPanel } from '@/components/portfolio/SnapshotComparisonPanel'
-import { SourceBadge } from '@/components/portfolio/SourceBadge'
 import { DataClassificationBadge } from '@/components/portfolio/DataClassificationBadge'
-import { PortfolioSourceCard } from '@/components/portfolio/PortfolioSourceCard'
-import { DurableJobPanel } from '@/components/upload/DurableJobPanel'
 import { PortfolioRefreshPanel } from '@/components/portfolio/PortfolioRefreshPanel'
+import { DurableJobPanel } from '@/components/upload/DurableJobPanel'
 import type { PortfolioMeta } from '@/types'
+import { useAuth } from '@/context/AuthContext'
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
+export default function PortfoliosPage() {
+  const { user } = useAuth()
+  const { portfolios, activePortfolioId, loading, busy, error, refetch, activate, rename, remove, create, updatePortfolio } = usePortfolios()
+  const [newName, setNewName] = useState('')
+  const [editing, setEditing] = useState<number | null>(null)
+  const [editedName, setEditedName] = useState('')
+  const [refreshing, setRefreshing] = useState<number | null>(null)
+  const [viewingJob, setViewingJob] = useState<number | null>(null)
+  const [pendingDelete, setPendingDelete] = useState<PortfolioMeta | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
+  const dialog = useRef<HTMLDialogElement>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
+  const disabled = busy || loading
 
-function fmtRelSynced(iso: string | null | undefined): string | null {
-  if (!iso) return null
-  try {
-    const diff  = Date.now() - new Date(iso).getTime()
-    const hours = Math.floor(diff / 3_600_000)
-    const mins  = Math.floor(diff / 60_000)
-    const days  = Math.floor(diff / 86_400_000)
-    if (mins  < 2)  return 'synced just now'
-    if (hours < 1)  return `synced ${mins}m ago`
-    if (hours < 24) return `synced ${hours}h ago`
-    return `synced ${days}d ago`
-  } catch { return null }
-}
+  useEffect(() => {
+    if (pendingDelete && !dialog.current?.open) dialog.current?.showModal()
+    else if (!pendingDelete && dialog.current?.open) dialog.current.close()
+  }, [pendingDelete])
 
-// ─── Portfolio row ─────────────────────────────────────────────────────────────
-
-interface PortfolioRowProps {
-  portfolio:  PortfolioMeta
-  isActive:   boolean
-  isSelected: boolean
-  onSelect:   () => void
-  onActivate: () => Promise<void>
-  onRename:   (name: string) => Promise<void>
-  onDelete:   () => Promise<void>
-}
-
-function PortfolioRow({
-  portfolio, isActive, isSelected,
-  onSelect, onActivate, onRename, onDelete,
-}: PortfolioRowProps) {
-  const [editingName, setEditingName] = useState(false)
-  const [nameInput,   setNameInput]   = useState(portfolio.name)
-  const [busy,        setBusy]        = useState(false)
-  const [confirmDel,  setConfirmDel]  = useState(false)
-
-  const syncedLabel = fmtRelSynced(portfolio.last_synced_at)
-
-  const handleRename = async () => {
-    const trimmed = nameInput.trim()
-    if (!trimmed || trimmed === portfolio.name) { setEditingName(false); return }
-    setBusy(true)
-    try {
-      await onRename(trimmed)
-    } finally {
-      setBusy(false)
-      setEditingName(false)
-    }
+  const action = async (operation: () => Promise<unknown>, done?: () => void) => {
+    setActionError(null)
+    try { await operation(); done?.() }
+    catch (failure) { setActionError(failure instanceof Error ? failure.message : 'The action could not be confirmed. Reload your saved portfolios.') }
   }
 
-  const handleDelete = async () => {
-    if (!confirmDel) { setConfirmDel(true); return }
-    setBusy(true)
-    try { await onDelete() } finally { setBusy(false) }
-  }
-
-  const handleActivate = async () => {
-    if (isActive) return
-    setBusy(true)
-    try { await onActivate() } finally { setBusy(false) }
-  }
-
-  return (
-    <div
-      className={cn(
-        'flex items-center gap-3 px-4 py-3 rounded-xl border transition-all cursor-pointer',
-        isSelected
-          ? 'border-indigo-300 bg-indigo-50/50'
-          : 'border-slate-200 bg-white hover:border-slate-300',
-      )}
-      onClick={onSelect}
-    >
-      {/* Active indicator */}
-      <div className="w-4 flex items-center justify-center shrink-0">
-        {isActive
-          ? <CheckCircle2 className="h-4 w-4 text-indigo-500" />
-          : <div className="h-3 w-3 rounded-full border border-slate-300" />
-        }
+  return <div className="mx-auto max-w-5xl space-y-6">
+    <header className="flex flex-wrap items-start justify-between gap-3">
+      <div><h1 ref={heading} tabIndex={-1} className="text-xl font-bold text-slate-900">My Portfolios</h1>
+        <p className="mt-1 text-sm text-slate-600">Manage saved portfolios, accepted revisions and import progress.</p></div>
+      <Link href="/upload?new=1" className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white">Upload portfolio</Link>
+    </header>
+    {(error || actionError) && <div role="alert" className="space-y-2 rounded-lg bg-amber-50 p-4 text-sm text-amber-900">
+      <p>{actionError ?? error}</p><button type="button" onClick={() => { setActionError(null); void refetch() }} className="underline">Reload saved portfolios</button>
+    </div>}
+    <form aria-label="Create portfolio" className="card flex flex-wrap items-end gap-3 p-4" onSubmit={event => {
+      event.preventDefault()
+      void action(() => create(newName), () => setNewName(''))
+    }}>
+      <div className="min-w-0 flex-1"><label htmlFor="new-portfolio-name" className="mb-1 block text-sm font-medium text-slate-700">New portfolio name</label>
+        <input id="new-portfolio-name" value={newName} onChange={event => setNewName(event.target.value)} required maxLength={100}
+          className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm" /></div>
+      <button type="submit" disabled={disabled} className="rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-800 disabled:opacity-50">Create empty portfolio</button>
+    </form>
+    {loading && <p role="status" className="text-sm text-slate-600">Loading saved portfolios…</p>}
+    {!loading && portfolios.length === 0 && <p className="text-sm text-slate-600">No saved portfolios. Create one or upload your holdings.</p>}
+    <div className="space-y-4">{portfolios.map(portfolio => <article key={portfolio.id} aria-label={portfolio.name} className="card space-y-4 p-4 sm:p-5">
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0"><h2 className="break-words text-lg font-semibold text-slate-900">{portfolio.name}</h2>
+          <p className="mt-1 text-sm text-slate-600">{portfolio.num_holdings} holdings · {portfolio.source}
+            {portfolio.active_revision_id != null && ' · Revision ' + portfolio.active_revision_id}</p></div>
+        {portfolio.id === activePortfolioId && <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-800">Active portfolio</span>}
+      </header>
+      <DataClassificationBadge classification={portfolio.data_classification} />
+      {portfolio.upload_filename && <p className="break-all text-xs text-slate-600">Source: {portfolio.upload_filename}</p>}
+      {editing === portfolio.id && <form aria-label={'Rename ' + portfolio.name} className="flex flex-wrap gap-3" onSubmit={event => {
+        event.preventDefault(); void action(() => rename(portfolio.id, editedName), () => setEditing(null))
+      }}>
+        <label htmlFor={'rename-' + portfolio.id} className="sr-only">Portfolio name</label>
+        <input id={'rename-' + portfolio.id} value={editedName} onChange={event => setEditedName(event.target.value)} required maxLength={100}
+          className="min-w-0 flex-1 rounded-md border border-slate-300 px-3 py-2 text-sm" />
+        <button type="submit" disabled={disabled} className="rounded-md bg-indigo-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Save name</button>
+        <button type="button" onClick={() => setEditing(null)} disabled={disabled} className="text-sm text-slate-700 underline">Cancel rename</button>
+      </form>}
+      <div className="flex flex-wrap gap-3 text-sm">
+        {portfolio.id !== activePortfolioId && <button type="button" disabled={disabled} onClick={() => void action(() => activate(portfolio.id))}
+          className="rounded-md border border-slate-300 px-3 py-2 text-slate-800 disabled:opacity-50">Make active</button>}
+        <button type="button" disabled={disabled} onClick={() => { setEditedName(portfolio.name); setEditing(portfolio.id) }} className="rounded-md border border-slate-300 px-3 py-2 text-slate-800 disabled:opacity-50">Rename</button>
+        {portfolio.is_refreshable && <button type="button" disabled={disabled} onClick={() => setRefreshing(value => value === portfolio.id ? null : portfolio.id)}
+          className="rounded-md border border-slate-300 px-3 py-2 text-slate-800 disabled:opacity-50">Refresh from file</button>}
+        {portfolio.active_revision_id != null && <button type="button" disabled={disabled} onClick={() => setViewingJob(value => value === portfolio.id ? null : portfolio.id)}
+          className="rounded-md border border-slate-300 px-3 py-2 text-slate-800 disabled:opacity-50">View import progress</button>}
+        <button type="button" disabled={disabled} onClick={() => { setActionError(null); setPendingDelete(portfolio) }}
+          className="rounded-md border border-red-300 px-3 py-2 text-red-800 disabled:opacity-50">Delete</button>
       </div>
-
-      {/* Name / edit */}
-      <div className="flex-1 min-w-0" onClick={(e) => e.stopPropagation()}>
-        {editingName ? (
-          <div className="flex items-center gap-2">
-            <input
-              autoFocus
-              value={nameInput}
-              onChange={(e) => setNameInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter')  handleRename()
-                if (e.key === 'Escape') setEditingName(false)
-              }}
-              className="flex-1 text-sm border border-indigo-300 rounded px-2 py-0.5 bg-white focus:outline-none"
-            />
-            <button
-              onClick={handleRename}
-              disabled={busy}
-              className="text-xs font-medium text-indigo-600 hover:underline"
-            >
-              {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Save'}
-            </button>
-            <button
-              onClick={() => setEditingName(false)}
-              className="text-xs text-slate-400 hover:text-slate-600"
-            >
-              Cancel
-            </button>
-          </div>
-        ) : (
-          <div>
-            <p className="text-sm font-semibold text-slate-700 truncate">{portfolio.name}</p>
-            <p className="text-[11px] text-slate-400 mt-0.5 flex items-center gap-1.5 flex-wrap">
-              <span>{portfolio.num_holdings} holdings</span>
-              <DataClassificationBadge classification={portfolio.data_classification} />
-              {syncedLabel && (
-                <>
-                  <span className="text-slate-300">·</span>
-                  <span className="flex items-center gap-0.5">
-                    <RefreshCw className="h-2.5 w-2.5" />
-                    {syncedLabel}
-                  </span>
-                </>
-              )}
-              {portfolio.upload_filename && (
-                <>
-                  <span className="text-slate-300">·</span>
-                  <span className="font-mono text-[10px]">{portfolio.upload_filename}</span>
-                </>
-              )}
-            </p>
-          </div>
-        )}
-      </div>
-
-      {/* Source badge */}
-      <SourceBadge source={portfolio.source} size="xs" />
-
-      {/* Actions */}
-      <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
-        {!isActive && (
-          <button
-            onClick={handleActivate}
-            disabled={busy}
-            title="Set as active"
-            className="text-[11px] font-medium text-indigo-600 hover:underline px-1.5"
-          >
-            {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : 'Activate'}
-          </button>
-        )}
-        <button
-          onClick={() => { setEditingName(true); setNameInput(portfolio.name) }}
-          title="Rename"
-          className="p-1 text-slate-400 hover:text-slate-600"
-        >
-          <Pencil className="h-3.5 w-3.5" />
-        </button>
-        <button
-          onClick={handleDelete}
-          disabled={busy}
-          title={confirmDel ? 'Click again to confirm delete' : 'Delete'}
-          className={cn(
-            'p-1 transition-colors',
-            confirmDel
-              ? 'text-rose-500 hover:text-rose-600'
-              : 'text-slate-300 hover:text-rose-400',
-          )}
-        >
-          {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
-        </button>
-      </div>
-    </div>
-  )
-}
-
-// ─── Sources tab ──────────────────────────────────────────────────────────────
-
-function SourcesTab({
-  portfolios,
-  activePortfolioId,
-  loading,
-  onRefreshSuccess,
-}: {
-  portfolios:         PortfolioMeta[]
-  activePortfolioId:  number | null
-  loading:            boolean
-  onRefreshSuccess:   (updated: PortfolioMeta) => void
-}) {
-  const [selectedId,    setSelectedId]    = useState<number | null>(activePortfolioId)
-  const [showRefresh,   setShowRefresh]   = useState(false)
-
-  const displayId  = selectedId ?? activePortfolioId
-  const portfolio  = portfolios.find((p) => p.id === displayId) ?? portfolios[0] ?? null
-
-  if (loading && portfolios.length === 0) {
-    return (
-      <div className="flex items-center gap-2 text-sm text-slate-400 py-6 justify-center">
-        <Loader2 className="h-4 w-4 animate-spin" />
-        Loading…
-      </div>
-    )
-  }
-
-  if (portfolios.length === 0) {
-    return (
-      <div className="rounded-xl border-2 border-dashed border-slate-200 py-12 text-center">
-        <Database className="h-8 w-8 text-slate-300 mx-auto mb-3" />
-        <p className="text-sm font-medium text-slate-500">No portfolios yet</p>
-        <p className="text-xs text-slate-400 mt-1 mb-4">Upload a file to get started.</p>
-        <Link href="/upload" className="inline-flex items-center gap-1.5 text-sm font-medium text-indigo-600 hover:underline">
-          <Upload className="h-4 w-4" /> Upload portfolio
-        </Link>
-      </div>
-    )
-  }
-
-  return (
-    <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
-
-      {/* Portfolio selector */}
-      <div className="lg:col-span-2 space-y-2">
-        <h2 className="text-sm font-semibold text-slate-500 uppercase tracking-wide">
-          Select Portfolio
-        </h2>
-        <div className="space-y-1.5">
-          {portfolios.map((p) => (
-            <button
-              key={p.id}
-              onClick={() => { setSelectedId(p.id); setShowRefresh(false) }}
-              className={cn(
-                'w-full flex items-center gap-3 px-3 py-2.5 rounded-xl border text-left transition-colors',
-                p.id === displayId
-                  ? 'border-indigo-300 bg-indigo-50'
-                  : 'border-slate-200 bg-white hover:border-slate-300',
-              )}
-            >
-              <div className="w-4 shrink-0 flex items-center justify-center">
-                {p.id === activePortfolioId
-                  ? <CheckCircle2 className="h-3.5 w-3.5 text-indigo-500" />
-                  : <div className="h-3 w-3 rounded-full border border-slate-300" />
-                }
-              </div>
-              <p className={cn(
-                'flex-1 text-sm truncate',
-                p.id === displayId ? 'font-semibold text-indigo-700' : 'font-medium text-slate-700',
-              )}>
-                {p.name}
-              </p>
-              <SourceBadge source={p.source} size="xs" />
-            </button>
-          ))}
+      {viewingJob === portfolio.id && <section aria-label="Saved import progress" className="space-y-3">
+        <DurableJobPanel ownerId={user?.id ?? ''} portfolioId={portfolio.id} revisionId={portfolio.active_revision_id} />
+        <Link href={'/upload?portfolio_id=' + portfolio.id + '&revision_id=' + portfolio.active_revision_id} className="text-sm text-indigo-700 underline">Open saved progress</Link>
+      </section>}
+      {refreshing === portfolio.id && <PortfolioRefreshPanel portfolio={portfolio} onCancel={() => setRefreshing(null)}
+        onSuccess={updated => { updatePortfolio(updated); setRefreshing(null) }} />}
+    </article>)}</div>
+    <dialog ref={dialog} aria-labelledby="delete-title" onCancel={() => setPendingDelete(null)} onClose={() => setPendingDelete(null)}
+      className="w-full max-w-md rounded-xl border border-slate-300 p-5 backdrop:bg-slate-950/50">
+      {pendingDelete && <div className="space-y-4">
+        <h2 id="delete-title" className="text-lg font-semibold text-slate-900">Delete portfolio?</h2>
+        <p className="break-words text-sm text-slate-700">Delete {pendingDelete.name} and its private import records? This cannot be undone.</p>
+        {actionError && <p role="alert" className="text-sm text-red-800">{actionError}</p>}
+        <div className="flex flex-wrap gap-3">
+          <button type="button" disabled={disabled} onClick={() => setPendingDelete(null)} className="rounded-md border px-4 py-2 text-sm">Keep portfolio</button>
+          <button type="button" disabled={disabled} onClick={() => void action(() => remove(pendingDelete.id), () => {
+            setPendingDelete(null); heading.current?.focus()
+          })} className="rounded-md bg-red-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Delete portfolio</button>
         </div>
-      </div>
-
-      {/* Source card + refresh panel */}
-      <div className="lg:col-span-3 space-y-4">
-        {portfolio ? (
-          <>
-            <PortfolioSourceCard
-              portfolio={portfolio}
-              onRefresh={portfolio.is_refreshable ? () => setShowRefresh(true) : undefined}
-            />
-
-            {portfolio.active_revision_id != null && <DurableJobPanel key={portfolio.id} portfolioId={portfolio.id} />}
-            {showRefresh && portfolio.is_refreshable && (
-              <PortfolioRefreshPanel
-                portfolio={portfolio}
-                onSuccess={(updated) => {
-                  onRefreshSuccess(updated)
-                  setShowRefresh(false)
-                }}
-                onCancel={() => setShowRefresh(false)}
-              />
-            )}
-          </>
-        ) : (
-          <div className="rounded-xl border border-dashed border-slate-200 py-10 text-center text-sm text-slate-400">
-            Select a portfolio to see its source details.
-          </div>
-        )}
-      </div>
-    </div>
-  )
-}
-
-// ─── Page ─────────────────────────────────────────────────────────────────────
-
-type Tab = 'manage' | 'sources' | 'compare'
-
-export default function PortfoliosPage(): React.ReactElement {
-  const {
-    portfolios, activePortfolioId, loading, error,
-    activate, rename, remove, refetch, updatePortfolio,
-  } = usePortfolios()
-
-  const [tab, setTab] = useState<Tab>('manage')
-
-  // Selected portfolio for snapshot panel (manage tab)
-  const [selectedId, setSelectedId] = useState<number | null>(null)
-  const displayId = selectedId ?? activePortfolioId
-  const selectedPortfolio = portfolios.find((p) => p.id === displayId) ?? null
-
-  const {
-    snapshots, loading: snapsLoading, createSnapshot, deleteSnapshot,
-  } = useSnapshots(displayId)
-
-  const [snapLabel,    setSnapLabel]    = useState('')
-  const [creatingSnap, setCreatingSnap] = useState(false)
-  const [snapError,    setSnapError]    = useState<string | null>(null)
-
-  const handleCreateSnapshot = async () => {
-    setCreatingSnap(true)
-    setSnapError(null)
-    try {
-      await createSnapshot(snapLabel.trim() || undefined)
-      setSnapLabel('')
-    } catch (e) {
-      setSnapError(e instanceof Error ? e.message : 'Snapshot failed')
-    } finally {
-      setCreatingSnap(false)
-    }
-  }
-
-  return (
-    <div className="min-h-screen bg-slate-50">
-      <div className="max-w-5xl mx-auto px-4 py-8 space-y-8">
-
-        {/* Page header */}
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-slate-800 flex items-center gap-2">
-              <Briefcase className="h-6 w-6 text-indigo-500" />
-              My Portfolio
-            </h1>
-            <p className="text-sm text-slate-500 mt-1">
-              Manage sources, switch active portfolios, and compare snapshots.
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={refetch}
-              disabled={loading}
-              className="p-2 text-slate-400 hover:text-slate-600 transition-colors"
-              title="Refresh"
-            >
-              <RefreshCw className={cn('h-4 w-4', loading && 'animate-spin')} />
-            </button>
-            <Link
-              href="/upload"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 text-white text-sm font-medium px-3 py-2 hover:bg-indigo-700 transition-colors"
-            >
-              <Upload className="h-4 w-4" />
-              Upload portfolio
-            </Link>
-          </div>
-        </div>
-
-        {/* Error */}
-        {error && (
-          <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-            <AlertTriangle className="h-4 w-4 shrink-0" />
-            {error}
-          </div>
-        )}
-
-        {/* Tabs */}
-        <div className="flex items-center gap-1 border-b border-slate-200">
-          {([
-            { key: 'manage',  label: 'Manage',           Icon: List       },
-            { key: 'sources', label: 'Sources',           Icon: Database   },
-            { key: 'compare', label: 'Compare Snapshots', Icon: GitCompare },
-          ] as const).map(({ key, label, Icon }) => (
-            <button
-              key={key}
-              onClick={() => setTab(key)}
-              className={cn(
-                'flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors',
-                tab === key
-                  ? 'border-indigo-600 text-indigo-600'
-                  : 'border-transparent text-slate-500 hover:text-slate-700',
-              )}
-            >
-              <Icon className="h-4 w-4" />
-              {label}
-            </button>
-          ))}
-        </div>
-
-        {/* Compare tab */}
-        {tab === 'compare' && (
-          <SnapshotComparisonPanel snapshots={snapshots} />
-        )}
-
-        {/* Sources tab */}
-        {tab === 'sources' && (
-          <SourcesTab
-            portfolios={portfolios}
-            activePortfolioId={activePortfolioId}
-            loading={loading}
-            onRefreshSuccess={(updated) => updatePortfolio(updated)}
-          />
-        )}
-
-        {/* Manage tab */}
-        {tab === 'manage' && (
-          <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
-
-            {/* ── Portfolio list ──────────────────────────────────────── */}
-            <div className="lg:col-span-3 space-y-3">
-              <h2 className="text-sm font-semibold text-slate-500 uppercase tracking-wide">
-                Your Portfolios
-              </h2>
-
-              {loading && portfolios.length === 0 ? (
-                <div className="flex items-center gap-2 text-sm text-slate-400 py-6 justify-center">
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Loading…
-                </div>
-              ) : portfolios.length === 0 ? (
-                <div className="rounded-xl border-2 border-dashed border-slate-200 py-12 text-center">
-                  <Briefcase className="h-8 w-8 text-slate-300 mx-auto mb-3" />
-                  <p className="text-sm font-medium text-slate-500">No portfolios yet</p>
-                  <p className="text-xs text-slate-400 mt-1 mb-4">
-                    Upload a CSV or Excel file to get started.
-                  </p>
-                  <Link
-                    href="/upload"
-                    className="inline-flex items-center gap-1.5 text-sm font-medium text-indigo-600 hover:underline"
-                  >
-                    <Upload className="h-4 w-4" /> Upload portfolio
-                  </Link>
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  {portfolios.map((p) => (
-                    <PortfolioRow
-                      key={p.id}
-                      portfolio={p}
-                      isActive={p.id === activePortfolioId}
-                      isSelected={p.id === displayId}
-                      onSelect={() => setSelectedId(p.id)}
-                      onActivate={() => activate(p.id)}
-                      onRename={(name) => rename(p.id, name)}
-                      onDelete={() => remove(p.id)}
-                    />
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* ── Snapshot panel ──────────────────────────────────────── */}
-            <div className="lg:col-span-2 space-y-3">
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-slate-500 uppercase tracking-wide">
-                  Snapshot History
-                </h2>
-                {selectedPortfolio && (
-                  <span className="text-xs text-slate-400 truncate max-w-[120px]">
-                    {selectedPortfolio.name}
-                  </span>
-                )}
-              </div>
-
-              {/* Create snapshot */}
-              {displayId !== null && (
-                <div className="flex items-center gap-2">
-                  <input
-                    value={snapLabel}
-                    onChange={(e) => setSnapLabel(e.target.value)}
-                    placeholder="Optional label…"
-                    className="flex-1 text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white focus:outline-none focus:ring-1 focus:ring-indigo-400"
-                  />
-                  <button
-                    onClick={handleCreateSnapshot}
-                    disabled={creatingSnap}
-                    className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-indigo-600 text-white text-xs font-medium px-2.5 py-1.5 hover:bg-indigo-700 transition-colors disabled:opacity-60"
-                  >
-                    {creatingSnap
-                      ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      : <Camera className="h-3.5 w-3.5" />
-                    }
-                    Snapshot
-                  </button>
-                </div>
-              )}
-
-              {snapError && (
-                <p className="text-xs text-rose-500">{snapError}</p>
-              )}
-
-              {/* Snapshot list */}
-              {displayId === null ? (
-                <div className="rounded-xl border border-dashed border-slate-200 py-8 text-center">
-                  <Camera className="h-7 w-7 text-slate-300 mx-auto mb-2" />
-                  <p className="text-xs text-slate-400">Select a portfolio to see snapshots</p>
-                </div>
-              ) : snapsLoading ? (
-                <div className="flex items-center gap-2 text-sm text-slate-400 py-6 justify-center">
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Loading snapshots…
-                </div>
-              ) : snapshots.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-slate-200 py-8 text-center">
-                  <Camera className="h-7 w-7 text-slate-300 mx-auto mb-2" />
-                  <p className="text-sm font-medium text-slate-500">No snapshots yet</p>
-                  <p className="text-xs text-slate-400 mt-1">
-                    Create one above to start tracking history.
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-2 max-h-[520px] overflow-y-auto pr-0.5">
-                  {snapshots.map((snap, i) => (
-                    <SnapshotSummaryCard
-                      key={snap.id}
-                      snapshot={snap}
-                      isLatest={i === 0}
-                      onDelete={() => deleteSnapshot(snap.id)}
-                    />
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
-  )
+      </div>}
+    </dialog>
+  </div>
 }

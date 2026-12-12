@@ -37,6 +37,12 @@ def free_port():
         return bound.getsockname()[1]
 
 
+def postgres_tcp_ready(container):
+    # The image's bootstrap server accepts Unix sockets before TCP is available.
+    return run(['docker', 'exec', container, 'pg_isready', '-h', '127.0.0.1',
+                '-U', 'postgres'], check=False).returncode == 0
+
+
 def checkout_identity(*, expected_commit=None, require_clean=False):
     """Separate CI's untracked tool environments from changes to tested source."""
     identity = {
@@ -68,6 +74,8 @@ def main():
     created = False
     processes = []
     temporary = tempfile.TemporaryDirectory(prefix='pinsight-w4-accept-')
+    bootstrap = Path(temporary.name) / 'bootstrap-delay.sql'
+    bootstrap.write_text('SELECT pg_sleep(8);\n')
     env = os.environ.copy()
     env.update(APP_ENV='test', AUTH_ENABLED='true', LOCAL_IDENTITY_ENABLED='true',
                PINSIGHT_SYNTHETIC_ONLY='true', PINSIGHT_DATA_REGION='local-synthetic',
@@ -86,6 +94,7 @@ def main():
                                         require_clean=os.environ.get('CI') == 'true'))
         run(['docker', 'run', '--rm', '-d', '--name', name,
              '-e', 'POSTGRES_PASSWORD=synthetic-only', '-e', 'POSTGRES_DB=pinsight_w4_upgrade',
+             '-v', str(bootstrap) + ':/docker-entrypoint-initdb.d/10-delay.sql:ro',
              '-p', '127.0.0.1::5432', 'postgres:16'])
         created = True
         deadline = time.monotonic() + 30
@@ -93,6 +102,12 @@ def main():
             if time.monotonic() > deadline:
                 raise RuntimeError('Synthetic database startup timed out')
             time.sleep(.2)
+        assert not postgres_tcp_ready(name), 'Bootstrap must not count as TCP readiness'
+        while not postgres_tcp_ready(name):
+            if time.monotonic() > deadline:
+                raise RuntimeError('Synthetic database TCP startup timed out')
+            time.sleep(.2)
+        checked('database readiness rejects socket-only bootstrap until TCP connections are available')
         port = run(['docker', 'port', name, '5432']).stdout.strip().rsplit(':', 1)[1]
         env['DATABASE_URL'] = f'postgresql+psycopg2://postgres:synthetic-only@127.0.0.1:{port}/pinsight_w4_upgrade'
         run([sys.executable, '-m', 'alembic', 'upgrade', '9c6e8f4a2b11'], env=env)

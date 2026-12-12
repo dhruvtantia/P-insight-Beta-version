@@ -14,7 +14,7 @@ import threading
 import time
 from uuid import uuid4
 
-from check_w4_import import ROOT, BACKEND, run, free_port, checkout_identity
+from check_w4_import import ROOT, BACKEND, run, free_port, checkout_identity, postgres_tcp_ready
 
 
 def main():
@@ -102,10 +102,7 @@ def main():
         )
         created = True
         until(
-            lambda: run(
-                ["docker", "exec", name, "pg_isready", "-U", "postgres"], check=False
-            ).returncode
-            == 0
+            lambda: postgres_tcp_ready(name)
         )
         port = run(["docker", "port", name, "5432"]).stdout.strip().rsplit(":", 1)[1]
         env[

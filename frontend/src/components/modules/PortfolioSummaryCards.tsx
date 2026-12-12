@@ -70,8 +70,8 @@ function SummaryCard({
   tooltipText,
 }: CardConfig) {
   const subtitleColor =
-    positive === true  ? 'text-emerald-600' :
-    positive === false ? 'text-red-500'     :
+    positive === true  ? 'text-emerald-700' :
+    positive === false ? 'text-red-700'     :
                          'text-slate-500'
 
   return (
@@ -146,7 +146,7 @@ export function PortfolioSummaryCards({ summary, loading = false }: PortfolioSum
       positive:  pnlPositive,
       Icon:      PnLIcon,
       iconBg:    pnlPositive === false ? 'bg-red-50' : 'bg-emerald-50',
-      iconColor: pnlPositive === false ? 'text-red-500' : 'text-emerald-600',
+      iconColor: pnlPositive === false ? 'text-red-700' : 'text-emerald-700',
       tooltipText: 'Profit or loss compared to your cost basis. Unrealised means these gains/losses exist on paper and are not yet booked.',
     },
     {
@@ -158,7 +158,7 @@ export function PortfolioSummaryCards({ summary, loading = false }: PortfolioSum
       positive:  pnlPositive,
       Icon:      Percent,
       iconBg:    pnlPositive === false ? 'bg-red-50' : 'bg-emerald-50',
-      iconColor: pnlPositive === false ? 'text-red-500' : 'text-emerald-600',
+      iconColor: pnlPositive === false ? 'text-red-700' : 'text-emerald-700',
       tooltipText: 'Price change relative to position cost. Excludes dividends, fees, taxes and currency conversion; not an annualized or time-weighted return.',
     },
   ]

@@ -1458,6 +1458,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/account/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Current Session */
+        get: operations["current_session_api_v1_account_session_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/account/logout": {
         parameters: {
             query?: never;
@@ -1520,6 +1537,23 @@ export interface paths {
         get: operations["observations_api_v1_portfolios__portfolio_id__observations_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/local/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Local Session */
+        post: operations["local_session_local_session_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2837,6 +2871,25 @@ export interface components {
             /** No Peers */
             no_peers: number;
         };
+        /** LocalSessionRequest */
+        LocalSessionRequest: {
+            /**
+             * Account
+             * @enum {string}
+             */
+            account: "first" | "second";
+        };
+        /** LocalSessionResponse */
+        LocalSessionResponse: {
+            /** Access Token */
+            access_token: string;
+            /** Expires At */
+            expires_at: number;
+            /** User Id */
+            user_id: string;
+            /** Email */
+            email: string;
+        };
         /** MetricsBlock */
         MetricsBlock: {
             portfolio?: components["schemas"]["PortfolioRiskMetrics"] | null;
@@ -3785,6 +3838,10 @@ export interface components {
             filename: string;
             /** Holdings Parsed */
             holdings_parsed: number;
+            /** Revision Id */
+            revision_id?: number | null;
+            /** Job Id */
+            job_id?: number | null;
             /** Rows Skipped */
             rows_skipped: number;
             /** Pre Refresh Snapshot Id */
@@ -3958,6 +4015,13 @@ export interface components {
             weight_after?: number | null;
             /** Weight Delta */
             weight_delta?: number | null;
+        };
+        /** SessionUserResponse */
+        SessionUserResponse: {
+            /** Id */
+            id: string;
+            /** Email */
+            email: string | null;
         };
         /** SincePurchaseHolding */
         SincePurchaseHolding: {
@@ -6760,6 +6824,37 @@ export interface operations {
             };
         };
     };
+    current_session_api_v1_account_session_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionUserResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     logout_api_v1_account_logout_post: {
         parameters: {
             query?: never;
@@ -6877,6 +6972,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ObservationPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    local_session_local_session_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocalSessionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalSessionResponse"];
                 };
             };
             /** @description Validation Error */

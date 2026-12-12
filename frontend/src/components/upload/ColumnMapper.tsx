@@ -24,6 +24,7 @@ interface ColumnMapperProps {
   mapping:     ColumnMappingState
   ambiguous:   string[]
   onChange:    (updated: ColumnMappingState) => void
+  disabled?: boolean
 }
 
 const FIELD_META: Record<string, { label: string; required: boolean; description: string }> = {
@@ -41,7 +42,7 @@ const FIELD_META: Record<string, { label: string; required: boolean; description
 
 const FIELD_ORDER = ['ticker', 'name', 'quantity', 'average_cost', 'current_price', 'asset_class', 'sector', 'industry', 'purchase_date', 'notes']
 
-export function ColumnMapper({ columnNames, mapping, ambiguous, onChange }: ColumnMapperProps) {
+export function ColumnMapper({ columnNames, mapping, ambiguous, onChange, disabled = false }: ColumnMapperProps) {
   const claimedByOthers = (fieldKey: string) =>
     new Set(
       Object.entries(mapping)
@@ -59,8 +60,8 @@ export function ColumnMapper({ columnNames, mapping, ambiguous, onChange }: Colu
         Review the detected column mapping. Correct any mismatches before importing.
       </p>
 
-      <div className="rounded-lg border border-slate-200 overflow-hidden">
-        <table className="w-full text-sm">
+      <div role="region" aria-label="Scrollable column mapping" tabIndex={0} className="rounded-lg border border-slate-200 overflow-x-auto">
+        <table aria-label="Column mapping" className="w-full text-sm">
           <thead>
             <tr className="bg-slate-50 border-b border-slate-100">
               <th className="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wide">
@@ -94,15 +95,17 @@ export function ColumnMapper({ columnNames, mapping, ambiguous, onChange }: Colu
                     <div className="flex items-center gap-2">
                       <span className="text-sm font-medium text-slate-800">{meta.label}</span>
                       {meta.required && (
-                        <span className="text-[10px] text-red-500 font-semibold">required</span>
+                        <span className="text-[10px] text-red-700 font-semibold">required</span>
                       )}
                     </div>
-                    <p className="text-[11px] text-slate-400 mt-0.5">{meta.description}</p>
+                    <p className="text-[11px] text-slate-600 mt-0.5">{meta.description}</p>
                   </td>
 
                   {/* Column selector */}
                   <td className="px-4 py-3">
                     <select
+                      aria-label={meta.label + ' column'}
+                      disabled={disabled}
                       value={selected}
                       onChange={(e) => handleChange(fieldKey, e.target.value)}
                       className={cn(
