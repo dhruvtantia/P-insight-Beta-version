@@ -73,3 +73,10 @@ fencing for binary downloads and an acceptance-harness container-name collision.
 A PostgreSQL failing-before case also caught shared export locking: exports now
 wait for in-flight legacy-owned writes before taking a coherent snapshot.
 No failed or dirty-source construction run is final acceptance evidence.
+
+
+The release rehearsal also pins pnpm's virtual-store layout across CI/local mode
+changes while retaining `verifyDepsBeforeRun: error`. Frozen-install rejection
+and native-binary checks pass in both modes. Maintenance tools must be installed
+from the hash-locked tooling requirements in a valid environment; an expired
+cached virtual environment is not application acceptance evidence.

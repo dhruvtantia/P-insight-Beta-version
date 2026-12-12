@@ -31,6 +31,7 @@ def test_runtime_versions_are_exact_and_frontend_engines_match():
     assert yaml.safe_load((ROOT / "frontend/pnpm-workspace.yaml").read_text()) == {
         "packages": ["."], "engineStrict": True,
         "strictDepBuilds": True, "verifyDepsBeforeRun": "error",
+        "enableGlobalVirtualStore": False,
         "allowBuilds": {"sharp@0.35.5": False, "unrs-resolver@1.11.1": False},
         "overrides": {
             "playwright-core": "1.65.1",
