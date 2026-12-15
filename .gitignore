@@ -68,3 +68,6 @@ Thumbs.db
 /.venv-w1/
 /.local-runtime/
 /.local-backups/
+
+# Codex-era committed virtualenv, no longer tracked
+.codex_phase11_poetry/
