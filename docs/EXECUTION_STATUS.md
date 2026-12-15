@@ -1,6 +1,22 @@
 # P-Insight: Execution Checkpoint
 
-Updated: 2026-12-12 (current W-stage checkpoint; historical B/C evidence retained). [Operating plan](EXECUTION_PLAN.md) | [Release decisions and gates](PRODUCTION_READINESS.md).
+Updated 2026-12-15. [Operating plan](EXECUTION_PLAN.md) | [Release decisions and gates](PRODUCTION_READINESS.md).
+
+## Current product priority
+
+The owner reviewed the packaged app and reported file import failures and
+missing features. Personal acceptance remains open. The next work is the
+[broker connection and portfolio import plan](BROKER_IMPORT_PLAN.md).
+Prove one authorized account from sign-in through a reconciled dashboard
+before expanding to additional Indian brokers. Upload improvements and
+other feature work are deferred. No live connection has been verified.
+The local synthetic profile and India-only data decision remain in force.
+
+Zerodha is first. [Start the separate preview](ZERODHA_PREVIEW.md) with
+`./scripts/zerodha`. Steps 1–4 support a fictional walkthrough, including
+confirmed saving and manual syncing in local SQLite. The private connector
+remains memory-only. Owner eligibility, India-only processing and a real
+comparison remain unverified. Dashboard integration is step 5.
 
 ## Current workable-core checkpoint
 
@@ -24,12 +40,12 @@ The B/C delivery entries below are historical evidence, not the current next-act
 
 ## Current Release Direction
 
-**Latest owner direction (2026-12-12):** finish a dependable local application,
+**Local-first direction (2026-12-12)** — finish a dependable local application,
 test/use it personally through the appropriate data profile, and defer hosted
 vendor selection/setup to minimize recurring costs before income. The earlier
 US$120–150 scenario is not a current spending commitment. The
-[local-first acceptance plan](LOCAL_FIRST_PERSONAL_ACCEPTANCE.md) governs next
-work; architecture, accepted W-stage evidence and the feature roadmap remain.
+[local-first acceptance plan](LOCAL_FIRST_PERSONAL_ACCEPTANCE.md) records the
+testing and cost boundaries. The broker plan above sets the next work order.
 
 The retained release ordering is **working core first, unfinished modules later**
 (2026-10-27). [CORE_RELEASE.md](CORE_RELEASE.md) defines private R1, explicit

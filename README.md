@@ -4,6 +4,12 @@ P-Insight is a self-hosted portfolio analytics system designed for retail equity
 
 It transforms a simple portfolio upload into a complete analytical stack — covering performance, risk, fundamentals, and (future) AI-driven decision support.
 
+**Try the [Zerodha holdings preview](docs/ZERODHA_PREVIEW.md)** with
+`./scripts/zerodha` and open [the local comparison](http://127.0.0.1:8765).
+It uses fictional data by default and runs separately from W9. Live account
+comparison is pending. You can save and sync a separate mock portfolio
+without changing W9 portfolios.
+
 **Try the synthetic local app:** use the [startup, stop and backup guide](docs/LOCAL_APP.md).
 It runs on your computer without paid cloud services. For development, see
 [local development](docs/LOCAL_DEVELOPMENT.md) and

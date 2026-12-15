@@ -1,0 +1,20 @@
+#!/bin/sh
+# Uses the existing backend and frontend toolchains. No dependency downloads.
+set -eu
+cd "$(dirname "$0")/.."
+if [ -n "${PINSIGHT_PYTHON:-}" ]; then
+    python_bin=$PINSIGHT_PYTHON
+elif [ -x backend/.venv/bin/python ]; then
+    python_bin="$PWD/backend/.venv/bin/python"
+elif [ -f .local-runtime/zerodha-python ]; then
+    python_bin=$(cat .local-runtime/zerodha-python)
+else
+    python_bin=$(cd backend && poetry env info --executable 2>/dev/null || true)
+fi
+if [ ! -x "$python_bin" ]; then
+    echo "Set PINSIGHT_PYTHON to the absolute path of the installed backend Python. See docs/ZERODHA_PREVIEW.md." >&2
+    exit 1
+fi
+cd backend
+unset SSLKEYLOGFILE
+exec "$python_bin" -EsB -m broker_preview "$@"

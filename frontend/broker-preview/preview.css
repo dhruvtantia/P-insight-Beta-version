@@ -1,0 +1,71 @@
+* { box-sizing: border-box }
+body { margin: 0; background: #f5f7fb; color: #142344; font: 16px/1.55 Inter, system-ui, sans-serif }
+header { background: white; border-bottom: 1px solid #dae2ef }
+.frame { max-width: 1120px; margin: auto; padding: 36px 24px 60px }
+header .frame, header strong, .line, .listhead, .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 16px }
+header .frame { padding-block: 14px; min-height: 72px }
+header strong { font-size: 20px; letter-spacing: -.5px; gap: 9px }
+.tag { font-size: 13px; color: #3730a3; background: #eef2ff; padding: 5px 12px; border-radius: 20px; font-weight: 600 }
+.narrow { max-width: 640px; margin: 3vh auto 0 }
+.card, .summary { background: white; padding: 30px; border: 1px solid #dce3f1; border-radius: 18px; margin: 16px 0; box-shadow: 0 4px 12px #0b215904 }
+.eyebrow { font-size: 13px; text-transform: uppercase; color: #4338ca; font-weight: 700; letter-spacing: 1.3px }
+h1, h2, h3 { line-height: 1.2; margin: 0 }
+h1 { font-size: clamp(1.7rem,4vw,2.25rem); margin: 10px 0; letter-spacing: -.04em }
+h2 { font-size: 20px }
+h3 { font-size: 16px; overflow-wrap: anywhere }
+p, ul, small, .listhead span, .summary span { color: #485973 }
+p { margin: 8px 0 20px }
+ul { padding-left: 20px; font-size: 15px; margin-block: 22px }
+li + li { margin-top: 8px }
+label { font-weight: 600; font-size: 15px }
+label, summary, button, select, input[type=checkbox] { cursor: pointer }
+input, select, button { font: inherit; border-radius: 9px; background: white; padding: 10px 14px; color: inherit; border: 1px solid #a2acc0; min-height: 44px }
+input[type=checkbox] { vertical-align: middle; width: 19px; height: 19px; min-height: 0; margin: 0 4px 2px 0; accent-color: #4338ca }
+input[type=password], select { display: block; margin-top: 8px; width: 100% }
+input[type=text] { width: 100px; margin-left: 6px }
+button { display: block; background: #4338ca; color: white; font-weight: 600; border-color: transparent; padding-inline: 20px }
+label + button { margin-top: 24px; width: 100% }
+button.secondary { background: white; color: #3730a3; border-color: #c8d2e7; font-size: 14px }
+header button { margin-left: auto }
+button:hover:enabled { background: #312e81; color: white }
+button:disabled { background: #e3e8f3; color: #535f78; cursor: default }
+:focus-visible { outline: 3px solid #4f46e5; outline-offset: 4px }
+.summary, .listing { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 18px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums }
+.summary strong { display: block; font-size: clamp(1.25rem, 2.6vw, 1.9rem); letter-spacing: -.035em }
+.summary { border-top: 4px solid #5045d8 }
+.summary span, .listhead span, details { font-size: 14px }
+.checklist, .stock { padding: 22px 26px }
+.checklist p { font-size: 15px }
+.line { justify-content: space-between }
+.line strong { color: #4338ca }
+.listhead { margin-top: 26px; justify-content: space-between; gap: 6px }
+.listing { grid-template-columns: 1.65fr .65fr 1.2fr 1.1fr 1.2fr 1fr .95fr; align-items: center }
+.listing b, meter { display: block }
+meter { width: 100%; height: 10px }
+meter::-webkit-meter-optimum-value { background: #5045d8 }
+details { border-top: 1px solid #e3e8f3; margin-top: 14px; padding-top: 12px }
+summary { color: #4338ca; font-weight: 600 }
+details p { margin-bottom: 4px }
+.notice, .flag { color: #85400b }
+.notice { background: #fff7e8; border-radius: 12px; padding: 15px; border: 1px solid #ffdcac }
+p.flag { margin-bottom: 0 }
+a { color: #3730a3 }
+@media(max-width: 850px) {
+  .listing { grid-template-columns: repeat(3, minmax(0,1fr)) }
+  .listing > :first-child { grid-column: 1 / -1 }
+}
+@media(max-width: 620px) {
+  .frame { padding-inline: 16px }
+  header .frame { gap: 8px }
+  header strong { font-size: 17px }
+  header button.secondary { padding-inline: 8px; font-size: 12px }
+  .tag { font-size: 12px; padding-inline: 8px }
+  main.frame { padding-top: 20px; margin-top: 0 }
+  .card, .summary { padding: 18px }
+  .summary { grid-template-columns: 1fr; gap: 10px }
+  .summary div { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; align-items: center }
+  .summary strong { text-align: right }
+  .summary small { grid-column: 1 / -1 }
+  .listing { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  .listing label, .line label { padding-block: 10px }
+}
