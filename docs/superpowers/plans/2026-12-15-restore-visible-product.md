@@ -162,7 +162,7 @@
 - [ ] **Step 4: Run tests.** Expected: pass.
 - [ ] **Step 5: Refactor the three components to use `navCatalog`:** `CoreFeatureGate` calls `routeAvailability` (keep its existing copy and Retry/Dashboard/Log out controls); `Topbar` uses `findNavItem(pathname)?.label`; `Sidebar` renders `visibleNavGroups` with group headings "Core"/"Secondary" and `lucide-react` icons chosen by `item.icon` key. Then delete `coreRoutes.ts` after `git grep coreRoutes frontend/src` shows no imports.
 - [ ] **Step 6: Lint, type-check, tests.** `pnpm run lint && pnpm run type-check && node --test scripts/test-nav-catalog.mjs scripts/test-allocation-basis.mjs`. Expected: all pass.
-- [ ] **Step 7: Verify in the browser** (after Task 5): sidebar shows two groups with 14 links; `/risk` renders the Risk page instead of "deferred"; `/brokers` still shows "Feature unavailable". Screenshot both.
+- [ ] **Step 7: Verify in the browser**: sidebar shows two groups with 14 links; `/risk` renders the Risk page instead of "deferred"; `/brokers` still shows "Feature unavailable". Screenshot both.
 - [ ] **Step 8: Commit.** `git commit -m "feat: grouped navigation driven by feature registry"`
 
 ---
