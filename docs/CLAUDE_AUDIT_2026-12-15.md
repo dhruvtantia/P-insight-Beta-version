@@ -16,7 +16,7 @@
    - Holdings and Portfolios;
    - Upload, whose page moved into a new component.
 3. **Your analytics engine is intact.** Beta, annualised volatility (standard deviation), annualised return, Sharpe, Sortino, max drawdown, VaR 95%, tracking error, information ratio, alpha, the correlation matrix, HHI, effective N, the diversification score, the top-3 weight and the optimiser/efficient frontier all exist. So does the ⓘ hover help (`TooltipHelp`, with 37 written explanations).
-4. **What has never existed:** XIRR, *actual* portfolio CAGR, the top-5 concentration ratio, and any working broker connection beyond a synthetic Zerodha preview.
+4. **What has never existed:** XIRR (confirmed: the word appears nowhere in the July or current code), *actual* money-weighted portfolio CAGR, and any working broker connection beyond a synthetic Zerodha preview.
 5. **What Codex did, Oct 19 – Dec 15 (~165 commits):**
    - user accounts with per-user data separation;
    - a safe, revisioned import pipeline;
@@ -123,8 +123,8 @@
 | **XIRR** | ❌ never built. **Needs dated buys and sells**, which a holdings snapshot doesn't contain | see §7 |
 | HHI | ✅ with a tooltip | `frontend/src/lib/risk.ts`, `constants` |
 | Diversification score / effective N | ✅ with tooltips | same |
-| Concentration ratio | 🟡 top-3 weight and max-holding weight exist; **no top-5 ratio** | `risk.ts` |
-| Top 5 holdings table | 🟡 a top-holdings chart and full table exist; no dedicated top-5 table | `TopHoldingsChart.tsx` |
+| Concentration ratio | ✅ largest holding, top-3 **and top-5 combined weight** (56.4% on the test portfolio), largest sector, with plain-English commentary (corrected after the live run) | `risk.ts`, `ConcentrationBreakdown.tsx` |
+| Top 5 holdings | 🟡 top-5 *weight* and a top-holdings bar chart exist; no dedicated top-5 *table* | `TopHoldingsChart.tsx` |
 | Sharpe, Sortino, max drawdown, VaR 95%, tracking error, information ratio, alpha, correlation | ✅ | `risk.py`, `correlation.py` |
 | Simulate different weights | ✅ code, 🔒 hidden | `app/simulate/page.tsx` |
 | **ⓘ hover help** (full name + one-line meaning) | ✅ `TooltipHelp` + `METRIC_TOOLTIPS` (37 entries), used in 15 components | `components/common/TooltipHelp.tsx`, `constants/index.ts` |
@@ -143,7 +143,7 @@
 2. Turn the feature flags and live prices back on for a *personal* local profile (not the synthetic W9 one), and restore the July sidebar and dashboard cards.
 3. Fix each page that broke against Codex's new portfolio/revision data layer. The most likely breakage is where the July pages read data in the old shapes.
 4. Get one real portfolio in: Zerodha personal connection, or an upload fix.
-5. Add XIRR (needs transactions), the top-5 ratio and the missing tooltips.
+5. Add XIRR (needs transactions) and the missing tooltips.
 
 Rough size: **one to two weeks of focused work**, mostly steps 1–3. That's an estimate until step 1 is done.
 
@@ -213,3 +213,26 @@ A small private pilot (5–25 people) is realistically **months**, not weeks, be
 2. Do you want to email smallcase Gateway and Zerodha now (Phase C), given that it's the slowest step?
 3. Which other brokers do your first users use (Groww, Upstox, Angel)?
 4. Is there any work from January to March 2026 outside this repository? The git history starts on 31 March.
+
+---
+
+## 10. Side-by-side run results (15 Dec 2026, evening)
+
+Both versions were run in dev mode (SQLite) with the same made-up 10-stock NSE portfolio, uploaded through each app's own upload page. July baseline = `95222f6` on ports 8001/3001; current `main` code (handoff branch) on 8000/3000.
+
+**July baseline: the full analytics engine works on live data.** After a UI import ("Enrichment complete"), the Risk page showed real numbers: annualised return 1.42%, volatility 15.36%, Sharpe -0.26, Sortino -0.25, beta 0.98, max drawdown -16.3%, information ratio 0.40, Jensen's alpha 1.75%, tracking error 4.65%, portfolio-vs-NIFTY 50 table and chart, drawdown chart, and a 10x10 correlation matrix. It also showed HHI 0.113, effective N, diversification 99/100, and largest / top-3 / top-5 weights. The simulator (weight sliders, normalise to 100%, current-vs-simulated, rebalance suggestions), the dashboard (sector pie, top holdings, holdings table, risk snapshot, action centre, advisor) and the live NIFTY/SENSEX/BANK NIFTY strip all rendered. Yahoo Finance data was reachable.
+
+**July defects found (real, pre-existing):**
+- `GET /api/v1/optimization/full` returns HTTP 500 (a response-validation error), so "Apply Max Sharpe / Min Variance" and the frontier are unavailable. The browser shows it as a misleading CORS error.
+- Data-quality bugs: "Dividend yield 173.7%" (a unit error), "Reliance ROE 0.0%" producing a bogus "weak ROE" suggestion, and fundamentals available for 0/10 holdings.
+- Importing through the old shortcut endpoint (`POST /portfolio/upload`) skips enrichment, leaving prices and price history blank. Only the UI flow enriches.
+
+**Current build: why your features look missing.**
+1. **Login wall.** With default dev settings the frontend shows "Sign-in is unavailable" even though the backend has auth off. The app is only usable in the "synthetic identity" test mode (a fixed pair of fake users), which is why it feels unfinished.
+2. **No prices by design.** `provider_policy.py` allows external market data only when `APP_ENV=test` and an explicit flag is set ("no external customer-facing feed is approved"). A normal run can never fetch live prices.
+3. **Charts depend on prices.** With no prices the dashboard shows "No sector data available" and "No holdings data available" (pie chart, top holdings and weights all empty) even though the file contained sectors and quantities. July fell back to cost, so the charts always showed. **This matches your report of missing pie charts, top holdings and weights.**
+4. **Background worker needed.** Enrichment (prices, sectors, history) is queued for a separate worker process; without it every stage stays "queued".
+5. **Upload narrowed:** July accepted CSV, .xlsx **and .xls** up to 10 MB. Current accepts CSV and single-sheet .xlsx only. Many broker exports are .xls or multi-sheet.
+6. The current import itself worked for a clean CSV (column auto-detect, 10 of 10 rows, saved as portfolio 1 / revision 1). Tickers lose the `.NS` suffix.
+
+**Conclusion.** The analytics are not broken; they were cut off from their data and from the UI. The plan is to restore them on top of Codex's account and import foundation, which is what the next steps do.
