@@ -7,11 +7,14 @@ import { PortfolioSummaryCards } from '@/components/modules/PortfolioSummaryCard
 import { HoldingsTable } from '@/components/modules/HoldingsTable'
 import { SectorAllocationChart } from '@/components/charts/SectorAllocationChart'
 import { TopHoldingsChart } from '@/components/charts/TopHoldingsChart'
+import { RiskSnapshotCard } from '@/components/risk/RiskSnapshotCard'
+import { buildDashboardView } from '@/lib/dashboardView'
 import { DataClassificationBadge } from '@/components/portfolio/DataClassificationBadge'
 
 export default function DashboardPage() {
   const { holdings, summary, sectors, meta, loading, error, stale, refetch } = usePortfolio()
   const { selectedSector, toggleSector, clearFilters } = useFilterStore()
+  const view = buildDashboardView({ holdings, sectors, summary })
   return <div className="mx-auto max-w-[1400px] space-y-6">
     <header className="flex flex-wrap items-start justify-between gap-3">
       <div><h1 className="text-xl font-bold text-slate-900">Dashboard</h1>
@@ -33,11 +36,13 @@ export default function DashboardPage() {
     </section>}
     {(!error || stale) && (loading || holdings.length > 0) && <>
       <section aria-label="Portfolio summary"><PortfolioSummaryCards summary={summary} loading={loading} /></section>
+      {view.note && <p role="note" className="rounded-lg bg-amber-50 px-4 py-2 text-sm text-amber-900">{view.note}</p>}
       <section aria-label="Allocation overview" className="grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-2">
-        <SectorAllocationChart sectors={sectors} loading={loading} selectedSector={selectedSector} onSectorClick={toggleSector} />
-        <TopHoldingsChart holdings={holdings} loading={loading} limit={8} />
+        <SectorAllocationChart sectors={view.sectors} loading={loading} selectedSector={selectedSector} onSectorClick={toggleSector} />
+        <TopHoldingsChart holdings={view.holdings} loading={loading} limit={8} valueLabel={view.basis === 'cost' ? 'by cost' : undefined} />
       </section>
-      <HoldingsTable holdings={holdings} loading={loading} limit={5} showViewAll sectorFilter={selectedSector} onClearSectorFilter={clearFilters} />
+      <section aria-label="Concentration and diversification"><RiskSnapshotCard snapshot={view.riskSnapshot} loading={loading} compact /></section>
+      <HoldingsTable holdings={view.holdings} loading={loading} limit={5} showViewAll sectorFilter={selectedSector} onClearSectorFilter={clearFilters} />
     </>}
   </div>
 }

@@ -40,6 +40,8 @@ interface TopHoldingsChartProps {
   loading?: boolean
   /** Max bars to show. Default: 8 */
   limit?: number
+  /** Badge text describing what the bars measure. Default: 'by market value' */
+  valueLabel?: string
 }
 
 interface ChartEntry {
@@ -156,6 +158,7 @@ export function TopHoldingsChart({
   holdings,
   loading = false,
   limit = 8,
+  valueLabel = 'by market value',
 }: TopHoldingsChartProps) {
   // Prepare & sort data
   const data: ChartEntry[] = [...holdings]
@@ -197,7 +200,7 @@ export function TopHoldingsChart({
         <TooltipHelp metric="top_holdings" />
         {!loading && data.length > 0 && (
           <span className="ml-auto rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500">
-            by market value
+            {valueLabel}
           </span>
         )}
       </div>
