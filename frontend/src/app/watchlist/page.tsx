@@ -31,6 +31,7 @@ import { WatchlistTable }                          from '@/components/watchlist/
 import { EmptyWatchlistState }                     from '@/components/watchlist/EmptyWatchlistState'
 import { WatchlistTagBadge }                       from '@/components/watchlist/WatchlistTagBadge'
 import { QuickActionBar }                          from '@/components/ui/QuickActionBar'
+import { useDestructiveConfirm }                   from '@/components/ui/ConfirmDialog'
 import { SECTOR_COLORS, DEFAULT_SECTOR_COLOR }     from '@/constants'
 import type { Holding, WatchlistItemInput, WatchlistItem, WatchlistTag } from '@/types'
 import type { WatchlistQuoteHealth }               from '@/hooks/useWatchlistPrices'
@@ -95,14 +96,16 @@ export default function WatchlistPage() {
     }
   }
 
-  async function handleRemove(ticker: string) {
-    setRemoving(ticker)
-    if (selectedTicker === ticker) setSelected(null)
-    try {
-      await removeItem(ticker)
-    } finally {
-      setRemoving(null)
-    }
+  const { request: confirmRemove, dialog: confirmDialog } = useDestructiveConfirm()
+  function handleRemove(ticker: string) {
+    confirmRemove({
+      action: 'watchlist.remove', title: 'Remove from watchlist?', confirmLabel: 'Remove', 
+      message: <p>Remove {ticker} from your watchlist? You can add it again later.</p>,
+      run: async () => {
+        setRemoving(ticker)
+        try { await removeItem(ticker); if (selectedTicker === ticker) setSelected(null) } finally { setRemoving(null) }
+      },
+    })
   }
 
   function handleSelect(ticker: string) {
@@ -153,6 +156,7 @@ export default function WatchlistPage() {
 
   return (
     <div className="space-y-6 max-w-[1200px]">
+      {confirmDialog}
 
       {/* ── 1. Page header ─────────────────────────────────────────────────── */}
       <div className="flex items-start justify-between gap-4">

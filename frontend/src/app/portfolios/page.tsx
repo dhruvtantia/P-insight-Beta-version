@@ -1,12 +1,13 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { usePortfolios } from '@/hooks/usePortfolios'
 import { DataClassificationBadge } from '@/components/portfolio/DataClassificationBadge'
 import { PortfolioRefreshPanel } from '@/components/portfolio/PortfolioRefreshPanel'
 import { DurableJobPanel } from '@/components/upload/DurableJobPanel'
-import type { PortfolioMeta } from '@/types'
+import { useDestructiveConfirm } from '@/components/ui/ConfirmDialog'
+import { SkeletonCard } from '@/components/ui/Skeleton'
 import { useAuth } from '@/context/AuthContext'
 
 export default function PortfoliosPage() {
@@ -17,16 +18,10 @@ export default function PortfoliosPage() {
   const [editedName, setEditedName] = useState('')
   const [refreshing, setRefreshing] = useState<number | null>(null)
   const [viewingJob, setViewingJob] = useState<number | null>(null)
-  const [pendingDelete, setPendingDelete] = useState<PortfolioMeta | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
-  const dialog = useRef<HTMLDialogElement>(null)
+  const { request: confirmDelete, dialog: confirmDialog } = useDestructiveConfirm()
   const heading = useRef<HTMLHeadingElement>(null)
   const disabled = busy || loading
-
-  useEffect(() => {
-    if (pendingDelete && !dialog.current?.open) dialog.current?.showModal()
-    else if (!pendingDelete && dialog.current?.open) dialog.current.close()
-  }, [pendingDelete])
 
   const action = async (operation: () => Promise<unknown>, done?: () => void) => {
     setActionError(null)
@@ -52,7 +47,8 @@ export default function PortfoliosPage() {
           className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm" /></div>
       <button type="submit" disabled={disabled} className="rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-800 disabled:opacity-50">Create empty portfolio</button>
     </form>
-    {loading && <p role="status" className="text-sm text-slate-600">Loading saved portfolios…</p>}
+    {loading && portfolios.length === 0 && <div role="status" aria-busy="true" className="space-y-4"><span className="sr-only">Loading saved portfolios…</span>
+      <SkeletonCard lines={2} className="h-[190px]" /><SkeletonCard lines={2} className="h-[190px]" /></div>}
     {!loading && portfolios.length === 0 && <p className="text-sm text-slate-600">No saved portfolios. Create one or upload your holdings.</p>}
     <div className="space-y-4">{portfolios.map(portfolio => <article key={portfolio.id} aria-label={portfolio.name} className="card space-y-4 p-4 sm:p-5">
       <header className="flex flex-wrap items-start justify-between gap-3">
@@ -80,7 +76,11 @@ export default function PortfoliosPage() {
           className="rounded-md border border-slate-300 px-3 py-2 text-slate-800 disabled:opacity-50">Refresh from file</button>}
         {portfolio.active_revision_id != null && <button type="button" disabled={disabled} onClick={() => setViewingJob(value => value === portfolio.id ? null : portfolio.id)}
           className="rounded-md border border-slate-300 px-3 py-2 text-slate-800 disabled:opacity-50">View import progress</button>}
-        <button type="button" disabled={disabled} onClick={() => { setActionError(null); setPendingDelete(portfolio) }}
+        <button type="button" disabled={disabled} onClick={() => { setActionError(null); confirmDelete({
+            action: 'portfolio.delete', title: 'Delete portfolio?', confirmLabel: 'Delete portfolio', phrase: portfolio.name,
+            message: <p>Delete {portfolio.name} and its private import records? This cannot be undone.</p>,
+            run: () => remove(portfolio.id), onDone: () => heading.current?.focus(),
+          }) }}
           className="rounded-md border border-red-300 px-3 py-2 text-red-800 disabled:opacity-50">Delete</button>
       </div>
       {viewingJob === portfolio.id && <section aria-label="Saved import progress" className="space-y-3">
@@ -90,19 +90,6 @@ export default function PortfoliosPage() {
       {refreshing === portfolio.id && <PortfolioRefreshPanel portfolio={portfolio} onCancel={() => setRefreshing(null)}
         onSuccess={updated => { updatePortfolio(updated); setRefreshing(null) }} />}
     </article>)}</div>
-    <dialog ref={dialog} aria-labelledby="delete-title" onCancel={() => setPendingDelete(null)} onClose={() => setPendingDelete(null)}
-      className="w-full max-w-md rounded-xl border border-slate-300 p-5 backdrop:bg-slate-950/50">
-      {pendingDelete && <div className="space-y-4">
-        <h2 id="delete-title" className="text-lg font-semibold text-slate-900">Delete portfolio?</h2>
-        <p className="break-words text-sm text-slate-700">Delete {pendingDelete.name} and its private import records? This cannot be undone.</p>
-        {actionError && <p role="alert" className="text-sm text-red-800">{actionError}</p>}
-        <div className="flex flex-wrap gap-3">
-          <button type="button" disabled={disabled} onClick={() => setPendingDelete(null)} className="rounded-md border px-4 py-2 text-sm">Keep portfolio</button>
-          <button type="button" disabled={disabled} onClick={() => void action(() => remove(pendingDelete.id), () => {
-            setPendingDelete(null); heading.current?.focus()
-          })} className="rounded-md bg-red-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Delete portfolio</button>
-        </div>
-      </div>}
-    </dialog>
+    {confirmDialog}
   </div>
 }

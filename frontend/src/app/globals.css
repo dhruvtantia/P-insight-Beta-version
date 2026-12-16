@@ -75,3 +75,8 @@
     @apply badge bg-red-50 text-red-700;
   }
 }
+
+/* Existing pulsing placeholders: no motion for users who ask for less. */
+@media (prefers-reduced-motion: reduce) {
+  .animate-pulse { animation: none; }
+}

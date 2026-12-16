@@ -29,7 +29,7 @@ export default function DashboardPage() {
       <h2 className="font-semibold">{stale ? 'Showing stale portfolio data' : 'Portfolio data unavailable'}</h2>
       <p>{error}</p><button type="button" onClick={refetch} className="font-semibold underline">Retry</button>
     </section>}
-    {loading && <p role="status" className="text-sm text-slate-600">Loading your saved portfolio…</p>}
+    {loading && <p role="status" className="sr-only">Loading your saved portfolio…</p>}
     {!loading && !error && holdings.length === 0 && <section className="card space-y-4 p-6">
       <h2 className="text-lg font-semibold text-slate-900">No portfolio uploaded yet</h2>
       <p className="text-sm text-slate-600">Upload your holdings to review saved positions, available values and allocation.</p>

@@ -39,6 +39,11 @@ import { computeRiskSnapshot }   from '@/lib/risk'
 import { systemApi, brokerApi, advisorApi } from '@/services/api'
 import { useIndices }               from '@/hooks/useIndices'
 import { cn }                    from '@/lib/utils'
+import { SegmentedToggle }      from '@/components/ui/SegmentedToggle'
+
+const DIAG_PERIODS = [
+  { value: '1y' as const, label: '1y' }, { value: '6mo' as const, label: '6mo' }, { value: '3mo' as const, label: '3mo' },
+]
 
 // ─── Shared primitives ────────────────────────────────────────────────────────
 
@@ -591,22 +596,7 @@ function QuantAnalyticsSection() {
       icon={TrendingUp}
     >
       <div className="flex items-center justify-between mb-2">
-        <div className="flex items-center gap-2">
-          {(['1y', '6mo', '3mo'] as const).map((p) => (
-            <button
-              key={p}
-              onClick={() => setPeriod(p)}
-              className={cn(
-                'px-2 py-0.5 rounded text-[10px] font-semibold transition-colors',
-                period === p
-                  ? 'bg-indigo-600 text-white'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-              )}
-            >
-              {p}
-            </button>
-          ))}
-        </div>
+        <SegmentedToggle size="sm" label="Period" value={period} onChange={setPeriod} options={DIAG_PERIODS} />
         <button
           onClick={refetch}
           disabled={loading}
@@ -772,22 +762,7 @@ function OptimizationSection() {
       icon={TrendingUp}
     >
       <div className="flex items-center justify-between mb-2">
-        <div className="flex items-center gap-2">
-          {(['1y', '6mo', '3mo'] as const).map((p) => (
-            <button
-              key={p}
-              onClick={() => setPeriod(p)}
-              className={cn(
-                'px-2 py-0.5 rounded text-[10px] font-semibold transition-colors',
-                period === p
-                  ? 'bg-indigo-600 text-white'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-              )}
-            >
-              {p}
-            </button>
-          ))}
-        </div>
+        <SegmentedToggle size="sm" label="Period" value={period} onChange={setPeriod} options={DIAG_PERIODS} />
         <button
           onClick={refetch}
           disabled={loading}

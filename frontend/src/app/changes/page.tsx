@@ -46,6 +46,8 @@ import { SECTOR_COLORS, DEFAULT_SECTOR_COLOR } from '@/constants'
 import { historyApi }                     from '@/services/api'
 import type { SnapshotSummary, SnapshotDetail, SincePurchaseResponse } from '@/types'
 import { cn }                             from '@/lib/utils'
+import { ChangesSkeleton }                from '@/components/ui/PageSkeletons'
+import { SegmentedToggle }                from '@/components/ui/SegmentedToggle'
 
 // ─── useSincePurchase hook (inline) ──────────────────────────────────────────
 // Fetches per-holding P&L since average purchase price.
@@ -377,29 +379,6 @@ function AdvisorHintCard() {
   )
 }
 
-// ─── Tab button ───────────────────────────────────────────────────────────────
-
-function TabBtn({
-  active, icon: Icon, label, onClick,
-}: {
-  active: boolean; icon: React.ElementType; label: string; onClick: () => void
-}) {
-  return (
-    <button
-      onClick={onClick}
-      className={cn(
-        'flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg transition-colors',
-        active
-          ? 'bg-indigo-600 text-white shadow-sm'
-          : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50',
-      )}
-    >
-      <Icon className="h-4 w-4" />
-      {label}
-    </button>
-  )
-}
-
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 type Tab = 'history' | 'compare'
@@ -517,19 +496,14 @@ export default function ChangesPage(): React.ReactElement {
 
       {/* ── Tabs ─────────────────────────────────────────────────────────── */}
       {activePortfolioId !== null && (
-        <div className="flex items-center gap-2">
-          <TabBtn active={tab === 'history'} icon={TrendingUp} label="History" onClick={() => setTab('history')} />
-          <TabBtn active={tab === 'compare'} icon={BarChart2} label="Compare Snapshots" onClick={() => setTab('compare')} />
-        </div>
+        <SegmentedToggle label="Changes view" value={tab} onChange={setTab} options={[
+          { value: 'history', label: 'History', icon: TrendingUp },
+          { value: 'compare', label: 'Compare Snapshots', icon: BarChart2 },
+        ]} />
       )}
 
       {/* ── Loading ───────────────────────────────────────────────────────── */}
-      {isLoading && (
-        <div className="flex items-center gap-2 text-sm text-slate-400 justify-center py-8">
-          <Loader2 className="h-4 w-4 animate-spin" />
-          Loading portfolio data…
-        </div>
-      )}
+      {isLoading && <ChangesSkeleton />}
 
       {/* ── Error ────────────────────────────────────────────────────────── */}
       {snapsError && (

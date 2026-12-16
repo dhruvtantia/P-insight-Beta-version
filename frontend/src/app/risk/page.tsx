@@ -30,6 +30,7 @@ import { PerformanceChart }           from '@/components/risk/PerformanceChart'
 import { DrawdownChart }              from '@/components/risk/DrawdownChart'
 import { CorrelationMatrix }          from '@/components/risk/CorrelationMatrix'
 import { cn }                         from '@/lib/utils'
+import { SegmentedToggle }            from '@/components/ui/SegmentedToggle'
 import type { QuantPeriod }           from '@/hooks/useQuantAnalytics'
 
 // ─── Period selector ──────────────────────────────────────────────────────────
@@ -49,25 +50,7 @@ function PeriodSelector({
   onChange: (p: QuantPeriod) => void
   disabled: boolean
 }) {
-  return (
-    <div className="flex items-center rounded-lg border border-slate-200 bg-white overflow-hidden">
-      {PERIODS.map((p) => (
-        <button
-          key={p.value}
-          onClick={() => onChange(p.value)}
-          disabled={disabled}
-          className={cn(
-            'px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-40',
-            value === p.value
-              ? 'bg-indigo-600 text-white'
-              : 'text-slate-600 hover:bg-slate-50'
-          )}
-        >
-          {p.label}
-        </button>
-      ))}
-    </div>
-  )
+  return <SegmentedToggle label="Return period" value={value} onChange={onChange} options={PERIODS} disabled={disabled} />
 }
 
 // ─── Contributions table ──────────────────────────────────────────────────────
