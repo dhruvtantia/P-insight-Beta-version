@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation'
 import { Menu, LogOut, RefreshCw } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
 import { PortfolioSwitcher } from '@/components/portfolio/PortfolioSwitcher'
-import { coreRoute } from '@/lib/coreRoutes'
+import { findNavItem } from '@/lib/navCatalog'
 
 export function Topbar({ onRefresh, onOpenNavigation }: {
   sidebarWidth?: number; onRefresh?: () => void; onOpenNavigation?: () => void
@@ -26,7 +26,7 @@ export function Topbar({ onRefresh, onOpenNavigation }: {
     <button type="button" onClick={onOpenNavigation} aria-label="Open navigation" className="shrink-0 rounded-lg p-2 text-slate-700 md:hidden">
       <Menu aria-hidden="true" className="h-5 w-5" />
     </button>
-    <p className="hidden min-w-0 truncate font-semibold text-slate-900 sm:block">{coreRoute(pathname)?.label ?? 'P-Insight'}</p>
+    <p className="hidden min-w-0 truncate font-semibold text-slate-900 sm:block">{findNavItem(pathname)?.label ?? 'P-Insight'}</p>
     <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2">
       <span className="hidden text-xs text-slate-600 lg:block">Uploaded INR</span>
       <PortfolioSwitcher />

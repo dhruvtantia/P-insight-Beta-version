@@ -15,7 +15,7 @@ Portfolio analytics for **Indian retail investors**. The owner (Dhruv) moved the
 
 - Backend: `backend/app` (FastAPI). Analytics: `app/analytics`, `app/optimization`. Pages: `frontend/src/app`.
 - Pre-Codex baseline for comparison: git commit `95222f6` (22 Jul 2026). Use `git show 95222f6:<path>`.
-- Hidden features are gated by `frontend/src/lib/coreRoutes.ts`, `components/layout/CoreFeatureGate.tsx` and the `FEATURE_*` / `LIVE_API_ENABLED` settings in `compose.w9.yml` and `backend/app/core/config.py`. Check these before assuming a feature is "broken".
+- Hidden features are gated by `frontend/src/lib/navCatalog.ts` (page catalogue; shown or blocked by the backend feature registry), `components/layout/CoreFeatureGate.tsx` and the `FEATURE_*` / `LIVE_API_ENABLED` settings in `compose.w9.yml` and `backend/app/core/config.py`. Check these before assuming a feature is "broken".
 - The Zerodha preview (`backend/broker_preview`, `frontend/broker-preview`, `./scripts/zerodha`) is separate from the main app and uses synthetic data.
 - Local app: `docs/LOCAL_APP.md` (needs Docker Desktop). Toolchain: Python 3.12, Node 24, pnpm (`docs/BUILD_DELIVERY.md`).
 
