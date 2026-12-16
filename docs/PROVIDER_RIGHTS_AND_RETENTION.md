@@ -8,6 +8,7 @@ not a licence grant or a legal opinion.
 | --- | --- | --- |
 | User-uploaded INR file | Private owned accepted positions and reported prices | Source and observations follow the portfolio/revision ownership and deletion boundary; recorded time does not assert a market quote time. No redistribution entitlement is inferred. |
 | Deterministic local fixture | Explicit opted-in tests, with every value labelled synthetic | Synthetic observations may persist in the isolated test database; acceptance removes its proof databases/processes. No customer portfolio or market-data claim. |
+| Personal local feed (Yahoo Finance via yfinance) | Owner's own machine only: `PERSONAL_LOCAL_FEED_ENABLED` with `APP_ENV=development`, SQLite and `JOB_PROVIDER_MODE=personal`; synthetic tickers unless the owner approves a real portfolio | Daily closes stored in the local dev database as source `personal_feed` (unverified). No customer display, no shared or production database, no redistribution. Yahoo's terms limit this to personal use; it cannot back a launch. |
 | External market vendors | Mocked integration tests only | No customer display, storage, redistribution, retention period or regional processing is approved. No raw provider payload or credential enters normalized storage. |
 
 The [yfinance project](https://github.com/ranaroussi/yfinance) distinguishes its

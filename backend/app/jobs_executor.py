@@ -13,6 +13,11 @@ def execute_stage(stage, holdings, mode="offline", *, failure_stage=None):
         settings.APP_ENV != "test" or os.environ.get("PINSIGHT_SYNTHETIC_ONLY") != "true"
     ):
         raise RuntimeError("Synthetic execution requires opted-in test mode")
+    if mode == "personal":
+        from app.core.provider_policy import external_provider_allowed
+
+        if not external_provider_allowed():
+            raise RuntimeError("Personal mode requires the local personal feed")
     if failure_stage == stage:
         if (
             mode != "synthetic"
@@ -124,7 +129,9 @@ def execute_stage(stage, holdings, mode="offline", *, failure_stage=None):
                     for o in points
                     if o.value is not None and o.as_of.date().isoformat() == day
                 }
-                if len(values) == len(holdings) and all(o.quality == "synthetic" for o in points):
+                if len(values) == len(holdings) and all(
+                    o.quality == ("available" if mode == "personal" else "synthetic") for o in points
+                ):
                     result["history"].append(
                         {
                             "date": day,
@@ -135,8 +142,9 @@ def execute_stage(stage, holdings, mode="offline", *, failure_stage=None):
                         }
                     )
         valued = {"synthetic", "available"}
+        disabled = mode == "offline" or (mode == "personal" and stage == "enrichment")
         if stage != "finalize" and (
-            mode == "offline"
+            disabled
             or len(selected) != len(holdings)
             or any(
                 o["quality"] not in valued
@@ -146,12 +154,12 @@ def execute_stage(stage, holdings, mode="offline", *, failure_stage=None):
         ):
             result.update(
                 state="partial",
-                reason="provider_disabled" if mode == "offline" else "provider_failed",
+                reason="provider_disabled" if disabled else "provider_failed",
             )
         if stage == "history" and not result["history"]:
             result.update(
                 state="partial",
-                reason="provider_disabled" if mode == "offline" else "provider_failed",
+                reason="provider_disabled" if disabled else "provider_failed",
             )
         return result
     finally:

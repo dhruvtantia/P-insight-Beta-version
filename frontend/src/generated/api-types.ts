@@ -3032,7 +3032,7 @@ export interface components {
              * Source
              * @enum {string}
              */
-            source: "uploaded" | "local_fixture" | "offline" | "legacy_unverified";
+            source: "uploaded" | "local_fixture" | "offline" | "legacy_unverified" | "personal_feed";
             /**
              * Quality
              * @enum {string}

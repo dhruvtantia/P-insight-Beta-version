@@ -23,6 +23,9 @@ const { usesPersonalFeed, PERSONAL_FEED_NOTICE } = load('src/lib/personalFeed')
 test('shown when any holding price comes from yfinance', () => {
   assert.equal(usesPersonalFeed([{ price_observation: { source: 'uploaded_csv' } }, { price_observation: { source: 'yfinance' } }]), true)
 })
+test('shown when the price source is the personal feed', () => {
+  assert.equal(usesPersonalFeed([{ price_observation: { source: 'personal_feed' } }]), true)
+})
 test('hidden for uploaded prices, missing observations and empty lists', () => {
   assert.equal(usesPersonalFeed([{ price_observation: { source: 'uploaded_csv' } }, { price_observation: null }, {}]), false)
   assert.equal(usesPersonalFeed([]), false)

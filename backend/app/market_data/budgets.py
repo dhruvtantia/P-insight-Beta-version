@@ -66,9 +66,9 @@ class BoundedAdapter:
                 holding["ticker"],
                 kind,
                 quality="provider_failed",
-                source="local_fixture"
-                if self.adapter.__class__.__name__ == "LocalFixtureAdapter"
-                else "offline",
+                source={"LocalFixtureAdapter": "local_fixture", "PersonalAdapter": "personal_feed"}.get(
+                    self.adapter.__class__.__name__, "offline"
+                ),
                 reason=reason,
             )
             return [result] if method == "history" else result

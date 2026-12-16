@@ -17,7 +17,7 @@ Quality = Literal[
     "uploaded_current_price",
     "unknown",
 ]
-Source = Literal["uploaded", "local_fixture", "offline", "legacy_unverified"]
+Source = Literal["uploaded", "local_fixture", "offline", "legacy_unverified", "personal_feed"]
 UNITS = {
     "instrument": "identity",
     "profile": "classification",
@@ -158,6 +158,12 @@ class Observation(BaseModel):
             self.source != "uploaded" or self.kind != "price" or self.timestamp_kind != "recorded"
         ):
             raise ValueError("Uploaded prices are reported, not live quotes")
+        if self.source == "personal_feed" and has_value and (
+            self.kind not in ("price", "history", "instrument")
+            or self.quality != "available"
+            or (self.kind != "instrument" and self.timestamp_kind != "market")
+        ):
+            raise ValueError("Personal-feed values are unverified market closes only")
         if self.source in ("offline", "legacy_unverified") and has_value:
             raise ValueError("Unverified sources cannot assert financial observations")
         return self

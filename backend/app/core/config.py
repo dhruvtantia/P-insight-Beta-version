@@ -189,7 +189,7 @@ class Settings(BaseSettings):
     PROVIDER_MAX_ATTEMPTS: int = Field(default=2, ge=1, le=3)
     PROVIDER_CONCURRENCY: int = Field(default=1, ge=1, le=4)
     PROVIDER_REQUESTS_PER_SECOND: float = Field(default=100000, gt=0, le=1000000, allow_inf_nan=False)
-    JOB_PROVIDER_MODE: Literal['offline', 'synthetic'] = 'offline'
+    JOB_PROVIDER_MODE: Literal['offline', 'synthetic', 'personal'] = 'offline'
 
     # ─── External API Keys (all optional) ────────────────────────────────────
     ALPHA_VANTAGE_API_KEY:          str = ""
@@ -247,6 +247,8 @@ class Settings(BaseSettings):
             errors.append('External provider integrations are restricted to explicit tests; no customer feed is approved')
         if self.PERSONAL_LOCAL_FEED_ENABLED and (self.APP_ENV != 'development' or not self.is_sqlite()):
             errors.append('Personal local feed is restricted to APP_ENV=development with local SQLite')
+        if self.JOB_PROVIDER_MODE == 'personal' and not self.PERSONAL_LOCAL_FEED_ENABLED:
+            errors.append('Personal job provider mode requires PERSONAL_LOCAL_FEED_ENABLED')
         if self.JOB_HEARTBEAT_SECONDS >= self.JOB_LEASE_SECONDS / 2:
             errors.append('JOB_HEARTBEAT_SECONDS must be less than half the lease duration')
         if self.JOB_MAX_BACKOFF_SECONDS < self.JOB_BACKOFF_SECONDS:

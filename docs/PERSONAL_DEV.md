@@ -31,3 +31,7 @@ labelled "By cost: prices not available yet". A price source is the next plan.
 ## Getting real-looking values without a feed
 
 Include a `Current Price` column in the CSV or XLSX (a broker holdings export has last price). The import then shows market value, P&L and market-weight allocation. Use synthetic numbers in this dev profile; never a real portfolio.
+
+## Personal price adapter (`--prices`)
+
+`scripts/dev_personal.sh start --prices` sets `PERSONAL_LOCAL_FEED_ENABLED`, `JOB_PROVIDER_MODE=personal` and longer provider timeouts. The job worker then fetches last close and one year of daily closes from Yahoo Finance for the tickers in the portfolio (one batched call per stage). Beta, volatility and the NIFTY 50 comparison appear on `/risk`. Tickers leave your machine to Yahoo; use synthetic portfolios unless you have decided otherwise. It is refused outside `APP_ENV=development` with SQLite.

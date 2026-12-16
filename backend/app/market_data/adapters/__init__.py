@@ -175,4 +175,12 @@ def adapter_for(mode, holdings):
         return OfflineAdapter()
     if mode == "synthetic":
         return LocalFixtureAdapter([h["ticker"] for h in holdings])
+    if mode == "personal":
+        from app.core.provider_policy import external_provider_allowed
+
+        if not external_provider_allowed():
+            raise ValueError("Personal feed is not enabled on this machine")
+        from app.market_data.adapters.personal import PersonalAdapter
+
+        return PersonalAdapter([h["ticker"] for h in holdings])
     raise ValueError("No approved customer-facing external provider")

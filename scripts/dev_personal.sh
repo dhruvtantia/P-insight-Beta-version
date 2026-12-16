@@ -18,7 +18,9 @@ backend_env() {
   export SUPABASE_URL=http://identity.invalid PINSIGHT_SYNTHETIC_ONLY=true
   export FRONTEND_URL="http://localhost:$WEB_PORT"
   # Opt-in personal-use price feed (synthetic tickers only): scripts/dev_personal.sh start --prices
-  if [[ "${PRICES:-0}" == 1 ]]; then export PERSONAL_LOCAL_FEED_ENABLED=true; fi
+  if [[ "${PRICES:-0}" == 1 ]]; then
+    export PERSONAL_LOCAL_FEED_ENABLED=true JOB_PROVIDER_MODE=personal PROVIDER_TIMEOUT_SECONDS=25 JOB_STAGE_TIMEOUT_SECONDS=60
+  fi
 }
 
 pid_alive() { [[ -f "$1" ]] && while read -r p; do kill -0 "$p" 2>/dev/null && return 0; done <"$1"; return 1; }

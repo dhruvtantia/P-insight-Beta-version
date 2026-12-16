@@ -53,3 +53,16 @@ No feed needed. The importer trusts a `current_price` column and labels each pri
 | Market, Fundamentals, Changes, Peers, Optimize | Unchanged: need a feed or history. |
 
 Beta and 1-year standard deviation need daily price history. A price column cannot supply them; that still needs the personal adapter or a licensed provider.
+
+## With the personal adapter (`scripts/dev_personal.sh start --prices`, checked 2026-12-15)
+
+Synthetic 10-stock CSV with no price column; prices and one year of daily closes came from Yahoo Finance through the job worker (`JOB_PROVIDER_MODE=personal`).
+
+| Page | Result |
+| --- | --- |
+| `/risk` | Works: beta 0.98, volatility (1-year standard deviation) 15.34%, Sharpe, Sortino, max drawdown -17.7%, Jensen's alpha, tracking error, cumulative chart against NIFTY 50, correlation matrix. |
+| Enrichment job | Prices and History succeed. Enrichment stays "partial, provider disabled": profile, fundamentals and peers are not fetched. |
+| `/fundamentals`, `/peers` | Still empty (adapter does not fetch them). |
+| `/changes`, `/market`, `/optimize` | Not re-checked in this run. |
+
+The numbers use real recent closes with invented quantities, so they describe the synthetic portfolio, not anyone's holdings.

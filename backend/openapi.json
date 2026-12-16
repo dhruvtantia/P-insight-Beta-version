@@ -8754,7 +8754,8 @@
               "uploaded",
               "local_fixture",
               "offline",
-              "legacy_unverified"
+              "legacy_unverified",
+              "personal_feed"
             ],
             "title": "Source"
           },

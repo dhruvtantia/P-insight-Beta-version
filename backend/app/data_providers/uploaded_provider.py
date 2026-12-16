@@ -19,6 +19,19 @@ from app.services.computation_cache import PortfolioComputationScope
 logger = logging.getLogger(__name__)
 
 
+def history_source(rows):
+    """Label for stored history: only real stored feeds count as usable by analytics."""
+    sources = {o.source for o in rows if o.value is not None}
+    if "local_fixture" in sources:
+        return "local_fixture"
+    return "personal_feed" if "personal_feed" in sources else "unavailable"
+
+
+def holding_price_status(quality):
+    """Analytics trust 'live' prices; a stored personal-feed close is that."""
+    return "live" if quality == "available" else quality
+
+
 class UploadedPortfolioProvider(BaseDataProvider):
     """Read DB-stored holdings for a selected or active uploaded portfolio."""
 
@@ -95,7 +108,7 @@ class UploadedPortfolioProvider(BaseDataProvider):
                 notes=getattr(h, "notes", None),
                 data_source=('unavailable' if prices[h.ticker].value is None else
                              'uploaded' if prices[h.ticker].source=='uploaded' else 'synthetic'),
-                price_status=prices[h.ticker].quality,
+                price_status=holding_price_status(prices[h.ticker].quality),
                 price_source=prices[h.ticker].source,
                 price_timestamp=prices[h.ticker].as_of,
                 price_failure_reason=getattr(h, "price_failure_reason", None),
@@ -122,7 +135,7 @@ class UploadedPortfolioProvider(BaseDataProvider):
         rows=self._observations('history',ticker)
         return {'ticker':ticker,'period':period,'interval':interval,
             'data':[{'date':o.as_of.date().isoformat(),'close':o.value} for o in rows if o.value is not None],
-            'source':'local_fixture' if any(o.source=='local_fixture' for o in rows) else 'unavailable',
+            'source':history_source(rows),
             'note':'Stored normalized observations only; synthetic observations are not market data.'}
 
     async def get_fundamentals(self,ticker):

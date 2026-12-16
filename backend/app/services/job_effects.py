@@ -30,23 +30,27 @@ def validate_result(stage, result):
     if len(encoded) > settings.JOB_MAX_RESULT_BYTES:
         raise ValueError('invalid_stage_output')
     source = result.get('source', 'offline')
-    if source not in ('offline', 'synthetic'):
+    if source not in ('offline', 'synthetic', 'personal'):
         raise ValueError('invalid_stage_output')
     if source == 'synthetic' and (settings.JOB_PROVIDER_MODE != 'synthetic'
             or settings.APP_ENV != 'test' or os.environ.get('PINSIGHT_SYNTHETIC_ONLY') != 'true'):
         raise ValueError('invalid_stage_output')
+    if source == 'personal':
+        from app.core.provider_policy import external_provider_allowed
+        if settings.JOB_PROVIDER_MODE != 'personal' or not external_provider_allowed():
+            raise ValueError('invalid_stage_output')
     if source == 'offline' and stage != 'finalize' and result.get('state') != 'partial':
         raise ValueError('invalid_stage_output')
     observations=result.get('observations',[])
     from app.market_data.contracts import Observation
-    if not isinstance(observations,list) or len(observations)>settings.PROVIDER_MAX_INSTRUMENTS*4:
+    if not isinstance(observations,list) or len(observations)>settings.PROVIDER_MAX_INSTRUMENTS*(400 if source=='personal' and stage=='history' else 4):
         raise ValueError('invalid_stage_output')
     allowed_kinds={'enrichment':{'instrument','profile','fundamentals','peers'},'prices':{'price'},'history':{'history'},'finalize':set()}[stage]
     normalized=[Observation.model_validate(o) for o in observations]
     keys=set()
     for item in normalized:
         key=(item.kind,item.ticker,item.metric,item.as_of)
-        if key in keys or item.kind not in allowed_kinds or item.source!=('local_fixture' if source=='synthetic' else 'offline'):
+        if key in keys or item.kind not in allowed_kinds or item.source!={'synthetic':'local_fixture','personal':'personal_feed'}.get(source,'offline'):
             raise ValueError('invalid_stage_output')
         keys.add(key)
     patches, history = result.get('patches', []), result.get('history', [])
@@ -74,7 +78,7 @@ def validate_result(stage, result):
             if field == 'fundamentals_status' and value == 'fetched' and not any(
                     o.kind=='fundamentals' and o.ticker==patch['ticker'] and o.value is not None for o in normalized):
                 raise ValueError('invalid_stage_output')
-            if field == 'current_price' and (source != 'synthetic' or isinstance(value, bool)
+            if field == 'current_price' and (source not in ('synthetic', 'personal') or isinstance(value, bool)
                     or not isinstance(value, (int, float)) or not math.isfinite(value) or not 0 <= value <= 1e9):
                 raise ValueError('invalid_stage_output')
     if history and stage != 'history':
@@ -90,7 +94,7 @@ def validate_result(stage, result):
             value = point[field]
             if isinstance(value, bool) or not isinstance(value, (float, int)) or not math.isfinite(value) or not 0 < value <= 1e25:
                 raise ValueError('invalid_stage_output')
-        if source != 'synthetic':
+        if source not in ('synthetic', 'personal'):
             raise ValueError('invalid_stage_output')
     if stage == 'finalize' and (patches or history):
         raise ValueError('invalid_stage_output')
@@ -128,14 +132,16 @@ def apply_result(db, lease, result, now):
             holding.failure_reason = FailureReason.MARKET_DISABLED.value if result.get('reason') == 'provider_disabled' else None
         elif lease.stage == 'prices':
             holding.current_price = patch['current_price']
-            holding.price_status = holding.price_source = 'synthetic'
+            personal = result.get('source') == 'personal'
+            holding.price_status, holding.price_source = ('live', 'personal_feed') if personal else ('synthetic', 'synthetic')
             observation=next((o for o in observations if o.kind=='price' and o.ticker==holding.ticker),None)
             if observation is None:
                 raise ValueError('invalid_stage_output')
             if observation:
                 if observation.value != patch['current_price']:
                     raise ValueError('invalid_stage_output')
-                holding.price_status=observation.quality
+                if not personal:
+                    holding.price_status=observation.quality
             holding.price_timestamp, holding.price_failure_reason = observation.as_of if observation else now, None
         effects.append((patch['ticker'], patch))
     if lease.stage == 'prices':
