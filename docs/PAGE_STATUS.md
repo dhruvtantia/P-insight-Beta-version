@@ -38,3 +38,18 @@ Legend: **Works** = shows real saved data. **Honest empty** = says clearly what 
 1. Almost everything that looks "broken" is the price-feed block, not lost code. One approved price source brings back Market, Fundamentals, Risk, Changes, Optimize and Peers together.
 2. Three pages can be made useful **without** prices by reusing the cost fallback: Holdings (weights), Allocation, Simulate (weight simulation).
 3. Done: Holdings, Allocation and Simulate use the cost fallback; Advisor no longer shows zero HHI as a result; Optimize no longer blames the backend.
+
+## With a "Current Price" column in the upload (checked 2026-12-15, synthetic 10-stock CSV)
+
+No feed needed. The importer trusts a `current_price` column and labels each price "uploaded current price" with the recorded time.
+
+| Page | Result |
+| --- | --- |
+| `/dashboard` | Market basis: Current Value ₹9,56,850, P&L +10.18%, 100% price coverage, sector and top-holdings by market value, Risk Snapshot (HHI 0.103). No "by cost" note. |
+| `/sectors` | Value and weight by market value. |
+| `/simulate` | Sliders at market weights. Optimizer presets still disabled (need history). |
+| `/advisor` | Risk profile "conservative", HHI 0.103, 6 sectors. |
+| `/risk` | Still empty: beta, volatility, Sharpe and drawdown need price history. "Risk Insights: No portfolio data loaded" is the known legacy-context defect. |
+| Market, Fundamentals, Changes, Peers, Optimize | Unchanged: need a feed or history. |
+
+Beta and 1-year standard deviation need daily price history. A price column cannot supply them; that still needs the personal adapter or a licensed provider.

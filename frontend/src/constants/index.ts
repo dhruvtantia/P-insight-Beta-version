@@ -139,6 +139,24 @@ export const METRIC_TOOLTIPS: Record<string, string> = {
     'Diversification Score (0–100) combines position weight balance (70%) and sector breadth (30%). Higher means your capital is spread more evenly across positions and industries.',
   risk_profile:
     'Risk Profile is a rule-based classification derived from position weights, sector allocation, and HHI — not from historical price data. It updates instantly when holdings change.',
+  strip_nifty50:
+    'Nifty 50 is the NSE index of 50 large Indian companies. It is a common yardstick for how the Indian large-cap market moved.',
+  strip_sensex:
+    'S&P BSE Sensex is the BSE index of 30 large, well-established Indian companies. It is a common yardstick for the Indian market.',
+  strip_banknifty:
+    'Nifty Bank tracks the most liquid Indian bank stocks on the NSE. It shows how the banking sector moved.',
+  strip_gold:
+    'Gold price in Indian rupees, as quoted for a standard unit. It moves with global gold prices and the rupee.',
+  strip_silver:
+    'Silver price in Indian rupees, as quoted for a standard unit. It moves with global silver prices and the rupee.',
+  strip_crude:
+    'Crude oil is the benchmark price per barrel in US dollars. India imports most of its oil, so it matters for the rupee and inflation.',
+  strip_usdinr:
+    'US dollar to Indian rupee exchange rate: how many rupees one US dollar buys.',
+  strip_eurinr:
+    'Euro to Indian rupee exchange rate: how many rupees one euro buys.',
+  strip_day_change:
+    'Day change is the percentage move since the previous close. It describes the past day only.',
   concentration:
     'Concentration risk arises when a large share of the portfolio is held in a few stocks or one sector. High concentration amplifies both potential gains and losses from those positions.',
 
