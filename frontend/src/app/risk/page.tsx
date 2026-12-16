@@ -30,6 +30,7 @@ import { PerformanceChart }           from '@/components/risk/PerformanceChart'
 import { DrawdownChart }              from '@/components/risk/DrawdownChart'
 import { CorrelationMatrix }          from '@/components/risk/CorrelationMatrix'
 import { cn }                         from '@/lib/utils'
+import { buildDashboardView }         from '@/lib/dashboardView'
 import { SegmentedToggle }            from '@/components/ui/SegmentedToggle'
 import type { QuantPeriod }           from '@/hooks/useQuantAnalytics'
 
@@ -150,11 +151,12 @@ function ContributionsTable({
 
 export default function RiskPage() {
   const {
-    riskSnapshot,
+    holdings, sectors, summary,
     loading: portLoading,
     error:   portError,
     refetch: portRefetch,
   } = usePortfolio()
+  const riskSnapshot = buildDashboardView({ holdings, sectors, summary }).riskSnapshot
   const { currentConfig } = useDataMode()
   const {
     data:      quantData,
