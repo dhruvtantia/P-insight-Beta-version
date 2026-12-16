@@ -5,7 +5,7 @@ import { PriceObservation } from '@/components/portfolio/PriceObservation'
 import { formatPositionMoney, formatPositionPercent } from '@/lib/valuation'
 
 import { usePortfolio }         from '@/hooks/usePortfolio'
-import { PageLoader }           from '@/components/common/LoadingSpinner'
+import { HoldingsSkeleton }     from '@/components/ui/PageSkeletons'
 import { TooltipHelp }          from '@/components/common/TooltipHelp'
 import { SECTOR_COLORS, DEFAULT_SECTOR_COLOR } from '@/constants'
 import { cn }                   from '@/lib/utils'
@@ -16,7 +16,7 @@ export default function HoldingsPage() {
   const view = buildDashboardView({ holdings, sectors, summary })
   const costWeights = new Map(view.tableHoldings.map(h => [h.ticker, h.weight]))
 
-  if (loading) return <PageLoader />
+  if (loading) return <HoldingsSkeleton />
   if (error) return <section role="alert" className="space-y-3 text-sm text-red-800"><p>{error}</p><button type="button" onClick={refetch} className="underline">Retry holdings</button></section>
 
   return (

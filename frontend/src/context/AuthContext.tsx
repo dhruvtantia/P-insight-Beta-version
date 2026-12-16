@@ -76,7 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const endSession = useCallback((message: string | null = null) => {
     intent.current++
     sessionBoundary.block()
-    clearPrivateState()
+    clearPrivateState(true, true) // sign-out also forgets per-user confirmation preferences
     markSignedOut(true)
     publish(null)
     setNotice(message)

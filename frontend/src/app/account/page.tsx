@@ -5,6 +5,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAuth } from '@/context/AuthContext'
 import { accountApi, ApiError, type AccountRequest } from '@/services/api'
 import { accountCommand, acknowledgeAccountCommand } from '@/lib/accountCommands'
+import { getSkipConfirm, setSkipConfirm } from '@/lib/confirmPolicy'
+import { HoldToConfirmButton } from '@/components/ui/HoldToConfirmButton'
 
 const button = 'rounded-md bg-indigo-700 px-4 py-2 font-semibold text-white disabled:opacity-60'
 export default function AccountPage() {
@@ -15,6 +17,8 @@ export default function AccountPage() {
   const [busy, setBusy] = useState(false)
   const [confirmed, setConfirmed] = useState(false)
   const [poll, setPoll] = useState(0)
+  const [skipDeleteConfirm, setSkipDeleteConfirm] = useState(false)
+  useEffect(() => { setSkipDeleteConfirm(getSkipConfirm(user?.id)) }, [user?.id])
   const [loaded, setLoaded] = useState(false)
   const active = useRef(true)
   useEffect(() => { active.current = true; return () => { active.current = false } }, [])
@@ -80,7 +84,13 @@ export default function AccountPage() {
     <section className="space-y-3 rounded-lg border border-slate-300 bg-white p-4"><h2 className="text-lg font-semibold">Delete your account data</h2>
       <p className="text-sm">This cannot be undone. A request signs you out; the worker removes your data. A minimal disabled identity and erasure record remain to prevent restoration. Acceptance is not confirmation of completed deletion.</p>
       <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} className="mt-1" />I understand deletion is irreversible.</label>
-      <button type="button" disabled={busy || !enabled || !confirmed} onClick={() => void submit('delete')} className={button}>Request deletion and sign out</button>
+      <HoldToConfirmButton label="Request deletion and sign out" disabled={busy || !enabled || !confirmed} onConfirm={() => void submit('delete')} />
+      <p className="text-xs text-slate-600">Keyboard: hold Space or Enter on the button. Turn on the checkbox first.</p>
+    </section>
+    <section className="space-y-3 rounded-lg border border-slate-300 bg-white p-4"><h2 className="text-lg font-semibold">Confirmations</h2>
+      <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={!skipDeleteConfirm} onChange={event => { setSkipDeleteConfirm(!event.target.checked); setSkipConfirm(user?.id, !event.target.checked) }} className="mt-1" />
+        Ask &quot;Are you sure?&quot; before removing items such as watchlist stocks.</label>
+      <p className="text-xs text-slate-600">Deleting a portfolio or your account data always needs press-and-hold, whatever this is set to. This choice is stored in this browser and cleared when you sign out.</p>
     </section>
     <section className="space-y-3"><h2 className="text-lg font-semibold">Requests</h2>
       <button type="button" disabled={busy} onClick={() => setPoll(value => value + 1)} className="font-semibold text-indigo-700 underline">Check request status</button>

@@ -98,7 +98,6 @@ export function WatchlistTable({
   const router = useRouter()
   const [sortKey, setSortKey]         = useState<SortKey>('added_at')
   const [sortAsc, setSortAsc]         = useState(false)
-  const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
 
   function handleSort(key: SortKey) {
     if (sortKey === key) {
@@ -141,13 +140,7 @@ export function WatchlistTable({
 
   function handleDeleteClick(e: React.MouseEvent, ticker: string) {
     e.stopPropagation()   // prevent row-selection click
-    if (confirmDelete === ticker) {
-      onRemove(ticker)
-      setConfirmDelete(null)
-    } else {
-      setConfirmDelete(ticker)
-      setTimeout(() => setConfirmDelete((prev) => prev === ticker ? null : prev), 3000)
-    }
+    onRemove(ticker)   // the page asks "Are you sure?" before deleting
   }
 
   function handleSimulateClick(e: React.MouseEvent, ticker: string) {
@@ -205,7 +198,6 @@ export function WatchlistTable({
             {sorted.map((item, idx) => {
               const sectorColor = SECTOR_COLORS[item.sector ?? ''] ?? DEFAULT_SECTOR_COLOR
               const isRemoving  = removing === item.ticker
-              const isConfirm   = confirmDelete === item.ticker
               const isSelected  = selectedTicker === item.ticker
 
               return (
@@ -349,18 +341,11 @@ export function WatchlistTable({
                     <button
                       onClick={(e) => handleDeleteClick(e, item.ticker)}
                       disabled={isRemoving}
-                      title={isConfirm ? 'Click again to confirm delete' : 'Remove from watchlist'}
-                      className={cn(
-                        'rounded-md px-2 py-1 text-[11px] font-medium transition-all',
-                        isConfirm
-                          ? 'bg-red-100 text-red-700 border border-red-200 hover:bg-red-200'
-                          : 'text-slate-400 hover:text-red-500 hover:bg-red-50',
-                      )}
+                      title="Remove from watchlist"
+                      aria-label={`Remove ${item.ticker} from watchlist`}
+                      className="rounded-md px-2 py-1 text-[11px] font-medium text-slate-400 transition-all hover:bg-red-50 hover:text-red-500"
                     >
-                      {isConfirm
-                        ? <span className="whitespace-nowrap">Confirm?</span>
-                        : <Trash2 className="h-4 w-4" />
-                      }
+                      <Trash2 className="h-4 w-4" />
                     </button>
                   </td>
                 </tr>

@@ -3,13 +3,16 @@ import { useFilterStore } from '@/store/filterStore'
 import { useSimulationStore } from '@/store/simulationStore'
 import { useDataModeStore } from '@/store/dataModeStore'
 import { resetFeatureCache } from '@/hooks/useFeatureRegistry'
+import { clearConfirmPrefs } from '@/lib/confirmPolicy'
 
-export function clearPrivateState(clearProgress = true) {
+/** `clearPreferences` is true only for a real sign-out: a page reload also restores the session through here. */
+export function clearPrivateState(clearProgress = true, clearPreferences = false) {
   resetFeatureCache()
   usePortfolioStore.setState({ portfolios: [], activePortfolioId: null, loaded: false })
   useFilterStore.getState().clearFilters()
   useSimulationStore.getState().clearSimulation()
   useDataModeStore.setState({ mode: 'uploaded' })
+  if (clearPreferences) clearConfirmPrefs()
   if (!clearProgress || typeof window === 'undefined') return
   try {
     for (const key of Object.keys(sessionStorage)) {

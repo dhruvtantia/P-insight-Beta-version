@@ -1,5 +1,6 @@
 'use client'
 
+import { SessionSkeleton } from '@/components/ui/PageSkeletons'
 import { useState, useEffect, useCallback, useRef, type CSSProperties, type ReactNode } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { Sidebar } from './Sidebar'
@@ -26,7 +27,7 @@ function SessionGate({ children }: { children: ReactNode }) {
   const publicPage = isPublicPath(pathname)
   useEffect(() => { if (!publicPage && !loading && !user) router.replace('/login') }, [publicPage, loading, user, router])
   if (publicPage) return <>{children}</>
-  if (loading || !user) return <main className="p-6"><p role="status">Checking your session…</p></main>
+  if (loading || !user) return <SessionSkeleton />
   if (pathname === '/account') return <main key={user.id} className="min-h-screen bg-slate-50 px-4 py-8">{children}</main>
   return <CoreFeatureGate key={user.id}>
     <PortfoliosProvider><PortfolioProvider><AuthenticatedCore>{children}</AuthenticatedCore></PortfolioProvider></PortfoliosProvider>

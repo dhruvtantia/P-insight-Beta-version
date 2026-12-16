@@ -1,5 +1,6 @@
 'use client'
 
+import { SkeletonCard } from '@/components/ui/Skeleton'
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
@@ -24,7 +25,7 @@ interface UploadWizardProps {
 }
 
 export function UploadWizard(props: UploadWizardProps) {
-  return <Suspense fallback={<p role="status">Loading import progress…</p>}><WizardBody {...props} /></Suspense>
+  return <Suspense fallback={<div role="status" aria-busy="true"><span className="sr-only">Loading import progress…</span><SkeletonCard lines={4} /></div>}><WizardBody {...props} /></Suspense>
 }
 
 function WizardBody({ refreshPortfolio, onSaved, onCancel }: UploadWizardProps) {

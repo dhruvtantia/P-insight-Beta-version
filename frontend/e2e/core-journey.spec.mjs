@@ -34,7 +34,7 @@ async function signIn(page, account = 1) {
 }
 async function logout(page) {
   await page.getByRole('button', { name: 'Open account menu' }).click();
-  await page.getByRole('button', { name: 'Log out', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Log out', exact: true }).click();
   await expect(page).toHaveURL(/\/login$/);
 }
 async function clean(page) {
@@ -57,6 +57,11 @@ async function reviewFile(page, content = csv, name = 'synthetic.csv', recoverin
   await page.getByRole('button', { name: 'Preview data', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Review data', exact: true })).toBeVisible();
 }
+async function selectPortfolio(page, id) {
+  await page.locator('button[aria-label^="Active portfolio"]').click();
+  await page.locator('[role="menuitemradio"][data-portfolio-id="' + id + '"]').click();
+}
+
 async function importFile(page, content = csv, name = 'synthetic.csv') {
   await page.goto('/upload?new=1');
   await reviewFile(page, content, name);
@@ -130,7 +135,7 @@ test('CSV/XLSX journey persists queued work, switches, refreshes and logs out', 
   await waitTerminal(page, second.jobId);
   await page.getByRole('button', { name: 'View holdings', exact: true }).click();
   await expect(page.getByRole('cell', { name: 'W8ALPHA', exact: true })).toHaveCount(0);
-  await page.getByLabel('Active portfolio', { exact: true }).selectOption(String(first.portfolioId));
+  await selectPortfolio(page, String(first.portfolioId));
   await expect(page.getByRole('cell', { name: 'W8ALPHA', exact: true })).toBeVisible();
   await page.goto('/portfolios');
   const card = page.getByRole('article', { name: 'CSV portfolio', exact: true });
@@ -170,7 +175,7 @@ test('lost acceptance reply reloads and recovers the same durable command', asyn
   await reviewFile(page);
   await page.getByRole('button', { name: 'Import 2 holdings', exact: true }).click();
   await expect(page.getByText('The import result could not be confirmed', { exact: true })).toBeVisible();
-  await expect(page.getByLabel('Active portfolio', { exact: true })).toHaveValue(String(accepted.portfolio_id));
+  await expect(page.locator('button[aria-label^=\"Active portfolio\"]')).toHaveAttribute('data-portfolio-id', String(accepted.portfolio_id));
   await page.goto(earlierProgress);
   await expect(page.getByRole('heading', { name: 'Import saved', exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'Recover that import', exact: true }).click();
@@ -362,9 +367,9 @@ test('late prior-selection replies cannot replace a newer choice and CRUD reconc
     holding = true; const response = await route.fetch(); await held;
     await route.fulfill({ response }).catch(() => {});
   });
-  await page.getByLabel('Active portfolio', { exact: true }).selectOption(String(first.portfolioId));
+  await selectPortfolio(page, String(first.portfolioId));
   await expect.poll(() => holding).toBe(true);
-  await page.getByLabel('Active portfolio', { exact: true }).selectOption(String(second.portfolioId));
+  await selectPortfolio(page, String(second.portfolioId));
   await expect(page.getByText('W8BETA', { exact: true }).first()).toBeVisible();
   release(); await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   await expect(page.getByText('W8ALPHA', { exact: true })).toHaveCount(0);
@@ -377,11 +382,12 @@ test('late prior-selection replies cannot replace a newer choice and CRUD reconc
   await expect(card.getByText('Active portfolio', { exact: true })).toBeVisible();
   await card.getByRole('button', { name: 'Delete', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Delete portfolio?', exact: true });
-  await dialog.getByRole('button', { name: 'Delete portfolio', exact: true }).click();
+  await dialog.getByLabel(/Type .* to confirm instead/).fill(await card.getByRole('heading', { level: 2 }).innerText());
+  await dialog.getByRole('button', { name: 'Delete portfolio (typed)', exact: true }).click();
   await expect(dialog).not.toBeVisible();
   await expect(card).toHaveCount(0);
   const h = await headers(page);
   const listing = await (await page.request.get(api + '/api/v1/portfolios/', { headers: h })).json();
   expect(listing.portfolios.filter(item => item.is_active).length).toBe(1);
-  await expect(page.getByLabel('Active portfolio', { exact: true })).toHaveValue(String(listing.active_id));
+  await expect(page.locator('button[aria-label^=\"Active portfolio\"]')).toHaveAttribute('data-portfolio-id', String(listing.active_id));
 });

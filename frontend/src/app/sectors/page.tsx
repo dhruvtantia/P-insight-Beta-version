@@ -2,7 +2,7 @@
 
 import { useFilterStore } from '@/store/filterStore'
 import { usePortfolio }            from '@/hooks/usePortfolio'
-import { PageLoader }              from '@/components/common/LoadingSpinner'
+import { AllocationSkeleton }      from '@/components/ui/PageSkeletons'
 import { TooltipHelp }             from '@/components/common/TooltipHelp'
 import { SectorAllocationChart }   from '@/components/charts/SectorAllocationChart'
 import { SECTOR_COLORS, DEFAULT_SECTOR_COLOR } from '@/constants'
@@ -17,7 +17,7 @@ export default function SectorsPage() {
   const byCost = view.basis === 'cost'
   const { selectedSector, toggleSector, clearFilters } = useFilterStore()
 
-  if (loading) return <PageLoader />
+  if (loading) return <AllocationSkeleton />
   if (error) return <section role="alert" className="space-y-3 text-sm text-red-800"><p>{error}</p><button type="button" onClick={refetch} className="underline">Retry allocation</button></section>
 
   function handleSectorClick(sector: string) {

@@ -68,7 +68,8 @@ test('account lifecycle survives uncertain export receipt, feature outage and er
     await page.goto('/account');await expect(page.getByRole('button',{name:'Request deletion and sign out'})).toBeDisabled();
     await stop(runner);runner=null;
     await page.getByLabel('I understand deletion is irreversible.').check();
-    await page.getByRole('button',{name:'Request deletion and sign out'}).click();
+    const hold=page.getByRole('button',{name:'Request deletion and sign out'});await hold.focus();
+    await page.keyboard.down('Space');await page.waitForTimeout(1800);await page.keyboard.up('Space'); // press-and-hold confirm
     await expect(page).toHaveURL(/login/);
     // Processor alone completes erasure. A fresh local token verifies the disabled
     // account once processing finishes; old token is separately revoked by logout.

@@ -21,6 +21,7 @@ import { OptimizationCards }             from '@/components/optimization/Optimiz
 import { AllocationTable }               from '@/components/optimization/AllocationTable'
 import { RebalanceTable }                from '@/components/optimization/RebalanceTable'
 import { cn }                            from '@/lib/utils'
+import { SegmentedToggle }               from '@/components/ui/SegmentedToggle'
 import type { OptPeriod, ErMethod, CovMethod } from '@/hooks/useOptimization'
 
 // ─── Selectors ────────────────────────────────────────────────────────────────
@@ -33,25 +34,7 @@ function PeriodSelector({
     { value: '6mo', label: '6M' },
     { value: '1y',  label: '1Y' },
   ]
-  return (
-    <div className="flex items-center rounded-lg border border-slate-200 bg-white overflow-hidden">
-      {options.map((o) => (
-        <button
-          key={o.value}
-          onClick={() => onChange(o.value)}
-          disabled={disabled}
-          className={cn(
-            'px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-40',
-            value === o.value
-              ? 'bg-indigo-600 text-white'
-              : 'text-slate-600 hover:bg-slate-50'
-          )}
-        >
-          {o.label}
-        </button>
-      ))}
-    </div>
-  )
+  return <SegmentedToggle label="Return period" value={value} onChange={onChange} options={options} disabled={disabled} />
 }
 
 function MethodSelect<T extends string>({
