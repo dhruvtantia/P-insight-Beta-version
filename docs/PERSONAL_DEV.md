@@ -27,3 +27,7 @@ scripts/dev_personal.sh stop
 Live prices stay unavailable: external market-data feeds are blocked outside test mode
 (`backend/app/core/provider_policy.py`). The dashboard therefore shows allocation by cost,
 labelled "By cost: prices not available yet". A price source is the next plan.
+
+## Getting real-looking values without a feed
+
+Include a `Current Price` column in the CSV or XLSX (a broker holdings export has last price). The import then shows market value, P&L and market-weight allocation. Use synthetic numbers in this dev profile; never a real portfolio.
