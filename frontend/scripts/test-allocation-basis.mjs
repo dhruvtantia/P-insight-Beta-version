@@ -101,3 +101,27 @@ test('view for zero holdings has no snapshot', () => {
   assert.deepEqual(view.holdings, [])
   assert.deepEqual(view.sectors, [])
 })
+
+test('cost view keeps every holding in the table, including ones without a usable cost', () => {
+  const noCost = { ...h('USDSTOCK', 5), cost_basis: null }
+  const view = buildDashboardView({
+    holdings: [h('TCS', 200), noCost], sectors: [], summary: { allocation_available: false },
+  })
+  assert.deepEqual(view.tableHoldings.map(r => r.ticker).sort(), ['TCS', 'USDSTOCK'])
+  assert.equal(view.tableHoldings.find(r => r.ticker === 'TCS').weight, 100)
+  assert.equal(view.tableHoldings.find(r => r.ticker === 'USDSTOCK').weight ?? null, null)
+})
+
+test('blank sectors are labelled Unclassified in the table so the sector filter matches the chart', () => {
+  const view = buildDashboardView({
+    holdings: [h('TCS', 200), h('XYZ', 200, ' ')], sectors: [], summary: { allocation_available: false },
+  })
+  assert.ok(view.sectors.some(s => s.sector === 'Unclassified'))
+  assert.equal(view.tableHoldings.find(r => r.ticker === 'XYZ').sector, 'Unclassified')
+})
+
+test('market view passes the table holdings through unchanged', () => {
+  const holdings = [h('TCS', 200)]
+  const view = buildDashboardView({ holdings, sectors: [], summary: { allocation_available: true } })
+  assert.equal(view.tableHoldings, holdings)
+})

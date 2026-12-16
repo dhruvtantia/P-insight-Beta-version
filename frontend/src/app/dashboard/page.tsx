@@ -42,7 +42,7 @@ export default function DashboardPage() {
         <TopHoldingsChart holdings={view.holdings} loading={loading} limit={8} valueLabel={view.basis === 'cost' ? 'by cost' : undefined} />
       </section>
       <section aria-label="Concentration and diversification"><RiskSnapshotCard snapshot={view.riskSnapshot} loading={loading} compact /></section>
-      <HoldingsTable holdings={view.holdings} loading={loading} limit={5} showViewAll sectorFilter={selectedSector} onClearSectorFilter={clearFilters} />
+      <HoldingsTable holdings={view.tableHoldings} loading={loading} limit={5} showViewAll sectorFilter={selectedSector} onClearSectorFilter={clearFilters} />
     </>}
   </div>
 }
