@@ -1,5 +1,6 @@
 'use client'
 
+import { usesPersonalFeed, PERSONAL_FEED_NOTICE } from '@/lib/personalFeed'
 import Link from 'next/link'
 import { usePortfolio } from '@/hooks/usePortfolio'
 import { useFilterStore } from '@/store/filterStore'
@@ -36,6 +37,7 @@ export default function DashboardPage() {
     </section>}
     {(!error || stale) && (loading || holdings.length > 0) && <>
       <section aria-label="Portfolio summary"><PortfolioSummaryCards summary={summary} loading={loading} /></section>
+      {usesPersonalFeed(holdings) && <p role="note" className="rounded-lg bg-sky-50 px-4 py-2 text-sm text-sky-900">{PERSONAL_FEED_NOTICE}</p>}
       {view.note && <p role="note" className="rounded-lg bg-amber-50 px-4 py-2 text-sm text-amber-900">{view.note}</p>}
       <section aria-label="Allocation overview" className="grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-2">
         <SectorAllocationChart sectors={view.sectors} loading={loading} selectedSector={selectedSector} onSectorClick={toggleSector} />

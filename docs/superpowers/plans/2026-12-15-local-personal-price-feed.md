@@ -41,3 +41,10 @@ Both the guard and the validator are tested for every refused combination.
 
 - yfinance is unofficial and breaks without notice; Yahoo's terms restrict it to personal use. Fine here, not for launch.
 - With a real portfolio, tickers (not quantities) leave your machine to Yahoo. Today's plan uses synthetic tickers only.
+
+## Ledger (execution, 2026-12-15)
+
+- Task 1 done: guard and validator, 10 tests RED then GREEN (`backend/tests/test_provider_policy_personal.py`).
+- Task 2 done: `scripts/dev_personal.sh start --prices`.
+- Task 3 done: `PERSONAL_FEED_NOTICE` banner on Dashboard and Holdings (3 frontend tests RED then GREEN). Market has no holdings list, so no banner yet.
+- Task 4 **blocked: plan defect.** The plan said uploads already call the yfinance fetch. That is only the legacy path (`upload_v2_service`). The current import runs through the durable job worker, which uses a closed adapter set (`app/market_data/adapters`, mode `offline` or `synthetic`) and validates results in `job_effects.validate_result`. With the flag on, a real upload still gives "offline" and "Price missing" (checked in the browser, 10 holdings). Prices need a new adapter mode, which touches the Observation `Source` type, job validation, the read model, budgets and the generated API types.

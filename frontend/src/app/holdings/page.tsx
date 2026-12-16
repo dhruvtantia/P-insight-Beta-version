@@ -1,5 +1,6 @@
 'use client'
 
+import { usesPersonalFeed, PERSONAL_FEED_NOTICE } from '@/lib/personalFeed'
 import { PriceObservation } from '@/components/portfolio/PriceObservation'
 import { formatPositionMoney, formatPositionPercent } from '@/lib/valuation'
 
@@ -22,6 +23,7 @@ export default function HoldingsPage() {
     <div className="min-w-0 space-y-6">
       <header><h1 className="text-xl font-bold text-slate-900">Holdings</h1><p className="mt-1 text-sm text-slate-600">{meta?.portfolio_name} · Revision {meta?.revision_id ?? "—"}</p></header>
       {summary?.valuation_complete === false && <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Partial price coverage: {summary.priced_holdings ?? 0} of {summary.num_holdings} holdings have usable prices. Available value covers only that subset; whole-portfolio P&amp;L is unavailable.</p>}
+      {usesPersonalFeed(holdings) && <p role="note" className="rounded-lg bg-sky-50 px-4 py-2 text-sm text-sky-900">{PERSONAL_FEED_NOTICE}</p>}
       {view.note && <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{view.note}. Weights below are shares of cost, not market value.</p>}
       {holdings.length === 0 && <p className="text-sm text-slate-600">No saved holdings. Upload a portfolio to begin.</p>}
       {/* Summary strip */}

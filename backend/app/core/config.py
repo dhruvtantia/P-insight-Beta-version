@@ -128,6 +128,8 @@ class Settings(BaseSettings):
 
     # ─── Feature Flags ───────────────────────────────────────────────────────
     EXTERNAL_PROVIDER_INTEGRATION_ENABLED: bool = False
+    # Owner's own machine only: lets the existing yfinance price fetch run. Never a customer feed.
+    PERSONAL_LOCAL_FEED_ENABLED: bool = False
     LIVE_API_ENABLED:          bool = True
     BROKER_SYNC_ENABLED:       bool = False
     AI_CHAT_ENABLED:           bool = False
@@ -243,6 +245,8 @@ class Settings(BaseSettings):
         errors = []
         if self.EXTERNAL_PROVIDER_INTEGRATION_ENABLED and self.APP_ENV != 'test':
             errors.append('External provider integrations are restricted to explicit tests; no customer feed is approved')
+        if self.PERSONAL_LOCAL_FEED_ENABLED and (self.APP_ENV != 'development' or not self.is_sqlite()):
+            errors.append('Personal local feed is restricted to APP_ENV=development with local SQLite')
         if self.JOB_HEARTBEAT_SECONDS >= self.JOB_LEASE_SECONDS / 2:
             errors.append('JOB_HEARTBEAT_SECONDS must be less than half the lease duration')
         if self.JOB_MAX_BACKOFF_SECONDS < self.JOB_BACKOFF_SECONDS:

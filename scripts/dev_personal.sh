@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Personal dev profile: API (8000) + durable worker + frontend (3000), synthetic identities only.
-# Usage: scripts/dev_personal.sh start | stop | status
+# Usage: scripts/dev_personal.sh start [--prices] | stop | status
+#   --prices turns on the personal-use Yahoo Finance feed (this machine, synthetic tickers only).
 # Logs and PIDs live in .local-runtime/dev-personal/ (git-ignored). Never put a real portfolio here.
 set -euo pipefail
 
@@ -16,6 +17,8 @@ backend_env() {
   export AUTH_ENABLED=true LOCAL_IDENTITY_ENABLED=true
   export SUPABASE_URL=http://identity.invalid PINSIGHT_SYNTHETIC_ONLY=true
   export FRONTEND_URL="http://localhost:$WEB_PORT"
+  # Opt-in personal-use price feed (synthetic tickers only): scripts/dev_personal.sh start --prices
+  if [[ "${PRICES:-0}" == 1 ]]; then export PERSONAL_LOCAL_FEED_ENABLED=true; fi
 }
 
 pid_alive() { [[ -f "$1" ]] && while read -r p; do kill -0 "$p" 2>/dev/null && return 0; done <"$1"; return 1; }
@@ -75,9 +78,10 @@ cmd_status() {
   done
 }
 
+PRICES=0; [[ "${2:-}" == "--prices" ]] && PRICES=1
 case "${1:-}" in
   start) cmd_start ;;
   stop) cmd_stop ;;
   status) cmd_status ;;
-  *) echo "usage: $0 start|stop|status" >&2; exit 2 ;;
+  *) echo "usage: $0 start [--prices] | stop | status" >&2; exit 2 ;;
 esac
