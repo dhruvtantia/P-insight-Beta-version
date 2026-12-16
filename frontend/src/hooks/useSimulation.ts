@@ -34,6 +34,7 @@
 
 import { useMemo, useCallback, useEffect } from 'react'
 import { usePortfolio }         from '@/hooks/usePortfolio'
+import { allocationBasis, costWeightedHoldings } from '@/lib/costAllocation'
 import { useFundamentals }      from '@/hooks/useFundamentals'
 import { useWatchlist }         from '@/hooks/useWatchlist'
 import { usePortfolioStore }    from '@/store/portfolioStore'
@@ -139,7 +140,12 @@ export interface UseSimulationResult {
 
 export function useSimulation(): UseSimulationResult {
   // ── Data sources ────────────────────────────────────────────────────────────
-  const { holdings: baseHoldings, loading, error, stale, meta } = usePortfolio()
+  const { holdings: rawHoldings, summary, loading, error, stale, meta } = usePortfolio()
+  // With no prices, simulate from cost weights (flagged via market_value_uses_fallback).
+  const baseHoldings = useMemo(
+    () => (allocationBasis(summary) === 'cost' ? costWeightedHoldings(rawHoldings) : rawHoldings),
+    [rawHoldings, summary],
+  )
   const { ratios }               = useFundamentals(baseHoldings)
   const { items: watchlistItems } = useWatchlist()
 

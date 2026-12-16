@@ -170,8 +170,7 @@ export default function OptimizePage() {
           <p className="text-sm font-semibold text-red-700">Optimization failed</p>
           <p className="text-xs text-red-600 mt-1">{error}</p>
           <p className="text-xs text-red-500 mt-2">
-            Make sure the backend is running:{' '}
-            <code className="bg-red-100 px-1 rounded">poetry run uvicorn main:app --reload --port 8000</code>
+            The optimizer needs price history for every holding. If prices are not available in this build, it cannot run. See the Risk page for the same dependency.
           </p>
         </div>
       )}

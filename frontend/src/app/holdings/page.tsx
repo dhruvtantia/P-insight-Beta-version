@@ -8,9 +8,12 @@ import { PageLoader }           from '@/components/common/LoadingSpinner'
 import { TooltipHelp }          from '@/components/common/TooltipHelp'
 import { SECTOR_COLORS, DEFAULT_SECTOR_COLOR } from '@/constants'
 import { cn }                   from '@/lib/utils'
+import { buildDashboardView }   from '@/lib/dashboardView'
 
 export default function HoldingsPage() {
-  const { holdings, summary, meta, loading, error, refetch } = usePortfolio()
+  const { holdings, sectors, summary, meta, loading, error, refetch } = usePortfolio()
+  const view = buildDashboardView({ holdings, sectors, summary })
+  const costWeights = new Map(view.tableHoldings.map(h => [h.ticker, h.weight]))
 
   if (loading) return <PageLoader />
   if (error) return <section role="alert" className="space-y-3 text-sm text-red-800"><p>{error}</p><button type="button" onClick={refetch} className="underline">Retry holdings</button></section>
@@ -19,6 +22,7 @@ export default function HoldingsPage() {
     <div className="min-w-0 space-y-6">
       <header><h1 className="text-xl font-bold text-slate-900">Holdings</h1><p className="mt-1 text-sm text-slate-600">{meta?.portfolio_name} · Revision {meta?.revision_id ?? "—"}</p></header>
       {summary?.valuation_complete === false && <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Partial price coverage: {summary.priced_holdings ?? 0} of {summary.num_holdings} holdings have usable prices. Available value covers only that subset; whole-portfolio P&amp;L is unavailable.</p>}
+      {view.note && <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{view.note}. Weights below are shares of cost, not market value.</p>}
       {holdings.length === 0 && <p className="text-sm text-slate-600">No saved holdings. Upload a portfolio to begin.</p>}
       {/* Summary strip */}
       {summary && (
@@ -60,7 +64,7 @@ export default function HoldingsPage() {
                   { label: 'Market Value' },
                   { label: 'P&L' },
                   { label: 'P&L %' },
-                  { label: 'Weight %', tooltip: 'The percentage of total portfolio value this holding represents.' },
+                  { label: view.basis === 'cost' ? 'Weight % (by cost)' : 'Weight %', tooltip: view.basis === 'cost' ? 'Share of total cost basis. Market prices are not available yet, so this is not a market weight.' : 'The percentage of total portfolio value this holding represents.' },
                 ].map(({ label, tooltip }) => (
                   <th key={label} className="px-4 py-3 text-left text-xs font-semibold text-slate-500 whitespace-nowrap">
                     <span className="flex items-center gap-1">
@@ -99,7 +103,7 @@ export default function HoldingsPage() {
                     {h.pnl_pct != null ? formatPositionPercent(h.pnl_pct_exact, h.pnl_pct) : '—'}
                   </td>
                   <td className="px-4 py-3 text-xs text-slate-500 text-right">
-                    {h.weight != null ? `${h.weight.toFixed(4)}%` : '—'}
+                    {(() => { const w = view.basis === 'cost' ? costWeights.get(h.ticker) : h.weight; return w != null ? `${w.toFixed(4)}%` : '—' })()}
                   </td>
                 </tr>
               ))}

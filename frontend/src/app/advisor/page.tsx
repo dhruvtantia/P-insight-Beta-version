@@ -125,7 +125,10 @@ function ContextPanel({
   snapshotCount: number
   dataMode:      string
 }) {
-  const { holdings, sectors, weightedMetrics, riskSnapshot } = engineInput
+  const { holdings, sectors, weightedMetrics, riskSnapshot: rawRiskSnapshot } = engineInput
+  // Without market weights HHI is 0 and the profile reads "aggressive": show nothing instead.
+  const hasWeights = holdings.some(h => (h.weight ?? 0) > 0)
+  const riskSnapshot = hasWeights ? rawRiskSnapshot : null
 
   if (loading) {
     return (
@@ -171,7 +174,7 @@ function ContextPanel({
         icon={Activity}
         label="Risk Profile"
         value={riskSnapshot?.risk_profile.replace(/_/g, ' ') ?? '—'}
-        sub={riskSnapshot ? `HHI: ${riskSnapshot.hhi.toFixed(3)}` : undefined}
+        sub={riskSnapshot ? `HHI: ${riskSnapshot.hhi.toFixed(3)}` : (hasWeights ? undefined : 'Needs market prices')}
       />
       {weightedMetrics?.wtd_pe !== null && (
         <ContextStat

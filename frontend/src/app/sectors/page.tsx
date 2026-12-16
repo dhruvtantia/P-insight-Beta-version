@@ -8,9 +8,13 @@ import { SectorAllocationChart }   from '@/components/charts/SectorAllocationCha
 import { SECTOR_COLORS, DEFAULT_SECTOR_COLOR } from '@/constants'
 import { formatPositionMoney } from '@/lib/valuation'
 import { cn }                      from '@/lib/utils'
+import { buildDashboardView }      from '@/lib/dashboardView'
 
 export default function SectorsPage() {
-  const { sectors, summary, loading, error, refetch } = usePortfolio()
+  const { holdings, sectors: marketSectors, summary, loading, error, refetch } = usePortfolio()
+  const view = buildDashboardView({ holdings, sectors: marketSectors, summary })
+  const sectors = view.sectors
+  const byCost = view.basis === 'cost'
   const { selectedSector, toggleSector, clearFilters } = useFilterStore()
 
   if (loading) return <PageLoader />
@@ -25,11 +29,12 @@ export default function SectorsPage() {
       <div>
         <h1 className="text-xl font-bold text-slate-900">Sector Allocation</h1>
         <p className="text-sm text-slate-500 mt-1">
-          Shares of available priced value, grouped by sector. Holdings without usable prices are excluded.
+          {byCost ? 'Shares of cost basis, grouped by sector. Prices are not available yet.' : 'Shares of available priced value, grouped by sector. Holdings without usable prices are excluded.'}
         </p>
       </div>
 
-      {summary?.allocation_available === false && <p role="status" className="text-sm text-amber-900">Allocation is unavailable until usable non-zero prices are present.</p>}
+      {view.note && <p role="status" className="text-sm text-amber-900">{view.note}. Shares below are of cost basis.</p>}
+      {byCost && !view.note && <p role="status" className="text-sm text-amber-900">Allocation is unavailable: no prices and no usable cost basis.</p>}
       {/* Donut chart */}
       <SectorAllocationChart
         sectors={sectors}
@@ -53,10 +58,10 @@ export default function SectorsPage() {
           )}
         </div>
         <div role="region" aria-label="Scrollable allocation" tabIndex={0} className="overflow-x-auto">
-          <table aria-label="Allocation of available priced value" className="w-full text-sm">
+          <table aria-label={byCost ? 'Allocation of cost basis' : 'Allocation of available priced value'} className="w-full text-sm">
             <thead>
               <tr className="bg-slate-50 border-b border-slate-100">
-                {['Sector', 'Holdings', 'Value (₹)', 'Weight %', 'Bar'].map((h) => (
+                {['Sector', 'Holdings', byCost ? 'Cost (₹)' : 'Value (₹)', byCost ? 'Weight % (by cost)' : 'Weight %', 'Bar'].map((h) => (
                   <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-slate-500">{h}</th>
                 ))}
               </tr>

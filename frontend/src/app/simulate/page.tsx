@@ -75,7 +75,7 @@ function OptimizerPresetCard({
       <div className="p-4 space-y-2">
         {error && (
           <p className="text-[11px] text-red-500 pb-1">
-            Optimizer unavailable — start backend to enable presets.
+            Optimizer presets are unavailable: they need price history, which is not available yet.
           </p>
         )}
 
