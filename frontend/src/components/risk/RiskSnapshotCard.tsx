@@ -250,7 +250,7 @@ export function RiskSnapshotCard({
                 ? 'Good spread across positions and sectors'
                 : snapshot.diversification_score >= 40
                 ? 'Moderate — some concentration exists'
-                : 'Low — consider spreading across more positions or sectors'}
+                : 'Low — weight is concentrated in few positions or sectors'}
             </p>
           </div>
         </div>
@@ -266,7 +266,7 @@ export function RiskSnapshotCard({
               snapshot.max_holding_weight >= 35
                 ? 'This is high — a large loss in this stock will significantly affect the portfolio.'
                 : snapshot.max_holding_weight >= 20
-                ? 'Above 20% is worth monitoring — consider whether the conviction justifies the size.'
+                ? 'Above 20%: this one stock has a large influence on results.'
                 : 'Within a healthy range. No single stock dominates.'
             }
           />
@@ -280,7 +280,7 @@ export function RiskSnapshotCard({
               snapshot.top3_weight >= 60
                 ? 'Three positions hold the majority — portfolio outcome is heavily tied to these.'
                 : snapshot.top3_weight >= 45
-                ? 'Moderate top-3 concentration. Monitor these positions closely.'
+                ? 'Moderate top-3 concentration.'
                 : 'Well distributed. No small group of stocks dominates.'
             }
           />

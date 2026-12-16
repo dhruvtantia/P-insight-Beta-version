@@ -68,7 +68,7 @@ function deriveInsights(snapshot: RiskSnapshot): DerivedInsight[] {
       type: 'flag',
       severity: 'warning',
       title: 'Elevated single-stock exposure',
-      message: `${topTicker} holds ${max_holding_weight.toFixed(1)}% of the portfolio. Positions above 30% are worth monitoring — consider whether the conviction justifies this size.`,
+      message: `${topTicker} holds ${max_holding_weight.toFixed(1)}% of the portfolio. Positions above 30% make the portfolio more sensitive to this one stock.`,
     })
   }
 
@@ -84,7 +84,7 @@ function deriveInsights(snapshot: RiskSnapshot): DerivedInsight[] {
       type: 'flag',
       severity: 'warning',
       title: 'Elevated sector exposure',
-      message: `${max_sector_name} makes up ${max_sector_weight.toFixed(1)}% of the portfolio. Sector headwinds can affect multiple holdings simultaneously — consider spreading across additional sectors.`,
+      message: `${max_sector_name} makes up ${max_sector_weight.toFixed(1)}% of the portfolio. Sector headwinds can affect several holdings at the same time.`,
     })
   }
 
@@ -124,7 +124,7 @@ function deriveInsights(snapshot: RiskSnapshot): DerivedInsight[] {
       type: 'observation',
       severity: 'warning',
       title: 'Low sector breadth',
-      message: `Only ${num_sectors} sector${num_sectors === 1 ? '' : 's'} represented. Adding positions from different industries would reduce correlated risk.`,
+      message: `Only ${num_sectors} sector${num_sectors === 1 ? '' : 's'} represented, so holdings are more likely to move together.`,
     })
   }
 
@@ -145,8 +145,8 @@ function deriveInsights(snapshot: RiskSnapshot): DerivedInsight[] {
     insights.push({
       type: 'suggestion',
       severity: 'info',
-      title: 'Consider trimming top positions',
-      message: `Top 5 holdings represent ${top5_weight.toFixed(1)}% of the portfolio, leaving the remaining ${num_holdings - 5} positions with minimal influence. Trimming and redistributing could improve effective diversification.`,
+      title: 'Top positions carry most of the weight',
+      message: `Top 5 holdings represent ${top5_weight.toFixed(1)}% of the portfolio, leaving the remaining ${num_holdings - 5} positions with minimal influence on overall results.`,
     })
   }
 
@@ -155,7 +155,7 @@ function deriveInsights(snapshot: RiskSnapshot): DerivedInsight[] {
       type: 'suggestion',
       severity: 'info',
       title: 'Sector breadth could be improved',
-      message: `With ${num_holdings} holdings spread across only ${num_sectors} sector${num_sectors === 1 ? '' : 's'}, adding exposure to other industries (e.g. healthcare, consumer staples, or utilities) would reduce correlated drawdown risk.`,
+      message: `With ${num_holdings} holdings spread across only ${num_sectors} sector${num_sectors === 1 ? '' : 's'}, holdings are more exposed to the same industry-level events.`,
     })
   }
 
@@ -187,7 +187,7 @@ const SEVERITY_CONFIG: Record<
 const TYPE_LABEL: Record<InsightType, string> = {
   flag:        'FLAG',
   observation: 'OBSERVATION',
-  suggestion:  'SUGGESTION',
+  suggestion:  'NOTE',
 }
 
 function InsightCard({ insight }: { insight: DerivedInsight }) {

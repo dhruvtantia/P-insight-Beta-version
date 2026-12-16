@@ -61,8 +61,8 @@ export interface AdvisorInsight {
 export interface AdvisorSuggestion {
   type:       'suggestion'
   category:   AdvisorCategory
-  action:     string          // short imperative: "Consider reducing..."
-  rationale:  string          // why this action makes sense
+  action:     string          // neutral statement of fact, never a buy/sell instruction
+  rationale:  string          // what the numbers show
   ticker?:    string          // relevant ticker if any
   priority:   'high' | 'medium' | 'low'
 }
@@ -206,8 +206,8 @@ function analyzeDiversification(
     items.push({
       type:      'suggestion',
       category:  'diversification',
-      action:    `Consider adding exposure to ${topMissing.join(', ')}`,
-      rationale: `These are major Indian equity segments with low correlation to your existing holdings. Even a small allocation would reduce the impact of a downturn in any single sector.`,
+      action:    `Not represented: ${topMissing.join(', ')}`,
+      rationale: `These are major Indian equity segments with no holdings in this portfolio, so a downturn in the sectors you do hold has more influence.`,
       priority:  numSectors < 4 ? 'high' : 'medium',
     })
   }
@@ -282,8 +282,8 @@ function analyzeConcentration(
       items.push({
         type:      'suggestion',
         category:  'concentration',
-        action:    `Consider trimming ${shortTicker(largest.ticker)} toward a 20–25% limit`,
-        rationale: `At ${fmtPct(w)}, ${largest.name} amplifies single-company risk. Rebalancing into complementary holdings reduces exposure without sacrificing sector conviction.`,
+        action:    `${shortTicker(largest.ticker)} is the largest single position`,
+        rationale: `At ${fmtPct(w)}, ${largest.name} gives the portfolio a large exposure to one company.`,
         ticker:    largest.ticker,
         priority:  'medium',
       })
@@ -409,8 +409,8 @@ function analyzeDividends(
     items.push({
       type:      'suggestion',
       category:  'dividend',
-      action:    `Review ${incomeWatchlist.map((wi) => shortTicker(wi.ticker)).join(', ')} from your watchlist`,
-      rationale: `These are tagged as income stocks on your watchlist and could boost your overall dividend yield.`,
+      action:    `Income-tagged on your watchlist: ${incomeWatchlist.map((wi) => shortTicker(wi.ticker)).join(', ')}`,
+      rationale: `These are tagged as income stocks on your watchlist and are not in the portfolio.`,
       priority:  'low',
     })
   }
@@ -496,7 +496,7 @@ function analyzeValuation(
       type:     'warning',
       category: 'valuation',
       issue:    'High PEG Ratio',
-      detail:   `Weighted PEG of ${fmtMul(pegVal)} (above 2×) suggests the growth implied in current prices is expensive. A PEG below 1× is typically considered good value for growth stocks.`,
+      detail:   `Weighted PEG of ${fmtMul(pegVal)} (above 2×) means the price implies more growth than the earnings growth rate.`,
       severity: 'warning',
     })
   }
@@ -526,8 +526,8 @@ function analyzeValuation(
     items.push({
       type:      'suggestion',
       category:  'valuation',
-      action:    `Review ${cheapest.map((h) => shortTicker(h.ticker)).join(' and ')} for quality-at-value`,
-      rationale: `These trade at low multiples yet your portfolio's overall ROE is strong. Worth checking whether the discount is warranted or a buying opportunity.`,
+      action:    `Lowest multiples held: ${cheapest.map((h) => shortTicker(h.ticker)).join(' and ')}`,
+      rationale: `These trade at low multiples yet your portfolio's overall ROE is strong. Multiples alone do not show whether the discount is warranted.`,
       priority:  'low',
     })
   }
@@ -576,8 +576,8 @@ function analyzeWatchlist(
     items.push({
       type:      'suggestion',
       category:  'watchlist',
-      action:    `Review ${highConv.slice(0, 3).map((w) => shortTicker(w.ticker)).join(', ')} for potential entry`,
-      rationale: `You have ${highConv.length} "High Conviction" stock${highConv.length > 1 ? 's' : ''} on your watchlist that are not yet in your portfolio — these represent your highest-priority ideas waiting for the right entry.`,
+      action:    `High Conviction on watchlist, not held: ${highConv.slice(0, 3).map((w) => shortTicker(w.ticker)).join(', ')}`,
+      rationale: `You have ${highConv.length} "High Conviction" stock${highConv.length > 1 ? 's' : ''} on your watchlist that are not yet in your portfolio — tags you set yourself.`,
       priority:  'high',
     })
   }
@@ -591,7 +591,7 @@ function analyzeWatchlist(
       type:        'insight',
       category:    'watchlist',
       title:       'Watchlist Expands Sector Coverage',
-      explanation: `${newSectorItems.length} watchlist stock${newSectorItems.length > 1 ? 's' : ''} — ${newSectorItems.slice(0, 3).map((w) => shortTicker(w.ticker)).join(', ')} — are in sectors not currently in your portfolio. Adding any of these would reduce correlation with existing holdings.`,
+      explanation: `${newSectorItems.length} watchlist stock${newSectorItems.length > 1 ? 's' : ''} — ${newSectorItems.slice(0, 3).map((w) => shortTicker(w.ticker)).join(', ')} — are in sectors not currently in your portfolio. These sectors have no holdings today.`,
       confidence:  'medium',
     })
   }
@@ -681,7 +681,7 @@ function analyzePerformance(
       explanation: `${top.name} is your top gainer at ${fmtPct(top.pnl_pct ?? null)} return${top.weight ? ` (${fmtPct(top.weight)} of portfolio)` : ''}. ${
         (top.weight ?? 0) > 25
           ? 'Given its portfolio weight, this gain has meaningfully boosted your total returns.'
-          : 'Consider whether to lock in some gains or let the thesis continue to play out.'
+          : 'It is the largest contributor among your gainers.'
       }`,
       metric:     fmtPct(top.pnl_pct ?? null),
       confidence: 'high',
@@ -728,8 +728,8 @@ function analyzePerformance(
     items.push({
       type:      'suggestion',
       category:  'performance',
-      action:    `Consider a partial trim on ${shortTicker(top.ticker)}`,
-      rationale: `It is both your largest holding (${fmtPct(top.weight ?? null)}) and your best performer (${fmtPct(top.pnl_pct ?? null)} return). Trimming would lock in gains and simultaneously reduce concentration risk.`,
+      action:    `${shortTicker(top.ticker)} is the largest holding and the best performer`,
+      rationale: `It is both your largest holding (${fmtPct(top.weight ?? null)}) and your best performer (${fmtPct(top.pnl_pct ?? null)} return). Its movements have an outsized effect on total results.`,
       ticker:    top.ticker,
       priority:  'medium',
     })
@@ -778,7 +778,7 @@ function analyzePeerComparison(
     items.push({
       type:      'suggestion',
       category:  'peer',
-      action:    `Compare ${weakROE.map((h) => shortTicker(h.ticker)).join(', ')} against industry peers`,
+      action:    `Below-average ROE: ${weakROE.map((h) => shortTicker(h.ticker)).join(', ')}`,
       rationale: `These holdings have below-average ROE (< 12%). The Peer Comparison tool shows whether competitors in the same industry are generating better capital returns.`,
       priority:  'medium',
     })
@@ -1110,7 +1110,7 @@ export function getSuggestedQuestions(input: Partial<AdvisorEngineInput>): strin
     extra.push('Which watchlist stocks differ most from what I own?')
   }
   if ((input.sectors?.length ?? 0) < 5) {
-    extra.push('Which sectors should I add to reduce risk?')
+    extra.push('Which sectors am I not invested in?')
   }
 
   return [...extra, ...base].slice(0, 8)

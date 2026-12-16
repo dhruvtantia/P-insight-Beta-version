@@ -172,7 +172,7 @@ export function PortfolioAdvisorPanel({
             ...(latestDelta ? ['What changed in my portfolio?'] : []),
             'What sectors am I missing?',
             'Is my portfolio overvalued?',
-            'How should I optimize?',
+            'How is my portfolio weighted?',
           ].slice(0, 3).map((q) => (
             <Link
               key={q}
