@@ -122,7 +122,7 @@ def main(*, stage='w8'):
         if not matches:
             raise RuntimeError('Browser runner did not report executed tests')
         report['browser_tests'] = int(matches[-1])
-        if report['browser_tests'] != (1 if stage == 'w9' else 18):
+        if report['browser_tests'] != (1 if stage == 'w9' else 24):
             raise RuntimeError('All configured desktop/mobile browser checks must execute')
         report['screenshots'] = []
         for project in ('desktop', 'mobile'):
